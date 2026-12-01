@@ -55,7 +55,7 @@
 | `anim-progress` | `gallery/anim-progress.ts` | **动画 ① 档 · 长出来**: 条宽 0 → 声明比例走 `href` 指 rect 的 `width`, 阵列前 10/15 格按 `keyTimes` 逐格 `visibility` 点亮(静态帧即末态, href 不能指块内部的 fill —— 缺口记在文件头) |
 | `anim-interactive` | `gallery/anim-interactive.ts` | **动画 ① 档 · 交互轨**: `begin="click"` 点节点 → 该节点与相关边 `fill="freeze"` 亮住(只点不灭), 悬停微反馈 + 呼吸点走内嵌 CSS —— SMIL 轨与 CSS 轨各管一个属性 |
 
-前六张(v0.1 那一族, `node-forms` → `embed-panel`)**不合并**: 图型、主题、参照源各不相同, 硬合只会得到一个"什么都有一点"的杂烩。
+前七张(`node-forms` → `embed-panel` 这一族: v0.1 起的手排样本 + 261201 补的双栏信息图)**不合并**: 图型、主题、参照源各不相同, 硬合只会得到一个"什么都有一点"的杂烩。
 
 260925 起的五张(v0.2 排版层)是另一族: **单件组件的观感举证** —— 画的是压在版式上的墨迹, 没有可审计的
 拓扑, 所以都走描述符层直出(与 `basic` 同档, **不过门禁**)。它们又是三层 API 的**递进**举证:

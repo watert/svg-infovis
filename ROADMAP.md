@@ -127,13 +127,13 @@ date: 2026-09-26T21:30:00+08:00
   (`test/` / `examples/` / `website/` / `docs/` / `.github/` / `ROADMAP.md` / `AGENTS.md` 不进包; 仓根 `refs/` 只剩两条兼容软链);
   **本仓同时是一份 Agent Skill** —— 真身在 `skills/svg-infovis/`(`npx skills add watert/svg-infovis` 可装),
   skill 只装**画图现场用得上**的那些(`SKILL.md` / `QUICKREF.md` / `refs/{recipes,contract,diagnostics,aesthetics}.md` /
-  `examples/` 六张参考图 + 源码副本), 它们才是真身;
+  `examples/` 七张参考图 + 源码副本), 它们才是真身;
   仓根的 `QUICKREF.md` 与那两份 refs 是指向真身的软链 —— 所以 QUICKREF 也在包里, 只是路径落在
   `skills/svg-infovis/` 下(软链本身不进 npm 包)。受众是内核开发者 / 发布者的那几份(`layering` /
   `principles` / `public-api` / `architecture` + 纪律全表 `policies.md`)留在 `docs/internals/`
   反之**不随 skill 走**(260926 分治, 260927 从仓根 `refs/` 归入 `docs/`); 布局纪律与三条实测坑见 `AGENTS.md` 的「skill 与文档的真身在哪」;
   ⚠ `skills/` 里的 `examples/` 是 260926 走查补的第五项 —— 触发条件很具体: **只装了 skill 的 agent 读不了 SVG 文本,
-  也拿不到 `src/`, 于是既没有图可看也没有代码可读**; 补法是六张 PNG + 逐字节副本, 生成器 `scripts/build-skill-shots.ts`,
+  也拿不到 `src/`, 于是既没有图可看也没有代码可读**; 补法是七张 PNG + 逐字节副本, 生成器 `scripts/build-skill-shots.ts`,
   守卫 `test/skill-shots.test.ts`(PNG 不做字节守卫, 钉的是导出指纹 —— 理由见 `AGENTS.md`「产物」);
   **包名 260926 改成 `@watert/svg-infovis`**(scoped —— 无 scope 名先到先得、不可回收);
   **但发布还没发生**: 打包名、首发步骤、2026 的 OIDC 规则与验收清单 → `docs/npm-release.md`;

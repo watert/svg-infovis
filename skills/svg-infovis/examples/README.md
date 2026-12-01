@@ -1,19 +1,19 @@
 ---
 name: svg-infovis-examples
-description: "svg-infovis 的六张参考图(序列 / 阶段带 / 学术 / 判定流 / 四象限 / 九宫格): 每张配一份仓内源文件的逐字节副本, 让只装了 skill 的 agent 也能对着'真图 + 真代码'校准观感与写法"
+description: "svg-infovis 的七张参考图(序列 / 阶段带 / 学术 / 判定流 / 四象限 / 九宫格 / 双栏信息图): 每张配一份仓内源文件的逐字节副本, 让只装了 skill 的 agent 也能对着'真图 + 真代码'校准观感与写法"
 tags: [svg-infovis, examples, reference, png, recipe]
 date: 2026-10-10T23:40:00+08:00
 ---
 
-# 参考图 · 六张真图 + 真代码(随 skill 发布)
+# 参考图 · 七张真图 + 真代码(随 skill 发布)
 
 本 skill 其余几份是散文(选型表 / 缺省值 / 坑清单) —— 它们给的是**参数**。这个目录给的是**样本**:
 一张合格的结构图长什么样, 以及画出它的那份代码。**配上读**, 比十段散文都管用。
 
-⚠ 六份 `.ts` 是仓内源文件的**逐字节副本**, import 走**仓根相对路径**(`../../src/…`) ——
+⚠ 七份 `.ts` 是仓内源文件的**逐字节副本**, import 走**仓根相对路径**(`../../src/…`) ——
 它们在这里**不能直接跑**, 是**读本**不是可运行副本。要真跑: 改 import 见「import 换算」, 或直接用现成的可跑起手件见「想要一份**能跑**的」。
 
-## 六张表
+## 七张表
 
 | key | 图 | 代码 | 读它读什么 |
 |---|---|---|---|
@@ -23,6 +23,7 @@ date: 2026-10-10T23:40:00+08:00
 | `decision-tree-effort` | [`decision-tree-effort.png`](./decision-tree-effort.png) | [`decision-tree-effort.ts`](./decision-tree-effort.ts) | **判定流 / 决策树的紧凑树形**: 单主干中轴直下 + 分支短探快收 + 贴中轴回边, 625×667 showcase 0 诊断 |
 | `swot` | [`swot.png`](./swot.png) | [`swot.ts`](./swot.ts) | **四象限(2×2)**: 内容反算格位 → 密铺四格 + 带轴十字(四端箭头) + 逐行 / 逐列极标签, 一个手写坐标都没有 |
 | `dnd-alignment` | [`dnd-alignment.png`](./dnd-alignment.png) | [`dnd-alignment.ts`](./dnd-alignment.ts) | **九宫格(3×3)**: 同一件 `quadrantShape` 只换分区数 —— 井字 + 外框 + 逐格行列头; 箭头在 3×3 打不开(没有中轴线) |
+| `infographic-panels` | [`infographic-panels.png`](./infographic-panels.png) | [`infographic-panels.ts`](./infographic-panels.ts) | **双栏信息图(office 风总览)**: 左格局 / 右流转两块面板, 盒宽行高由内容 `max` 托管 + 端口一律给比例 `t` + `frame: 'declared'` 保住版式 + fan-out 与汇合共享主干 —— 四条纪律各对应一次实测翻车 |
 
 ### `sequence-archify-style` —— 序列图: 先看骨架, 再看后处理
 
@@ -84,6 +85,16 @@ date: 2026-10-10T23:40:00+08:00
   颜色只用来说"善恶", 不重复说"守序 / 混乱"(那是列头的活)。
 - 行列头的对齐与偏移全在 `pole()` 里算好: 上下边的逐格标签按格心对齐、左右边贴边右对齐。
 
+### `infographic-panels` —— 双栏信息图: 重点读"四条纪律各自堵住哪个洞"
+
+- **它是唯一一张"手排版式但不猜数"的样本**: 列宽 / 行高取该列内容的 max, 盒尺寸取 `max(版式下限, nodeFit)`
+  —— 逐格用 fit、列宽却写死, 右缘必然参差(文件头记着实测: 一排差 20px, 直接顶穿面板内距)。
+- 端口**一律给比例 `t`, 绝不给绝对 `at`**: 盒高被 `nodeFit` 顶开时 `at` 会落到盒外, 引擎 clamp 后吐出
+  "先横出去再折回来"的残折 —— 而**门禁不报**(它看到的是一条合法折线, 只是丑)。
+- 两块面板用 `frame: 'declared'`; 不写就被 `fitGroupFrames` 按成员并集反推, 作者定的版式当场作废。
+- 分叉 / 汇合读的是 **spine 那套共干走线** —— 主干一段、两个接头, 而不是三条边各磨一次圆角。
+- 白名单两条都写在文件头: `mixed_cluster_row`(双栏并排就是版式本身)与 `long_edge`(页眉分隔线是基准线, 不是关系边)。
+
 ## import 换算(要在这里跑起一份, 照这张表改)
 
 | 副本里写的 | 换成 |
@@ -99,7 +110,7 @@ date: 2026-10-10T23:40:00+08:00
 
 ## 想要一份**能跑**的: `svginfo new`(一行 import 都不用改)
 
-上面六份是**读本**; **能跑的起手件是现成的** —— 装包之后:
+上面七份是**读本**; **能跑的起手件是现成的** —— 装包之后:
 
 ```bash
 svginfo new my-fig                                # 拷 templates/sequence.ts, 并把 import 就地改成包名
@@ -116,7 +127,7 @@ svginfo inspect my-fig.ts --showcase --metrics    # ⚠ 见下: 起手件**不�
   去点它, 会得到"没找到场景 + 该模块导出的是 …"(退出码 2)。想看某种摆法的**逐对象坐标**,
   自己把模板里那几十行收敛成一个只有 `scene` 的模块 —— 那才是 `inspect` 的常规用法。
 
-## 重出这六张(改了内核 / 改了示例之后)
+## 重出这七张(改了内核 / 改了示例之后)
 
 ```bash
 bun run scripts/build-skill-shots.ts    # 副本 + PNG + shots.json 一起重出
@@ -124,7 +135,7 @@ bun run scripts/build-skill-shots.ts    # 副本 + PNG + shots.json 一起重出
 
 - `shots.json` 是机读清单(源路径 / 副本路径 / PNG 尺寸与字节 / **导出指纹**), 由脚本写, **别手改**。
 - 守卫在仓内 `test/skill-shots.test.ts`: 副本逐字节 == 源 · 导出指纹没过期 · PNG 头与尺寸对得上 · 图没超体积预算 · 本表与清单逐键一致。
-- 六张图出盘时过一道 **pngquant 调色板量化**(≤256 色, 保留 alpha): 六张约 820 kB → 220 kB, 是包内最重的一项, 所以有预算守卫(单张 ≤ 80 kB)。
+- 七张图出盘时过一道 **pngquant 调色板量化**(≤256 色, 保留 alpha): 七张约 900 kB → 250 kB, 是包内最重的一项, 所以有预算守卫(单张 ≤ 80 kB)。
   ⚠ **别改成 JPEG**: 这类"大色块 + 细线 + 小字"的图, DCT 既糊字又更肥 —— 实测 q88(4:4:4)比原 PNG 还大 40%, 只有 `lifecycle-agent-run` 那张勉强小 10%。
 - ⚠ **PNG 不做字节守卫**: 栅格化器随机器而变(`rsvg-convert` / `qlmanage`), 拿字节当基线会在别人机器上假红。
   钉住的是**导出指纹**(= `bun run <源>` 的 stdout sha256)那一层 —— 内核一改字节它就过期, 提醒重出。

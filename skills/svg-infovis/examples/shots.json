@@ -60,6 +60,16 @@
       "pngHeight": 800,
       "pngBytes": 32524,
       "renderSha256": "93b970408df6f120ca8d4c1f80214f4607f9e6d0117a161c1b2cd8c15975d4da"
+    },
+    {
+      "key": "infographic-panels",
+      "source": "examples/gallery/infographic-panels.ts",
+      "copy": "skills/svg-infovis/examples/infographic-panels.ts",
+      "png": "skills/svg-infovis/examples/infographic-panels.png",
+      "pngWidth": 1270,
+      "pngHeight": 670,
+      "pngBytes": 30952,
+      "renderSha256": "bb4c79f19c4fb29f3396a601418acdaf9e50027806fe9717da890e3fa75e6b15"
     }
   ]
 }
