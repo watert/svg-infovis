@@ -62,6 +62,8 @@ svginfo render scene.ts --png out.png    # SVG + 本地栅格化成 PNG
 svginfo new seq                          # 拷 templates/sequence.ts 起手
 ```
 
+`run` / `render` 在产物过了守卫之后还会往 stderr 打一行 `# canvas 1200×680  aspect=1.76` —— 那是**产物根元素**的宽高(`width` / `height` 属性), 给你"要不要重排"一个现成的数。它与场景里声明的 `width` 不一定是同一个值: `fit: true` 下画布由 `fitScene` 按内容算, 声明值不上屏。
+
 **引法两条路(同一份 API)**:
 
 - **装包消费**: `import { exportScene } from '@watert/svg-infovis'`(起手照抄 QUICKREF「30 秒起手」);

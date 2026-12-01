@@ -157,12 +157,38 @@ function svgGuard(bytes: Uint8Array): string | null {
 }
 
 /**
+ * 画布读数(一行): `canvas 1200×680  aspect=1.76`。
+ *
+ * 它只为一件事存在: 「交付尺寸」那条纪律要求作者**看一眼根元素的 `width`**(一张 `844` 的图放进
+ * 700px 的栏里, 13px 正文实际渲染成 ~10.8px), 而这句话原来只能靠 `head -c 120 out.svg` 手抠 ——
+ * 手上没有现成读数, 纪律就停在文档里。数字从**产物字节**里读, 不信任何自报; 读不出来就静默不吭声
+ * (那不是错, `width` 允许写成 `100%` / 省略)。
+ *
+ * ⚠ **只是读数**: 不进 `audit`、不加门禁码、不影响退出码 —— 纵横比是构图提示, 不是几何真理。
+ */
+function canvasLine(bytes: Uint8Array): string | null {
+  const head = Buffer.from(bytes.subarray(0, 512)).toString('utf8');
+  const m = /<svg\b[^>]*\swidth="([0-9.]+)"[^>]*\sheight="([0-9.]+)"/.exec(head);
+  if (!m) return null;
+  const [w, h] = [Number(m[1]), Number(m[2])];
+  // 归一化数字: 内核写 `687.20`, 人读 `687.2`(整数不挂 `.0`)
+  const n = (v: number): string => String(v);
+  return `canvas ${n(w)}×${n(h)}  aspect=${h > 0 ? (w / h).toFixed(2) : 'n/a'}`;
+}
+
+/**
  * 校验 + 转发。**不是完整 SVG 就不转发** —— 不落盘、不进管道、也不回退场景探针
  * (它确实吐了东西, 只是吐的不是图; 回退会把这个事实盖成"它没吐")。返回 `false` 由调用方给退出码。
  */
 function emitIfSvg(bytes: Uint8Array, to: 'stdout' | string, who: string): boolean {
   const bad = svgGuard(bytes);
-  if (!bad) { emit(bytes, to); return true; }
+  if (!bad) {
+    emit(bytes, to);
+    // 读数走 stderr(出口纪律: stdout 只许有图); 读不出来就不吭声
+    const canvas = canvasLine(bytes);
+    if (canvas) console.error(`# ${canvas}`);
+    return true;
+  }
   console.error(`✗ ${who} 的 stdout 不是一份完整的 SVG: ${bad}`);
   console.error('  出图脚本只许把**图**写 stdout; 日志 / 读数 / JSON 一律走 stderr(console.log 就是脏图)');
   console.error(`  它吐出来的前 200 字节(改道到这里给你看, 没有写进${to === 'stdout' ? '管道' : ` ${to}`}):`);

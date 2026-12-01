@@ -13,6 +13,10 @@
 //   ② 非 SVG(JSON) → 退出 1、**产物不落盘**、内容回显到 stderr(能看见导进来的是什么)
 //   ③ 截断的 SVG(头对尾不对) → 退出 1(写到一半炸掉, 与"根本不是图"分开说)
 //   ④ stdout 空 → 原行为不许被这道守卫堵死(场景模块探针照样出图)
+//
+// 外加一条**读数**(260201): 过了守卫就在 stderr 给一行 `canvas W×H aspect=…` —— 「交付尺寸」
+// 那条纪律要作者看一眼根元素的 `width`, 而它原来只能靠 `head -c 120 out.svg` 手抠。读数只走
+// stderr(混一个字节进 stdout 就是又一次"图里掺话"), 且读不出来时**静默**, 不编一个数。
 // =====================================================================
 
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
@@ -65,6 +69,7 @@ describe('svginfo run · 产物守卫', () => {
     const err = text(r.stderr);
     expect(err).toContain('不是一份完整的 SVG');
     expect(err).toContain('ok":true');             // 回显: 让人看见导进来的到底是什么
+    expect(err).not.toContain('canvas');           // 不是图就没有读数 —— 别给脏字节编一个画布
   });
 
   it('③ 头对尾不对(写到一半炸了): 退出 1, 文案说的是"尾部没有 </svg>"', () => {
@@ -95,5 +100,24 @@ describe('svginfo run · 产物守卫', () => {
     // 与 svgGuard / svg2png.sh 同一口径: `<?xml` 声明也算合法开头(内核出口带不带它都行)
     expect(head.startsWith('<svg') || head.startsWith('<?xml')).toBe(true);
     expect(svg.trimEnd().endsWith('</svg>')).toBe(true);
+  });
+});
+
+describe('svginfo run · 画布读数', () => {
+  it('过了守卫: stderr 给一行 canvas W×H aspect, stdout 一个字节都不掺', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680"><rect x="0" y="0" width="1200" height="680"/></svg>\n';
+    const src = put('wide.ts', `process.stdout.write(${JSON.stringify(svg)});\n`);
+    const r = run(src);                            // 不给 -o: 图走 stdout, 读数走 stderr
+    expect(r.exitCode).toBe(0);
+    expect(text(r.stdout)).toBe(svg);              // 关键: 读数不许混进图里(那是 svg2png.sh 那个病)
+    expect(text(r.stderr)).toContain('canvas 1200×680  aspect=1.76');
+  });
+
+  it('根元素没有数值宽高(百分比 / 省略): 静默, 不瞎编一个数', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="100%"><rect x="0" y="0" width="8" height="8"/></svg>\n';
+    const src = put('pct.ts', `process.stdout.write(${JSON.stringify(svg)});\n`);
+    const r = run(src);
+    expect(r.exitCode).toBe(0);
+    expect(text(r.stderr)).not.toContain('canvas');
   });
 });
