@@ -33,6 +33,7 @@ import { QUADRANT_LAYOUT } from '../src/shapes/quadrant';
 import { SEQ_DEFAULTS } from '../templates/sequence';
 import { LAYERED_DEFAULTS } from '../templates/layered';
 import { LIFECYCLE_DEFAULTS } from '../templates/lifecycle';
+import { THEMES, TONES } from '../src/theme';
 
 const ROOT = join(import.meta.dir, '..');
 const DOC = join(ROOT, 'skills/svg-infovis/refs/diagnostics.md');
@@ -198,5 +199,67 @@ describe('skill 正文 · 与源码对账', () => {
     expect(parseValueCell(cell), '真表那一格没抽出 STUB_MIN').toEqual([STUB_MIN]);
     // 模拟作者手滑改错表里的数 —— 这条判据必须能抓住它, 否则它只是绿的摆设
     expect(parseValueCell(cell.replace('10', '12'))).not.toEqual([STUB_MIN]);
+  });
+
+  // ── 第三组: QUICKREF「主题色速查」与 THEMES 逐色对账(260201) ──────────────
+  // 那张表的定位是"给要手写覆盖色 / 判对比度的人看", 而色值是最容易手抄错的一类事实
+  // (错一位 hex 肉眼分不出、门禁也不管)。所以它只列最常用的两槽, 但**列了就逐格对账**;
+  // 完整 147 个色值仍以 `src/theme.ts` 为准 —— 文档里另抄一份全集必然漂, 这条守卫也不接受。
+
+  const SKELETON_KEYS = ['canvas', 'edge', 'label', 'labelBg', 'groupStroke', 'groupText'] as const;
+  const MODES = ['light', 'dark', 'paper'] as const;
+
+  /** 「主题色速查」这一节(标题到下一个 `## ` 之前) */
+  function themeSection(): string {
+    const md = readFileSync(QUICKREF, 'utf8');
+    const i = md.indexOf('## 主题色速查');
+    if (i < 0) throw new Error('QUICKREF.md 里找不到「主题色速查」小节 —— 标题改了就把守卫一起改');
+    const j = md.indexOf('\n## ', i + 1);
+    return md.slice(i, j < 0 ? undefined : j);
+  }
+
+  /** 两张颜色表的行: 第一列 name(去反引号), 后三列依次是 light / dark / paper */
+  const colorRows = (): Array<{ name: string; cells: string[] }> =>
+    themeSection().split('\n')
+      .filter((l) => l.startsWith('| `'))
+      .map((l) => {
+        const cells = l.split('|').slice(1, -1).map((c) => c.trim());
+        return { name: cells[0].replace(/`/g, '').trim(), cells: cells.slice(1) };
+      });
+
+  const bare = (c: string): string => c.replace(/`/g, '').trim();
+
+  it('主题色表 · 骨架槽逐格等于 THEMES(hex 抄错一位就红)', () => {
+    const rows = colorRows().filter((r) => (SKELETON_KEYS as readonly string[]).includes(r.name));
+    expect(rows.map((r) => r.name), '骨架槽表漏了槽(六个都得在)').toEqual([...SKELETON_KEYS]);
+    for (const { name, cells } of rows) {
+      for (const [i, mode] of MODES.entries()) {
+        expect(bare(cells[i]), `主题色表「${name}」的 ${mode} 与 THEMES.${mode}.${name} 对不上`)
+          .toBe((THEMES[mode] as unknown as Record<string, string>)[name]);
+      }
+    }
+  });
+
+  it('主题色表 · 7 个 tone 的 border / tint 逐格等于 THEMES', () => {
+    const rows = colorRows().filter((r) => (TONES as string[]).includes(r.name));
+    expect(rows.map((r) => r.name), 'tone 表漏了 tone(七个都得在)').toEqual([...TONES]);
+    for (const { name, cells } of rows) {
+      for (const [i, mode] of MODES.entries()) {
+        // 一格写成 `border` / `tint`
+        const [border, tint] = cells[i].split(' / ').map(bare);
+        const p = THEMES[mode].tones[name as (typeof TONES)[number]];
+        expect(border, `主题色表「${name}.border」的 ${mode} 对不上`).toBe(p.border);
+        expect(tint, `主题色表「${name}.tint」的 ${mode} 对不上`).toBe(p.tint);
+      }
+    }
+  });
+
+  it('判据自检: 表里改一个 hex, 对账当场现形', () => {
+    const row = colorRows().find((r) => r.name === 'blue');
+    expect(row, '真表没抽出 blue 那一行').toBeDefined();
+    const good = row!.cells[0].split(' / ').map(bare)[0];
+    expect(good, '真表 blue 的 border 与源码已经对不上(先修表)').toBe(THEMES.light.tones.blue.border);
+    // 手滑抄错最后一位: 肉眼分不出的那种错, 守卫必须抓住
+    expect(good.slice(0, -1) + 'e').not.toBe(THEMES.light.tones.blue.border);
   });
 });

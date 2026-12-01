@@ -129,6 +129,20 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 - 经验档: **自然宽压到 ≤900**。超了就减文案 / 换纵向版式, **不是**加宽画布 —— 加宽只是把字缩得更小
 - 出图后顺手读一眼: `head -c 120 out.svg`(根元素的 `width=`), 再决定要不要重排
 
+**纵横比只是构图提示, 不是几何真理**(不进 `audit`, 不加门禁码, 不影响退出码):
+
+- `aspect ≈ 1.4 ~ 1.85`(宽高比)只对**横向架构全景图**成立 —— 它说的是"一屏能扫完、又不像条带"。序列图 / 泳道图 / 竖向树 / 单列时间线**都不适用**, 拿它卡那些图只会逼你去凑形状
+- 自检写法: 出完图量一下 `W × H`, 算 `W/H` 落在哪; 不在这档就问一句"是因为内容真的这么宽, 还是我把一列拆成了三列"
+
+## 中文排版: 内核只**测量**, 换行是你的事
+
+**没有自动换行**(core 不猜意图), 也不会替你断句。作者按**目标列宽**插 `\n`, 宽度用现有能力反算:
+
+- 目标列宽定了 → 用 `measureText(整行)` / `nodeFit` 逐行试, 超了就自己在合适的位置换行;**不要**手数"一行几个字"
+- "13px 单行 8~10 个汉字"只是**一种**换算示例(≈104~130px 列宽), 不是规则。换字号 / 换列宽就重新算, 别把 8~10 当常量
+- 一个汉字在 `measureText` 里是 **1em**(全角), 半角 0.6em —— 中英混排的宽度差异就是从这儿来的
+- ⚠ 渲染与度量吃**同一份** run 表: 你插的 `\n` 会被 `label_fit` / `nodeFit` 认到, 所以"量出来装得下"与"画出来装得下"是一件事。**不要**用 `\u200b` / 软换行糊过去
+
 ## 语义槽怎么选(tone / variant / struck / noCheck)
 
 角色进 scene, 例外进覆盖表 —— 判据就这一条。**肤色 / 强调不进审计**(颜色不是几何事实), 所以这几位全凭作者判断。
@@ -144,6 +158,120 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 | 这条线是**版式基准线**(泳道线 / 坐标轴 / 分隔线) | `SceneEdge.noCheck: true` + 样式里 `end: 'none'` | 豁免面**只有穿盒一档**; 不写 `end: 'none'` 会在右端长出一个三角 |
 | 这个框是**纯视觉分区**(band / region, 泳道线横穿是常态) | `SceneGroup.noCheck: true`(别写 `contains`) | 写 `contains` 会被 `cluster_border_clearance` 判成"切断分组" |
 | **单点例外**(这一格就是那个颜色) | 出口覆盖表 `nodeStyles` / `edgeStyles` / `groupStyles` | 逃生口, 优先级永远最高 —— 但"角色"该写在 scene 里, 别让"哪一格是什么角色"只活在一张按 id 索引的表里 |
+
+## 出口覆盖表:三张独立字段表
+
+`ExportOptions` 的三个字段, **key = scene 里的 id**, 优先级最高(压过 `tone`/`variant` 推出的那套)。⚠ 写进 `Scene`、或喂到 `exportScene` 第二个参数以外的地方,**不报错也不生效** —— bun 不做类型检查, 产物只是悄悄退回主题缺省(只有 `tsc` 报 `TS2353`;「常见误用」里栽过两次)。**三张表各管一摊, 别混成一张字段并集**: 同名字段(`radius` 三处都有)缺省值并不相同。
+
+**`nodeStyles`** —— 值类型 `Omit<NodeProps, 'x' | 'y' | 'w' | 'h'>`
+
+| 字段 | 缺省 | 备注 |
+|---|---|---|
+| `label` · `sub` | — | 主 / 次标签; **都认 `\n`**(逐行画, 行块对盒心对称) |
+| `radius` | **10** | 圆角 |
+| `shape` | **`rect`** | `rect` / `diamond` / `cylinder`;**几何 bbox 恒等于 `rect`**(三形态都顶满盒子) |
+| `capRadius` | 盒高 × **1/8** | 圆柱盖高(椭圆半轴), 上限 `h/2` —— 被钳制时 `NodeGeometry.capClamped` 为 true |
+| `weight` | **600** | **卡片正文要给 400**, 且必须与 `cardFit().weight` 同源(400 / 600 的估宽差 **3%**) |
+| `align` · `padX` | `center` · **0** | 左对齐时 x = `rect.x + padX`;几何层**不预扣呼吸位**(那是门禁的事) |
+| `fontSize` | **13** | 与 `nodeFit` / `nodeShape` 共用 `NODE_TEXT_LAYOUT.fontSize` |
+| `icon` | — | 画在盒**正上方**, **不进任何净空门禁**(要让开距离靠 `cardFit` 的 `block` 留位) |
+| `tone` | `slate` | 7 档语义槽 |
+| `variant` | `outline` | `outline` 描边 / `tint` 浅色强调底 / `solid` 实色底 |
+| `fill` · `stroke` · `textColor` · `strokeWidth` · `dash` | 走 tone + variant | 单点例外 |
+| `opacity` | **1** | ghost 淡化(1 时不输出属性) |
+| `struck` | `false` | 红 X 压在文字**之后**(连字一起划掉); 叉不进净空审计 |
+| `theme` | `THEMES.light` | 一般由出口统一给, 别逐节点写 |
+
+**`edgeStyles`** —— 值类型 `Omit<EdgeProps, 'points'>`
+
+| 字段 | 缺省 | 备注 |
+|---|---|---|
+| `radius` | **8** | 折点圆角 |
+| `start` | **`none`** | 起点标记 |
+| `end` | **`arrow-triangle`** | ⚠ 画**基准线 / 泳道线 / 分隔线**必须显式 `none`, 否则右端长出一个三角 |
+| `markerSize` | **7** | 端点标记尺寸 |
+| `width` | **1.5** | 线宽 |
+| `color` | 主题 `edge`(带 `tone` 则取 `tones[tone].border`) | 单点例外(precise 红 / 违规色) |
+| `dash` | — | 虚线 |
+| `tone` | — | 语义槽(`SceneEdge.tone` 才是作者该写的那一位, 这张表只是逃生口) |
+| `theme` | `THEMES.light` | |
+
+**`groupStyles`** —— 值类型 `Omit<GroupProps, 'x' | 'y' | 'w' | 'h'>`
+
+| 字段 | 缺省 | 备注 |
+|---|---|---|
+| `label` | — | 标题; 位置由 `labelPlacement` / `labelInset` 定 |
+| `radius` | **14** | 圆角 |
+| `labelPlacement` | **`inner`** | `inner` 框内左上 / `outer` 框**上方外侧**(组内被折线占满时用它) |
+| `labelInset` | inner `[14, 18]` · outer `[0, -12]` | 相对**框左上角**; 传了就整体覆盖缺省, 别在调用方各写一份 |
+| `fontSize` | **12** | 组框标题字号(比节点主标签小一档) |
+| `labelWeight` | **600** | 改它会**同步影响** `groupLabelRect` 的宽度估算 |
+| `labelFill` | 走 `tone` 的文字色 | 单点例外 |
+| `tone` | `slate` | 组框**只取描边与文字**, 不填实底(免得盖住里面的节点) |
+| `stroke` · `fill` · `dash` · `strokeWidth` | 走 tone | 单点例外 |
+| `theme` | `THEMES.light` | |
+
+## 主题色速查(`THEMES`)
+
+出图**不需要抄色值** —— 写 `tone` 让主题取。这张表是给"要手写一个覆盖色 / 判断对比度 / 在 paper 与 light 之间挑"的场合用的。
+
+**骨架槽**(6 个): 
+
+| 槽 | light | dark | paper |
+|---|---|---|---|
+| `canvas` | `#ffffff` | `#0b1120` | `#fffdf8` |
+| `edge` | `#64748b` | `#64748b` | `#1f2937` |
+| `label` | `#475569` | `#94a3b8` | `#111827` |
+| `labelBg` | `#f8fafc` | `#0f172a` | `#ffffff` |
+| `groupStroke` | `#cbd5e1` | `#334155` | `#374151` |
+| `groupText` | `#475569` | `#94a3b8` | `#111827` |
+
+主题级额外槽: **`fontFamily`** 只有 paper 有(mono 栈, 即 archify 观感的一半); **`grid`** 也只有 paper 有(细线格 `step 10`, 纸感的另一半) —— light / dark **刻意不设**这两槽, 所以那两档的老产物逐字节不变。
+
+**7 个 tone**(`outline` 的描边 = `border` / `tint` 档的底 = `tint`; 每格写成 `border` / `tint`):
+
+| tone | light | dark | paper |
+|---|---|---|---|
+| `slate` | `#cbd5e1` / `#f1f5f9` | `#475569` / `#1e293b` | `#111827` / `#f1f5f9` |
+| `blue` | `#93c5fd` / `#dbeafe` | `#2563eb` / `#1e293b` | `#1d4ed8` / `#dbeafe` |
+| `emerald` | `#6ee7b7` / `#d1fae5` | `#059669` / `#132e26` | `#047857` / `#d1fae5` |
+| `amber` | `#fcd34d` / `#fef3c7` | `#d97706` / `#2c2110` | `#b45309` / `#fef3c7` |
+| `rose` | `#fda4af` / `#ffe4e6` | `#e11d48` / `#331722` | `#be123c` / `#ffe4e6` |
+| `violet` | `#c4b5fd` / `#ede9fe` | `#7c3aed` / `#211a35` | `#5b21b6` / `#ede9fe` |
+| `teal` | `#5eead4` / `#ccfbf1` | `#0d9488` / `#0d2b2a` | `#0f766e` / `#ccfbf1` |
+
+只列了最常用的两槽。**完整 7 槽 × 7 tone × 3 主题 = 147 个色值, 以 `src/theme.ts` 为准** —— 全抄进文档就是一份必然漂的第二事实源(这张表有对账守卫 `test/skill-docs.test.ts`)。两条容易踩的:
+
+- **`amber` 的 `solidText` 是深字**(`#451a03`), 不是白字 —— 浅色系实底配白字看不清
+- 一个 tone + 一个 variant 的取色走 `toneStyle(theme, tone, variant)`; 组框走 `groupToneStyle`(只有描边 / 文字, 不填底)。**别自己拼** `tones[x].border` 那一套
+
+## 常用签名(四个高频入口)
+
+四个"写着写着就要查"的入口, 一次给全。完整签名与全部可选字段见 `README.md` 的对应段。
+
+```ts
+// 可见页眉(不是无障碍标题 —— 那个是 ExportOptions.title, 见下)
+headingShape({ x, y, title: '装配链路', kicker: 'ARCHITECTURE', sub: '15 个节点', align: 'start' })
+// 三档层级: kicker 11 / title 22 / sub 13; 行距 HEADING_LAYOUT.rowGap = 4
+// y 是**块顶边**(= 首行行盒顶, 真墨迹还要往下 ~0.2em); align: start 左端 / middle 中轴 / end 右端
+
+// 旁注: 算尺寸 → 落位 → 组装, 一步到位
+textNote({ id: 'note-1', content: 'GHOST\n(已废弃)', at: { x: 550, y: 660 }, anchor: 'start', owner: { kind: 'edge', id: 'e3' } })
+// 缺省 fontSize 11 / weight 400 / anchor 'middle'; rect 由 textFit 反算(逐行量宽 + 行块并集)
+// owner 只做两件事: 声明归属 + 收窄豁免面(只豁免 text_clearance 里命中那条边的那一条)
+
+// 边标签: 落位不传就取折线长度中点 + dy 法线偏移
+edgeLabel(edge, '过审 才往下走', { dy: -10 })              // 缺省落位
+edgeLabel(edge, '竖着读', { rotate: labelAngle(edge.points) })  // 沿线旋转
+edgeLabel(edge, '横着读', { at: { x, y }, rotate: 0 })        // 中文横排: at 自己按旁侧算
+
+// 组框标题: 两种 placement, inset 相对框左上角
+groupShape({ x, y, w, h, label: '接入层', labelPlacement: 'outer', labelInset: [0, -18] })
+```
+
+⚠ `ExportOptions.title` **不是可见标题**: 它只写进 `<title>`(无障碍 / 悬停提示), 图上看不见。要页眉用 `headingShape`。
+
+
 
 ## 行内标记(一行字里的四种样式) — 260925
 
@@ -341,7 +469,7 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 | 节点带图标(图标在盒**上方**), 边却拿**卡片盒**当端口 | 端口对着 `iconInkRect(card, { size, gap })`(整块的外廓) | 线从图标身上穿过去, 而 **`edge_node_clearance` 一声不响** —— 图标压根不是节点盒、不进净空门禁。活体: `examples/gallery/ontology-icons.ts` 的 `at(id)` |
 | 卡片正文不写 `weight`(节点缺省 **600** = 标题档) | `weight: fit.weight`(`cardFit` 产出 = 400) | 盒按 400 算、字按 600 画(估宽差 **3%**)→ 长行照样 `label_fit` 溢出。同族: 字号同源(`cardFit({ fontSize })` ↔ `SceneNode.fontSize`)、档位同源(`level`) |
 | 同一对实体上两条关系, 手写两条边各给一个 `at` 偏移 | `routePair({ ..., gap })` + `pairLabels(pair, [关系A, 关系B])` | 手算偏移**必然不平行、间距必然不等**(实测 `at` 差 3px 就能看出来); 成对路由是"中线跑一次 + 沿法线平移 ±gap/2", **凭构造保证平行**。`pair.onFace` 报"端点滑出面"但不替你挪端口(端口是作者决策) |
-| 竖线 / 斜线旁的标签横着写 | `rotate: labelAngle(pts)`(成对标签由 `pairLabels` 内置) | 竖线旁的 "Flown By" 要竖着读才顺。角度归一化到 `[-90, 90)`, **竖线一律 -90°**(文字永不倒着写)。⚠ 旋转是**本仓自产产物里唯一**用 `transform` 的地方 —— 审计取的是旋转后的轴对齐包围盒(`labelRect`), 两边读的是同一块地方, 不是双源。(这个"唯一"260925 才立住: 并排四格底纹从前借 `<g transform="translate(…)">` 把一格整体平移, 是 `geometry/box.ts` 红线「不做嵌套坐标系」上最后一个活体违例, 现已拆成绝对坐标 + 逐格 `origin` —— tile 相位钉回各自格角, 栅格像素零差, 判据 `test/style-lab-grid.test.ts`; 外来素材 markup 里的 `transform` 是原样透传, 不计。) |
+| 竖线 / 斜线旁的标签**一律**沿线旋转(中文也照转) | **先看文案语种**: 拉丁文 / 数字 / 短缩写 → 沿线旋转(`edgeLabel(..., { rotate: labelAngle(pts) })`; 成对双线由 `pairLabels` 内置, 但它的角度**恒取 `labelAngle` —— 没有横排旋钮**); 中文 / 日文这类"竖排要一列读下来"的 → **横排**: `edgeLabel(edge, text, { at, rotate: 0 })`, `at` 自己按线的**旁侧**算(让开 = 线宽/2 + 半个字高 + 呼吸位)。成对双线要中文横排, 目前只能 `routePair` + 两次手算 `edgeLabel` | 判据不是"竖线就得转", 而是"转过来读着顺不顺": "Flown By" 顺, 中文四个字竖着读要歪头。⚠ `rotate: 0` 与不传等价(`edgeLabel` 用真值判断, 0 不落字段)。角度归一化到 `[-90, 90)`, **竖线一律 -90°**(文字永不倒着写)。⚠ 旋转是**本仓自产产物里唯一**用 `transform` 的地方 —— 审计取的是旋转后的轴对齐包围盒(`labelRect`), 两边读的是同一块地方, 不是双源。(这个"唯一"260925 才立住: 并排四格底纹从前借 `<g transform="translate(…)">` 把一格整体平移, 是 `geometry/box.ts` 红线「不做嵌套坐标系」上最后一个活体违例, 现已拆成绝对坐标 + 逐格 `origin` —— tile 相位钉回各自格角, 栅格像素零差, 判据 `test/style-lab-grid.test.ts`; 外来素材 markup 里的 `transform` 是原样透传, 不计。) |
 | 以为落单的 `**` 也是加粗开关(如 `Object: **JFK** (**推定**)` 之类写歪一处) | 落单的 `**` 是**字面星号**; 只有**成对**的才开关加粗 | 旧解析见 `**` 就切换: `a ** b` 会把星号吞掉、还把后半段误加粗。现在 `runs.join('') === plainText(text)` 是硬不变式(度量与渲染同一份, 见 `geometry/inline-text.ts`) |
 | 想给一行字里某几个字加粗 / 斜体 / 删除线 / 换个色, 于是**拆成多个 `<text>` 元素**自己累加 x | 就在**一个内容串**里写标记: `**粗**` / `*斜*` / `~~删~~` / `[字]{rose}` | 拆成多个 `<text>` 的段间距由你的估算宽决定, 而渲染器用的是真字体 —— 两把尺子必然在接缝处露出破绽(挤在一起或裂开一条缝)。`<tspan>` 让渲染器自己接。⚠ 标记**紧贴内容**才算: `agent/* 与 tools/* 瀑布` 是两个通配符不是斜体(260925 实测: 少了这条判据, 两张既有架构图的星号被吃掉、盒宽跟着变小) |
 | 素材名写 `iconAsset('plane.svg')` / 传个路径 | 名字是**不带扩展名的 kebab-case**: `iconAsset('plane')` | 拿不准概念用 `findIcon('airplane')` 找名字, 全量名字走 `iconNames()`(读包内 `tags.json`); 传错当场抛而不是给你一个空图标 |
