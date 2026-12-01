@@ -61,12 +61,13 @@ date: 2026-09-27T10:40:00+08:00
 | `long_edge` | warning | 某条边的长度是画布对角的很大比例(相对本图中位数), 横扫全图 | 换版式缩短跨度, 或用 `assignLanes` / 分组把路径收束 |
 | `cluster_overlap` | warning | 两个组框交叠, 而两边成员互不相干 | 框要么分开, 要么用包含关系说清谁装谁 |
 
-## 四、另外三族码(不进 `DIAGNOSTIC_CODES`)
+## 四、另外四族码(不进 `DIAGNOSTIC_CODES`)
 
-这三族**也发诊断**, 但口径与 fail-closed 无关 —— 看到它们不代表图要重画:
+这四族**也发诊断**, 但口径与 fail-closed 无关 —— 看到它们不代表图要重画:
 
 - **`nudge` 刀**(吸附 / 对齐的参数错): `nudge_invalid_rect` · `nudge_invalid_param` · `snap_no_targets` · `distribute_overflow`
 - **`assignLanes`**: `lane_band_overflow` —— 带内 N 条边按最小间距铺开需要的跨度 > 公共可行域, 铺不开, 必有边被压在同一条腰线上。分配器是**旋钮不是门禁**, 判不判 fail-closed 由 `audit()` 说了算
+- **`spineFanout` / `spineFanin`**: `spine_tap_tight` —— 同一根主干上**相邻接头的间距 < 2r**, `cornerAt` 的 `tDist = min(r, lenPrev/2)` 会把弧压扁(要 10px 的弧只剩 9px), 几何仍合法但各个接头看起来手抖。与 `assignLanes` 同性质: 它交出的是折点列, **旋钮不是门禁**
 - **`scene` 层**(归属与缓存): `manual_bounds_protected` · `node_not_found` · `scene_hash_missing`
 
 ## 这张表怎么保真

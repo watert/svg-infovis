@@ -59,6 +59,7 @@ date: 2026-09-26T23:05:00+08:00
 - `./knives/route-pair` — 成对双线 + 沿线标签
 - `./knives/route-cost` — 候选折点列代价向量(读数, 不是门禁)
 - `./knives/lanes` — 共享走廊的腰线批量分配(旋钮, 不是门禁)
+- `./knives/spine` — 分叉 / 汇合的共干走线(`spineFanout` / `spineFanin`): 每条支线是**完整折线**, 共用同一段走廊; `radius` 返回全局最小可行值 —— 同向弧因此逐像素重合(半径不一致就是花瓣弧的根因), `trunk` 是可选的独立主干结构线
 - `./knives/constraints` — 一维约束账本 + 最长路("从 a 到 b 至少 N" → 位置列, 带归因)
 - `./knives/thresholds` — 门禁与排序共用的尺子(`AuditLevel` / `THRESHOLDS` / `PIERCE_MIN` / `STUB_MIN`)。`knives/audit` 再导出同一绑定
 - `./knives/audit` — 门禁审计(十九项 + 两档阈值) → `{ pass, metrics, diagnostics }`

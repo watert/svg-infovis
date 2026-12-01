@@ -104,6 +104,23 @@ export const LANE_CODES = {
 } as const;
 
 export type LaneCode = (typeof LANE_CODES)[keyof typeof LANE_CODES];
+
+/**
+ * `spineFanout()` / `spineFanin()` 的码: 只发**接头挤不下**这一条 warning。
+ *
+ * 与 `LANE_CODES` 同一类(常量化了, **不进** `DIAGNOSTIC_CODES`): 共干几何是**旋钮不是门禁** ——
+ * 它给出的是折点列, 判不判 fail-closed 仍由 `audit()` 说了算(主干是结构线, 走 `edgeStyles` 关箭头,
+ * 与关系边不同族)。所以它不参与"三把刀的码"那张表, 覆盖表规模(24)也不因此变。
+ */
+export const SPINE_CODES = {
+  /**
+   * 相邻接头间距 < 2r —— `cornerAt` 的 `tDist = min(r, lenPrev/2)` 会把弧压扁(10px 弧只剩 9px),
+   * 于是同一根主干上各个接头的圆角半径看起来手抖。几何仍合法, 但视觉不一致必须说出来。
+   */
+  spine_tap_tight: 'spine_tap_tight',
+} as const;
+
+export type SpineCode = (typeof SPINE_CODES)[keyof typeof SPINE_CODES];
 export type SceneCode = 'manual_bounds_protected' | 'node_not_found' | 'scene_hash_missing';
 
 /**
@@ -114,4 +131,4 @@ export type SceneCode = 'manual_bounds_protected' | 'node_not_found' | 'scene_ha
  * 查表 —— 立项期的取证探针就直接 `codes.includes(code)`, 收窄会把他们全卡住)。所以内核侧对"码写没写错"的
  * 兜底不是类型, 而是 `test/codes-registry.test.ts` 的 ⊆ 判据 + 发射点一律从上面的注册表取。
  */
-export type DiagnosticCode = KnifeCode | NudgeCode | SceneCode | LaneCode;
+export type DiagnosticCode = KnifeCode | NudgeCode | SceneCode | LaneCode | SpineCode;

@@ -209,6 +209,11 @@
       "import": "./dist/src/knives/lanes.js",
       "default": "./dist/src/knives/lanes.js"
     },
+    "./knives/spine": {
+      "types": "./dist/src/knives/spine.d.ts",
+      "import": "./dist/src/knives/spine.js",
+      "default": "./dist/src/knives/spine.js"
+    },
     "./knives/constraints": {
       "types": "./dist/src/knives/constraints.d.ts",
       "import": "./dist/src/knives/constraints.js",

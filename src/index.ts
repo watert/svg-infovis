@@ -89,6 +89,11 @@ export * from './knives/constraints.js';
 // 批量腰线分配(260919): route 的**帮手**, 不是它的自动行为 —— 单边路由一字不改, 只有显式调用
 // 本刀才发生分配。排在三把刀之前(它只依赖 codes 与 route, 不依赖 audit)
 export * from './knives/lanes.js';
+// 脊柱几何(260201): 分叉 / 汇合的**共干**走线 —— 一条主干 + N 个接头。`routeOrthogonal` 是边级的
+// (Rect→Rect), 分叉是组级的: 边级铺出来会把 N 个接头压成同一个拐点, 三条边在那里各磨一次圆角。
+// 与 lanes 同性质(旋钮, 不是门禁), 也只依赖 port / shapes/node / codes, 故排在 codes 之前
+// ⚠ 它输出折点列, 不画结构线: 主干/颈线要关箭头得自己在 `edgeStyles` 里给 `end: 'none'`
+export * from './knives/spine.js';
 // 门禁码注册表(单一来源): 三把刀(audit / cluster / density)的码都在这里登记, 消费方遍历
 // `DIAGNOSTIC_CODES` 做覆盖检查。排在三把刀**之前** —— 读 barrel 的顺序即依赖顺序
 export * from './knives/codes.js';
