@@ -134,6 +134,44 @@ function emit(bytes: Uint8Array, to: 'stdout' | string): void {
   }
 }
 
+/**
+ * 这份字节是不是**一份完整 SVG** —— 与 `scripts/svg2png.sh` 同一口径(头 `<svg` / `<?xml`, 尾 `</svg>`)。
+ * 过 = `null`; 不过 = 一句"哪里不对", 由调用方决定怎么喊。
+ *
+ * ⚠ 为什么拦在这一层: 出图脚本里一句 `console.log` 就让 JSON / 进度条变成"图" —— 退出码照样 0,
+ * `-o out.svg` 也照样写出一份十几 KB、打不开、但**看起来成功了**的产物。`svg2png.sh` 那次是
+ * 把诊断写进产物头部(头部不是 `<`)所以拦得住; 这里要拦的是同一个病的另一个入口。
+ *
+ * 只认 ASCII 那几个字节, 不做 trim 之外的解释: 头部允许前导空白(`trimStart`), 尾部允许换行。
+ */
+function svgGuard(bytes: Uint8Array): string | null {
+  const buf = Buffer.from(bytes.subarray(0, bytes.length));
+  const len = buf.length;
+  const head = buf.toString('utf8', 0, Math.min(len, 16)).trimStart();
+  if (!head.startsWith('<svg') && !head.startsWith('<?xml')) {
+    return `头部 16 字节里没有 <svg / <?xml(实到 = ${JSON.stringify(head.slice(0, 16))})`;
+  }
+  const tail = buf.toString('utf8', Math.max(0, len - 64)).trimEnd();
+  if (!tail.endsWith('</svg>')) return `尾部 64 字节里没有 </svg>(${len} 字节, 像是写到一半炸了)`;
+  return null;
+}
+
+/**
+ * 校验 + 转发。**不是完整 SVG 就不转发** —— 不落盘、不进管道、也不回退场景探针
+ * (它确实吐了东西, 只是吐的不是图; 回退会把这个事实盖成"它没吐")。返回 `false` 由调用方给退出码。
+ */
+function emitIfSvg(bytes: Uint8Array, to: 'stdout' | string, who: string): boolean {
+  const bad = svgGuard(bytes);
+  if (!bad) { emit(bytes, to); return true; }
+  console.error(`✗ ${who} 的 stdout 不是一份完整的 SVG: ${bad}`);
+  console.error('  出图脚本只许把**图**写 stdout; 日志 / 读数 / JSON 一律走 stderr(console.log 就是脏图)');
+  console.error(`  它吐出来的前 200 字节(改道到这里给你看, 没有写进${to === 'stdout' ? '管道' : ` ${to}`}):`);
+  for (const line of Buffer.from(bytes.subarray(0, 200)).toString('utf8').split('\n')) {
+    console.error(`      | ${line}`);
+  }
+  return false;
+}
+
 /** node 那一档的门槛(见 `nodeCanRunTs`) */
 const NODE_STRIP_MIN = [22, 6] as const;      // `--experimental-strip-types` 自 22.6 起有
 const NODE_STRIP_ALWAYS = [22, 18] as const;  // 22.18 起类型剥离默认开, 不给 flag 也带得动
@@ -262,8 +300,8 @@ function emitSvg(file: string, passthrough: string[], out: 'stdout' | string): n
   const r = spawnTs(file, passthrough);
   if (r.error) fail(`跑不起来: ${file}(${r.error.message})`, 1);
   if (r.stdout.length) {
-    emit(r.stdout, out);
-    return r.status ?? 1;
+    // ⚠ 吐了字节 ≠ 吐了图: 一句 console.log 就能让 JSON 冒充产物(退出码还一直是 0)。过了守卫才转发
+    return emitIfSvg(r.stdout, out, file) ? (r.status ?? 1) : 1;
   }
 
   const tmp = mkdtempSync(join(tmpdir(), 'svginfo-probe-'));
@@ -276,7 +314,8 @@ function emitSvg(file: string, passthrough: string[], out: 'stdout' | string): n
       passthrough.includes('--golden') ? '1' : '0',
     ]);
     probeStatus = p.status;
-    if (out === 'stdout' && p.stdout.length) emit(p.stdout, out);   // 场景那条路也把图交回本进程转发
+    // 场景那条路也把图交回本进程转发 —— 同一道守卫(内核自己吐脏图同样不许出厂)
+    if (out === 'stdout' && p.stdout.length && !emitIfSvg(p.stdout, out, `${file}(场景探针)`)) probeStatus = 1;
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
