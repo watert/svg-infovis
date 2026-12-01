@@ -276,6 +276,8 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 
 什么时候读它: 要把盒子摆到某个位置, 或图上差了几像素却说不清是哪一处写反。
 
+**先记两条, 其余去那份查**: ① **两轴都等距 → `grid`; 只在一个轴上等距、尺寸可参差 → `pack`**(`grid` 不是默认版式, 硬套会把作者决策抹平); ② 盒摆到另一个盒的某侧用 `rightOf` / `leftOf` / `below` / `above`, **别手写 `{ x: BOX_W + CORRIDOR }`**。
+
 ## 动效
 
 **这张图要动才读 [`refs/motion.md`](./refs/motion.md)** —— 声明式 SMIL / 内嵌 `<style>`, 零 JS, 产物仍是静态字节。
