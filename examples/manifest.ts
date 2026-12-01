@@ -80,6 +80,8 @@ export const EXAMPLES: ExampleEntry[] = [
     what: '深色阶段带图: 三段 × 10 状态 + 分岔/合流/回流(版式判据在 test/)' },
   { key: 'harness-arch', group: 'gallery', file: 'examples/gallery/harness-arch.ts',
     what: '真实规模手排样本: 15 节点装配链路(立项实验的对照组 / 手排税测量载体, 依据见 ROADMAP.md「立项依据」)' },
+  { key: 'infographic-panels', group: 'gallery', file: 'examples/gallery/infographic-panels.ts',
+    what: '双栏信息图(office 风总览): 列宽/行高由内容 max 托管 + 端口一律用比例 t + 面板 `frame:declared` + fan-out/汇合共享端点 + 底部走廊虚线回流(虚构主题, 四条纪律逐条对应一次实测翻车)' },
   { key: 'embed-panel', group: 'gallery', file: 'examples/gallery/embed-panel.ts',
     what: '外部素材链: echarts 出的整幅 SVG 当底板嵌进面板(嵌套 <svg>, 素材 z 序在底)' },
   { key: 'decision-tree-effort', group: 'gallery', file: 'examples/gallery/decision-tree-effort.ts',
