@@ -390,7 +390,7 @@ function cmdNew(args: string[]): number {
   const stem = basename(target, '.ts');
   console.error(`✓ 起手文件: ${target}(拷自 templates/sequence.ts —— 决策表在文件尾部, 照它改)`);
   console.error(`  跑: svginfo run ${target} -o ${stem}.svg   或   svginfo render ${target} --png ${stem}.png`);
-  console.error('  ⚠ 起手文件 import 的是包名 svg-infovis —— 落在仓外时先让包可解析(bun link / npm i -g svg-infovis)');
+  console.error('  ⚠ 起手文件 import 的是包名 @watert/svg-infovis —— 落在仓外时先在项目里装上它(或 bun link)');
   return 0;
 }
 
