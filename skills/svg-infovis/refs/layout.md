@@ -1,0 +1,52 @@
+---
+name: svg-infovis-layout
+description: "svg-infovis 的摆位机械: grid 还是 pack、九点锚名、offset/pad/expandRect 三套边距的正负方向、bounds() 声明与 fitGroupFrames 派生二选一。要把盒子摆到某个位置、或差几像素说不清哪个边距写反时读"
+tags: [svg-infovis, layout, grid, pack, anchor, reference]
+date: 2026-12-01T18:40:00+08:00
+---
+
+# 摆位机械(原语 / 锚点 / 三套边距)
+
+> 图型骨架与选型在 [`recipes.md`](./recipes.md) 与 [`../QUICKREF.md`](../QUICKREF.md); 本文只答「盒子怎么落到那个位置」与「距离算错时是哪个符号反了」。
+> 签名与全部可选字段在 `README.md` 的 `box` / `grid` / `pack` 段 —— 这里只放**选型判据与方向**, 不复述签名。
+
+## 版式原语怎么选
+
+签名和示例在 `README.md` 的 `box` / `grid` / `pack` 段。画图时只记这几条:
+
+- **两轴都等距 → `grid`; 只在一个轴上等距、尺寸可以参差 → `pack`。** `grid` 不是默认版式, 硬套会把作者决策抹平。
+- **`hGutter` / `vGutter` 是缝的正中**, 不是「这里一定放得下」。缝里常常要排基准线 + 标签 + 折线三层。
+- **`pack` 的 `x` / `y` 是对齐线**, 不是左缘 / 顶边。`align: 'center'` 时它是每项的中心线。
+- **`pack` 主轴间距二选一**: 心里想的是「每格 100 一档」(前缘到前缘、含整个盒) → `pitch: 100`; 只想留固定空档(缝) → `gap`。同给当场抛。⚠ 尺寸参差时 `pitch` 换算出的**每一条缝都不同**(链上每环的中心距才是那个不变量), 而"某项尺寸 > pitch"就是重叠, 也当场抛。
+- **三块的缝不一样宽(38 / 58 参差) → `gap: [38, 58]`**(逐项缝, 长度必须 = 盒数 − 1)。单值 `gap` 路径一字未改, 老图字节不变。三档(单值 / 逐项 / `pitch`)的并排对照活体见仓内 `examples/checks/pack-spacing.ts`。
+- **盒摆到另一个盒的某侧 → `rightOf` / `leftOf` / `below` / `above`**: 隔 `gap`, 交叉轴 `align` 三档(**缺省 `center`**, 与 `pack` 的 `start` 不同 —— 面中点才是默认), 两轴对心用 `centeredOn`。别手写 `{ x: BOX_W + CORRIDOR, ... }`。
+- **`pack` 构建期造 rect, `nudge` 事后微移**, 两件事不合并。
+- **已经摆好的盒子只差对齐 / 等距 / 吸附 → `nudge` 三刀**(`align` / `distribute` / `snap`): 只动 `x`/`y`, 不改宽高与拓扑, 非法输入**整体拦停**(不给半成品)。它修的是"手摆出来的 ±2px 抖动", 不是"版式不对" —— 版式不对要重排(见 `refs/recipes.md`)。
+
+## box / grid / pack
+
+九点锚、面上的点、`bounds` 对 `fitGroupFrames` 的二选一留在下面 (这是拿错就全绿但错位的部分)。函数签名见 `README.md`。
+
+九点锚名(y-down): `nw` 左上 · `n` 上中 · `ne` 右上 · `w` 左中 · `center` 心 · `e` 右中 · `sw` 左下 · `s` 下中 · `se` 右下。锚点查询叫 `rectAnchor` 而**不叫** `rectAt` —— `PortRef.at` 是绝对坐标, `at` 一词不许两义。
+面上点只有一份: `rectFace(r, side, { t, at, offset })` = `portPoint` 加 `offset × sideDir` —— 它**不另起端口协议**(`t` / `at` 与 `PortRef` 同源)。⚠ 这两份都在 **bbox** 上工作: 给**菱形**挂边要用 `nodePortPoint('diamond', r, side)`(可见尖端, 圆角内缩已算进去), 矩/柱随便用哪个都逐字一致。
+
+### `bounds()` 还是 `fitGroupFrames`?(框从哪来 —— 二选一, 不留第三条路)
+
+| 框是什么 | 走哪条 | 写法 |
+|---|---|---|
+| **版式本身**(先定框, 内容往框里摆; 泳道横铺全宽 / region 到 x=N 为止) | 构建期 `bounds()` 算盒, 写进 scene | `{ id, rect: bounds(children, { pad })!, frame: 'declared', contains: [...] }` |
+| **跟随内容**(内容先摆好, 框是结果) | 让 `fitGroupFrames` 派生, **禁止手写** | 组框 `rect` 给个占位, 交 `fitGroupFrames(scene)` 刷 |
+
+两个反模式(误用表也点名): ① 用 `bounds()` 算完**再**交给 `fitGroupFrames` 派生 = **pad 两次**(算出 28, 派生再吃一次 28 = 56); ② 用 `bounds()` 绕过 `fitGroupFrames` = 组框与成员**脱钩**(成员挪了框不动, membership 自洽那四条门禁的前提没了)。
+
+## 三套符号对照(同一个"边距", 三个方向)
+
+盒子往哪边让出距离, 三处口径**各不相同** —— 拿错方向就是图上一像素不差的错位(门禁还照样全绿):
+
+| 符号 | 长在哪 | 正数朝哪 | 反向 / 备注 |
+|---|---|---|---|
+| `offset` | `rectFace(r, side, { offset })` | 沿该面**朝外**法线(`sideDir`): 底面往下 · 顶面往上 · 左面往左 | 负 = 朝内(左缘往里 12 写 `{ offset: -12 }`) |
+| `pad` | `insetRect(r, pad)` · `bounds(rects, { pad })` | **边界给内容让出的空档**: `insetRect` 收边界(内缩) · `bounds` 放边界(并集外扩, 框把 children 包住) | 负 = 反向; 可给 `[x, y]`(左右 / 上下) |
+| `expandRect` | `vec.ts` 的 `expandRect(r, by)` | 只缩放盒本身, **向外**扩 | 负 = 内缩; 只吃单值 —— 与 `pad` 方向相反、名字也不同, 三者不许互相代用 |
+
+一句话记: `offset` 是**点**沿法线挪, `pad` 是**盒与内容之间**留白(看清楚"边界"是哪个), `expandRect` 只动盒子尺寸。

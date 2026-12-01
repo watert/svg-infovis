@@ -16,7 +16,7 @@
 // =====================================================================
 
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AUDIT_CODES, CLUSTER_CODES, DENSITY_CODES, DIAGNOSTIC_CODES } from '../src/knives/codes';
 import { SCENE_OWNER_KINDS, SCENE_TEXT_DEFAULTS } from '../src/knives/audit';
@@ -38,6 +38,8 @@ import { THEMES, TONES } from '../src/theme';
 const ROOT = join(import.meta.dir, '..');
 const DOC = join(ROOT, 'skills/svg-infovis/refs/diagnostics.md');
 const QUICKREF = join(ROOT, 'skills/svg-infovis/QUICKREF.md');
+const SKILL = join(ROOT, 'skills/svg-infovis/SKILL.md');
+const REFS_DIR = join(ROOT, 'skills/svg-infovis/refs');
 
 /**
  * 表里首列 = 反引号包的码。只认**表格行**(行首是 `| \`code\` |`)—— 正文里顺口提到的码不算"登记",
@@ -261,5 +263,28 @@ describe('skill 正文 · 与源码对账', () => {
     expect(good, '真表 blue 的 border 与源码已经对不上(先修表)').toBe(THEMES.light.tones.blue.border);
     // 手滑抄错最后一位: 肉眼分不出的那种错, 守卫必须抓住
     expect(good.slice(0, -1) + 'e').not.toBe(THEMES.light.tones.blue.border);
+  });
+
+  // ── 第四组: 从 QUICKREF 拆出去的那几份**必须被指到**(261201) ──────────────
+  // 判据是"什么时候要"而不是"重不重要": QUICKREF 只留画图现场每 30 秒查一次的东西,
+  // 出事才翻 / 特例才翻 / 要动才翻 / 要摆位才翻的四份搬进 refs/。
+  // ⚠ 但"搬到另一个文件"对只装了 skill 的 agent 等于**删除** —— 它不会去翻没人提过的路径。
+  //   现有的相对链接守卫只保证"链到的地方存在", 管不到"文件在、但没人指路"这另一半。
+
+  it('每个 refs/*.md 都被 SKILL 或 QUICKREF 指到(搬走 = 对 agent 不存在)', () => {
+    const files = readdirSync(REFS_DIR).filter((f) => f.endsWith('.md'));
+    expect(files.length, 'refs/ 里一份文档都没有 —— 路径写错了吧').toBeGreaterThan(0);
+    const reachable = readFileSync(SKILL, 'utf8') + readFileSync(QUICKREF, 'utf8');
+    const orphan = files.filter((f) => !reachable.includes(f));
+    expect(orphan, '这几份没有被任何入口指到 —— 在 SKILL.md 的指路表 / 文件地图或 QUICKREF 导言里加一行')
+      .toEqual([]);
+  });
+
+  it('QUICKREF 里每个 refs/ 指针都指向真文件(拆完留下的死指针 = 点进去 404)', () => {
+    const md = readFileSync(QUICKREF, 'utf8');
+    const named = new Set([...md.matchAll(/refs\/([a-z0-9-]+\.md)/g)].map((m) => m[1]));
+    expect(named.size, 'QUICKREF 里一个 refs/ 指针都没有 —— 拆完总得留指路').toBeGreaterThan(0);
+    const onDisk = new Set(readdirSync(REFS_DIR).filter((f) => f.endsWith('.md')));
+    expect([...named].filter((f) => !onDisk.has(f))).toEqual([]);
   });
 });

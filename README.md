@@ -62,7 +62,7 @@ npx skills add watert/svg-infovis -g     # 装到全局(跨项目可见)
 npx skills add watert/svg-infovis --list # 只看看仓里有什么 skill
 ```
 
-装出来是**七项真身**: `SKILL.md` + `QUICKREF.md` + `refs/{recipes,contract,diagnostics,aesthetics}.md` + `examples/`(七张参考图 + 源码副本 —— 给"只装了 skill、没有源码"的 agent 对着**图 + 代码**校准: 序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图各一张)。为什么是这几份、动仓结构时有哪些坑 → [`AGENTS.md`](./AGENTS.md) 的「skill 与文档的真身在哪」。
+装出来是**十一项真身**: `SKILL.md` + `QUICKREF.md` + `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` + `examples/`(七张参考图 + 源码副本 —— 给"只装了 skill、没有源码"的 agent 对着**图 + 代码**校准: 序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图各一张)。为什么是这几份、动仓结构时有哪些坑 → [`AGENTS.md`](./AGENTS.md) 的「skill 与文档的真身在哪」。
 
 ## 仓内开发
 
