@@ -1,5 +1,5 @@
 // =====================================================================
-// knives/audit · 十九项门禁 + 诊断四元组
+// knives/audit · 二十项门禁 + 诊断四元组
 //
 // audit 是这条路线的**导航仪**, 不是质检员: agent 靠诊断迭代, export 靠它 fail-closed。
 // 所以每条诊断必须带 supportedFixes(修法) —— 没有修法的报错等于让 agent 猜, 一轮几千 token。
@@ -13,6 +13,9 @@
 //    cluster_border_clearance —— 组框 rect 过去**从不参与任何净空判定**, 是结构性缺口
 //    其中两条 ⑪end_band 与 ⑫near_parallel 是**可读性**判断 → warning, 不拦出口(启发式不许 fail-closed);
 //    余下(端口拥挤 / 折点顶箭头 / 两条边叠成一条线)是几何事实 → error。
+// ⑳ loose_end(261205, issue #1, 与 anatomy `line-ends.mjs` 对账): 线端必须落在东西上 ——
+//    节点盒 / 另一条边 / 组框线。此前"箭头指过来没有落点"会**静默通过** exportScene;
+//    默认档 warning(不拦既有图), showcase 档升 error。判据与三处差异见该函数头注。
 // 另有密度**四项**警示挂在 `knives/density`(启发式, 永不进 fail-closed): 组内空白走廊 / 混组层 /
 // 长边, 外加一条组框互叠 `cluster_overlap` —— 别按"密度四项"数。
 //
@@ -202,6 +205,19 @@ export type SceneEdge = {
    * 恰好只豁免"泳道线穿过自己的装饰"这一点。
    */
   noCheck?: boolean;
+  /**
+   * **悬空端点豁免**(261205): 这条边的某一端(或两端)**刻意**不落在任何东西上 ——
+   * 引线 / 装饰引导线 / 指向画布外的指示线那一类。
+   *
+   * 命名与值域都随 anatomy 的 `data-free`(它认 `""` / `"both"` / `"start"` / `"end"`),
+   * 语义与 `noCheck` 同一套话语体系: **不是"别审我", 是"这一位不属于那条判据的适用面"**。
+   * 区别在于粒度 —— `noCheck` 豁免整条边(基准线穿过节点是它的常态), `free` 只豁免**端点**这一件事,
+   * 边的正交 / 折回 / 重叠照旧全审。
+   *
+   * ⚠ 豁免面必须最小: 只跳 `loose_end` 这一条, 其余判据一字不让。写 `true` / `'both'` 之前先问
+   * 一句"这条线的两头真的都该悬在空气里吗" —— 多数真事故(箭头指过来没有落点)看起来就像这样。
+   */
+  free?: true | 'start' | 'end' | 'both';
 };
 /**
  * 标签 = **几何 + 文字**。两个字段各有分工:
@@ -1801,6 +1817,142 @@ function checkEndpointApproach(
   return { diags, count: diags.length, minStub: Number.isFinite(minStub) ? round1(minStub) : -1, shortStubs };
 }
 
+// --- 门禁 ⑳ 线端悬空: 每条线的两端都必须落在东西上 --------------------
+//
+// 判据一句话(261205, 与 anatomy `scripts/line-ends.mjs` 逐条对账): **每条线的端点必须落在东西上**
+// —— 节点盒 / 另一条边 / 组框线。落在空气里就是"箭头指过来没有落点", 而现有门禁全都管不到它:
+//   · `edge_degenerate` 只管折点 < 2 / 长度为零
+//   · `endpoint_approach` 管的是"端点前直段太短"与"进盒前贴盒边蹭过来"
+//   · `no_backtrack` 管原地折回
+// 于是这类图会**静默通过** exportScene —— 恰是最危险的那种"看起来配了验收"。
+//
+// 与 anatomy 的三处差异(对账后定, 别照抄):
+//   ① **只查端点, 不查折点** —— anatomy 也只查 first / last。中间折点悬空是正交路由的**常态**
+//      (腰线本来就在空白里走), 查它会把每一张图都喊一遍。issue #1 初稿写的是"端点与折点", 这条是纠正。
+//   ② **做归属判定, 不做 clearance 距离判定** —— anatomy 面对的是**任意 SVG 文本**(没有语义, 只能量
+//      端点到最近几何的距离再与 slack 比); 本仓吃的是 scene, `ownerAtEnd` 已经在算"这一端归谁",
+//      直接问归属更准 —— 距离近但不是那个节点端口的情况不会误判。
+//   ③ **"被不透明面盖住"那一档不做** —— anatomy 认"端点被上面不透明填充盖住 = 视觉上接上了";
+//      本仓的遮挡是**渲染顺序**的事(scene 没有 z 序), 而"线压在盒上"已由 `edge_node_clearance` 管。
+//      两条判据管同一处, 不重复喊。
+//
+// 档位: **warning(standard) → error(showcase)**, 与 `node_gap` / `label_clearance` 同策略 ——
+// 默认档不拦既有图(泳道线 / 基准线 / 引线这类"刻意悬空"大量存在), showcase 档才当事故。
+
+/** 端点落在线段 / 框线上的容差(px) —— 1px, 与 CANVAS_EPS 同量级: 再宽就把"擦过"读成"接上了" */
+const LOOSE_END_EPS = 1;
+
+/** 点到线段的距离(与 anatomy 的 segmentDistance 同式: 投影后钳到段内) */
+function pointSegmentDistance(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const span = dx * dx + dy * dy;
+  const t = span > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / span)) : 0;
+  return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
+}
+
+/** 点到矩形**边框**的距离 —— 落在框**里**不算落点, 只有贴框线才算 */
+function pointRectBorderDistance(p: Pt, r: Rect): number {
+  const x1 = rectRight(r);
+  const y1 = rectBottom(r);
+  return Math.min(
+    pointSegmentDistance(p, { x: r.x, y: r.y }, { x: x1, y: r.y }),
+    pointSegmentDistance(p, { x: x1, y: r.y }, { x: x1, y: y1 }),
+    pointSegmentDistance(p, { x: x1, y: y1 }, { x: r.x, y: y1 }),
+    pointSegmentDistance(p, { x: r.x, y: y1 }, { x: r.x, y: r.y }),
+  );
+}
+
+/**
+ * 端点是否落在**别的**边上 —— 共享端点(分叉 / 汇合)或 T 型接续(总线上的分支)。
+ * 命中给那条边的 id。**自己这条边整条跳过**: 端点必然在自己的首/末段上, 不跳过则恒真。
+ */
+function endOnOtherEdge(s: Scene, norm: Map<string, Pt[]>, self: SceneEdge, at: Pt): string | null {
+  for (const o of [...s.edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    if (o.id === self.id) continue;
+    const po = norm.get(o.id) ?? [];
+    if (po.length < 2) continue;
+    if (Math.hypot(po[0].x - at.x, po[0].y - at.y) <= PORT_SHARED_ATTACH) return o.id;
+    if (Math.hypot(po[po.length - 1].x - at.x, po[po.length - 1].y - at.y) <= PORT_SHARED_ATTACH) return o.id;
+    for (let k = 1; k < po.length; k++) {
+      if (pointSegmentDistance(at, po[k - 1], po[k]) <= LOOSE_END_EPS) return o.id;
+    }
+  }
+  return null;
+}
+
+/** 端点是否落在某个组框的**框线**上 —— `noCheck` 的纯版式框(band / region)不是"东西", 不算落点 */
+function endOnGroupFrame(s: Scene, at: Pt): string | null {
+  for (const g of [...(s.groups ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    if (g.noCheck) continue;
+    if (pointRectBorderDistance(at, g.rect) <= LOOSE_END_EPS) return g.id;
+  }
+  return null;
+}
+
+/** 最近的候选落点(给作者一个"差多远"的数, 别只说"你没接上") */
+function nearestClaim(s: Scene, norm: Map<string, Pt[]>, self: SceneEdge, at: Pt): { kind: string; id: string; dist: number } {
+  let best = { kind: 'none', id: '', dist: Infinity };
+  const take = (kind: string, id: string, d: number): void => {
+    if (d < best.dist) best = { kind, id, dist: d };
+  };
+  for (const n of s.nodes) {
+    const d = pointRectDistance(at, n.rect);
+    if (d !== null) take('node', n.id, d);
+  }
+  for (const o of s.edges) {
+    if (o.id === self.id) continue;
+    const po = norm.get(o.id) ?? [];
+    for (let k = 1; k < po.length; k++) take('edge', o.id, pointSegmentDistance(at, po[k - 1], po[k]));
+  }
+  for (const g of s.groups ?? []) {
+    if (g.noCheck) continue;
+    take('group', g.id, pointRectBorderDistance(at, g.rect));
+  }
+  return { ...best, dist: Number.isFinite(best.dist) ? best.dist : -1 };
+}
+
+function checkLooseEnd(
+  s: Scene,
+  norm: Map<string, Pt[]>,
+  level: AuditLevel,
+): { diags: Diagnostic[]; count: number } {
+  const diags: Diagnostic[] = [];
+  for (const e of [...s.edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    const pts = norm.get(e.id) ?? [];
+    if (pts.length < 2) continue; // 退化边交给 `edge_degenerate`(它一报, 其余门禁全都跳过它)
+    if (e.noCheck) continue; // 纯视觉基准线: 两端悬空是它的常态(泳道线 / 坐标系轴线 / 扫描线)
+    for (const end of ['start', 'end'] as const) {
+      if (e.free === true || e.free === 'both' || e.free === end) continue; // 显式豁免(见 SceneEdge.free)
+      const at = end === 'start' ? pts[0] : pts[pts.length - 1];
+      // 落点三档, 命中即过: 节点归属(与 collectPorts 同一口径) / 另一条边 / 组框线
+      if (ownerAtEnd(s, e, end) >= 0) continue;
+      if (endOnOtherEdge(s, norm, e, at)) continue;
+      if (endOnGroupFrame(s, at)) continue;
+      const near = nearestClaim(s, norm, e, at);
+      const label = end === 'start' ? '起' : '终';
+      diags.push({
+        code: AUDIT_CODES.loose_end,
+        severity: level === 'showcase' ? 'error' : 'warning',
+        message: near.dist < 0
+          ? `边 ${e.id} 的${label}点 (${round1(at.x)}, ${round1(at.y)}) 悬在空气里 —— 画面上没有任何东西认领它`
+          : `边 ${e.id} 的${label}点 (${round1(at.x)}, ${round1(at.y)}) 悬在空气里 —— 离最近的${near.kind === 'node' ? '节点' : near.kind === 'edge' ? '边' : '组框线'} ${near.id} 还有 ${round1(near.dist)}px`,
+        subject: { kind: 'edge', id: e.id },
+        evidence: {
+          end, at: [at.x, at.y], nearest: near.kind, nearestId: near.id, nearestDist: round1(near.dist),
+        },
+        supportedFixes: [
+          { kind: 'snap-to-port', hint: near.kind === 'node' ? `把这一端挪到 ${near.id} 的盒边上(用 routeOrthogonal 按端口重算, 别手填坐标)` : '把这一端挪到最近的落点上, 或让 route 重算', patch: { edgeId: e.id, end } },
+          { kind: 'add-terminal', hint: '若这一端本来就该指着一个"东西": 补一个节点 / 终端元素承载它 —— 落点必须画得出来, 藏在 scene 里不算' },
+          { kind: 'mark-free', hint: '若这条线本来就该悬空(引线 / 装饰引导线 / 指向画布外): 声明 free: \'start\' | \'end\' | \'both\' —— 只豁免端点这一件事, 边的正交 / 折回 / 重叠照旧全审', patch: { edgeId: e.id, free: end } },
+          { kind: 'drop-edge', hint: '若这条边本来就不该存在: 从 scene 里删掉 —— 别留一条没人认领的线在审计面里' },
+        ],
+      });
+    }
+  }
+  return { diags, count: diags.length };
+}
+
 function checkEdgeOverlap(
   s: Scene,
   norm: Map<string, Pt[]>,
@@ -1943,7 +2095,7 @@ export function audit(s: Scene, opts: { level?: AuditLevel; clusterTier?: Cluste
         degenerate_edges: -1, min_edge_length: -1,
         phantom_labels: phantomCount(scene), phantom_texts: phantomTextCount(scene),
         text_overlap: -1,
-        owner_ref: -1,
+        owner_ref: -1, loose_ends: -1,
         cluster_member_outside: -1, cluster_frame_cross: -1, cluster_nesting_contradiction: -1,
         cluster_border_clearance: -1, declared_members: -1, undeclared_groups: -1, cluster_tier: -1,
         cluster_corridor_max: -1, cluster_corridor_avg: -1, cluster_corridor_px_max: -1, cluster_coverage: -1,
@@ -1967,6 +2119,7 @@ export function audit(s: Scene, opts: { level?: AuditLevel; clusterTier?: Cluste
   const pc = checkPortCrowding(scene, norm);
   const ea = checkEndpointApproach(scene, norm);
   const eo = checkEdgeOverlap(scene, norm);
+  const le = checkLooseEnd(scene, norm, level); // ⑳ 线端悬空: 端点必须落在东西上(standard 警示 / showcase 拦出口)
   const dn = density(scene); // 密度四项全是 warning: 启发式不参与 fail-closed
   const cl = clusterAudit(scene, { tier }); // 组语义自洽四条: 几何事实, error 进 fail-closed
   const diags: Diagnostic[] = [
@@ -1979,6 +2132,7 @@ export function audit(s: Scene, opts: { level?: AuditLevel; clusterTier?: Cluste
     ...ea.diags,
     ...eo.diags,
     ...dg.diags,
+    ...le.diags,
     ...lc.diags,
     ...tc.diags,
     ...to.diags,
@@ -2046,6 +2200,8 @@ export function audit(s: Scene, opts: { level?: AuditLevel; clusterTier?: Cluste
     text_overlap: to.count,
     // ⑲ 归属引用：幽灵归属的个数（0 = 全部引用都对得上；没有 owner 的文本不计数）
     owner_ref: or.length,
+    // ⑳ 线端悬空: 端点没落在任何东西上的个数(0 = 每条线的两端都有落点; 退化边与豁免边不计)
+    loose_ends: le.count,
     ...cl.metrics,
     ...dn.metrics,
     errors: diags.filter((d) => d.severity === 'error').length,

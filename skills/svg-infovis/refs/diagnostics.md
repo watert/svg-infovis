@@ -1,6 +1,6 @@
 ---
 name: svg-infovis-diagnostics
-description: "svg-infovis 的门禁码全表: 24 个码(audit 16 / cluster 4 / density 4)逐条给出档位、什么时候喊、往哪个方向修, 另附不进门禁的 nudge / scene / lane 三族。手上那条诊断是什么意思、要不要紧时翻这一份"
+description: "svg-infovis 的门禁码全表: 25 个码(audit 17 / cluster 4 / density 4)逐条给出档位、什么时候喊、往哪个方向修, 另附不进门禁的 nudge / scene / lane / spine 四族。手上那条诊断是什么意思、要不要紧时翻这一份"
 tags: [svg-infovis, diagnostics, audit, gates, codes, reference]
 date: 2026-09-27T10:40:00+08:00
 ---
@@ -11,14 +11,14 @@ date: 2026-09-27T10:40:00+08:00
 
 码的**单一来源是 `src/knives/codes.ts`**(仓内源码), 本表是它在出图现场的那一面。诊断的四段结构(`code / severity / message / subject`)与 `evidence` 里的数怎么读在 `QUICKREF.md` 的「诊断怎么读」; 这里只答码的语义。
 
-## 口径: 24 个码 ≠ 十九项门禁
+## 口径: 25 个码 ≠ 二十项门禁
 
-- `DIAGNOSTIC_CODES` 全长 **24** = audit **16** + cluster **4** + density **4**
-- 而门禁清单说"**十九项**": `node_gap` / `node_overlap` 是**同一判据的两个出口**(贴太近 / 重叠), 门禁清单里算一项 ⇒ 几何十四项 + 组语义四条 + 结构校验 `owner_ref` 一项 = 19。audit 的 16 个 **code 键**就是这么来的 —— 门禁清单的一项可以发多于一个码
+- `DIAGNOSTIC_CODES` 全长 **25** = audit **17** + cluster **4** + density **4**
+- 而门禁清单说"**二十项**": `node_gap` / `node_overlap` 是**同一判据的两个出口**(贴太近 / 重叠), 门禁清单里算一项 ⇒ 几何十五项 + 组语义四条 + 结构校验 `owner_ref` 一项 = 20。audit 的 17 个 **code 键**就是这么来的 —— 门禁清单的一项可以发多于一个码
 - **拦不拦出口看档位**: `error` 进 fail-closed(`report.pass === false`, 交付档直接抛); `warning` 只报不拦。有几个码**按档位升降**, 逐行看「档」列
 - **「往哪修」只给方向**, 可执行修法在诊断自带的 `supportedFixes` 里(带 `kind` 与可选 `patch`)—— 照它改, 别猜
 
-## 一、audit —— 几何与结构(16)
+## 一、audit —— 几何与结构(17)
 
 | 码 | 档 | 什么时候喊 | 往哪修 |
 |---|---|---|---|
@@ -38,6 +38,7 @@ date: 2026-09-27T10:40:00+08:00
 | `endpoint_approach` | error(短直段) / warning(进盒前蹭盒边) | ① 端点前直段不足 `STUB_MIN`(10px), 折弯会顶在箭头下面 ② 进本端盒前那一段贴着盒边蹭过来(< `END_BAND` 18px), 看不清是"进"还是"路过" | ① 首末段加长到 10px 以上(或换端口 / 拉开两盒 —— 别靠缩 stub 硬塞) ② 换入口面, 或把这段腰线推离一些 |
 | `edge_overlap` | error(共线) / warning(近平行) | 两条边有一段画在同一条线上(看着是一条), 或平行段贴得太近 | 分叉 / 汇合拓扑走共享端口(共干段豁免生效); 否则错开腰线至少 `LANE_STEP_MIN`(15px), 或 `assignLanes` |
 | `owner_ref` | error | 文本的 `owner` 不是 `{ kind, id }` 形态, 或引用的 id 不存在 | 写对引用。幽灵归属会让归属豁免**静静失效** —— 那种"看起来配了豁免"比漏报更贵 |
+| `loose_end` | warning(standard) → **error**(showcase) | 边的某一端**落在空气里**: 不归属任何节点、不在另一条边上、不在组框线上 —— 箭头指过来没有落点, 而其余门禁全都管不到它 | ① 挪到最近的落点(route 按端口重算, 别手填) ② 这一端本来就该指着东西: 补一个节点 / 终端元素承载它 ③ 这条线本来就该悬空(引线 / 装饰引导线): 声明 `free: 'start' \| 'end' \| 'both'` —— 只豁免端点, 边的正交 / 折回 / 重叠照旧全审 ④ 本来就不该有的边: 删掉 |
 
 ## 二、cluster —— 组语义自洽(4, 全是 error)
 

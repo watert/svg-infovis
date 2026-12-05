@@ -151,8 +151,8 @@ type Block = { shape: DGroup; bounds: Rect };   // 主出口恒返回这两位
 | **不进净空门禁** | 图标 / 网格底纹 / `embedAsset` / `blocks/*` / `struck` 叉线 | 压在版式上的墨迹, 不是参与排版的对象。离别的距离靠**作者留位**, 别指望门禁替你喊 |
 
 两档严格度(`standard` / `showcase`)只调 `THRESHOLDS` 三个数(labelClearance / nodeGap / labelInset),
-不新增判据。规模: 门禁"**十九项**" = 几何十四项 + 结构校验一项 + 组语义四条; 码注册表
-`DIAGNOSTIC_CODES` 全长 24(audit 16 + cluster 4 + density 4) —— **两个数都对, 别互相打脸**
+不新增判据。规模: 门禁"**二十项**" = 几何十五项 + 结构校验一项 + 组语义四条; 码注册表
+`DIAGNOSTIC_CODES` 全长 25(audit 17 + cluster 4 + density 4) —— **两个数都对, 别互相打脸**
 (一项判据可以发多个码, 反之亦然), 详见 `src/knives/codes.ts` 文件头。
 
 ### 轴三 · 决策与推导分离, core 无写决策的入口

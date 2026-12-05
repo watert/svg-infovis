@@ -49,10 +49,13 @@ describe('sequence 模板 · 内置示例', () => {
     //     是 `round1` 落在 .x5 半格边界上的取整抖动, 复算见 `test/text-center.test.ts` 的回归);
     //     画布 575×588 与元素数(rect 9 / g 27 / path 27 / text 16)**一字未动**, 去掉全部
     //     `<text>` 之后其余字节逐字节相同。
+    //  ⑤ 261205 换一次(无障碍语义层落地): `opts.title` 给了之后根 `<svg>` 多了 `role="img"` 与一行
+    //     `<title>` 子元素(`toSVG` 统一派生, 缺省不吐 ⇒ 别的 golden 一个字节都不动)。逐行 diff 只见到
+    //     这两处, 元素数与全部坐标一字未动; 语义元素插在根的头一个子元素位(AT 按位置取用)。
     // 各轮的判据与 diff 都在本文件 + `label-box-size` / `label-rotate` / `semantic-slots` / `text-center` 里钉着。)
     const { scene, opts } = build(DEMO_SEQUENCE);
     expect(createHash('sha256').update(tryExport(scene, opts).svg).digest('hex'))
-      .toBe('1d2c1a5455d2b4ced678db8a29b75173eedff6709db284e7f9ccad41d0e264e4');
+      .toBe('986aa148a3bb87fb8a83ec87604bd01ed47cb0b6f36994afdf738f60a3de3a01');
   });
 
   it('全绿出图: 0 error / 0 warning, 产物无 NaN', () => {

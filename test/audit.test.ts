@@ -51,7 +51,8 @@ const labelAtClearance = (clearance: number): Scene => ({
   width: 300,
   height: 200,
   nodes: [],
-  edges: [{ id: 'h', points: [{ x: 0, y: 100 }, { x: 200, y: 100 }] }],
+  // free: 这条夹具边只负责"标签离它多远", 两端悬空与被测判据无关(261205 loose_end 落地后补的豁免)
+  edges: [{ id: 'h', points: [{ x: 0, y: 100 }, { x: 200, y: 100 }], free: 'both' }],
   // 标签 h=16: 中心 y 减 8 是上沿, 上沿 + 16 是下沿, 于是下沿恰好落在 100 - clearance
   labels: [{ id: 'L', at: { x: 100, y: 100 - clearance - 8 }, width: 40, height: 16 }],
 });
@@ -99,7 +100,7 @@ const outsideEdgeScene: Scene = {
   width: 200,
   height: 120,
   nodes: [],
-  edges: [{ id: 'over-hang', points: [{ x: 10, y: 10 }, { x: 240, y: 10 }] }],
+  edges: [{ id: 'over-hang', points: [{ x: 10, y: 10 }, { x: 240, y: 10 }], free: 'both' }],
 };
 
 /** 违例⑤ orthogonal_edges: 第 2 段 (140,40)→(146,90) 斜了 6px */
@@ -107,11 +108,11 @@ const slantScene: Scene = {
   width: 400,
   height: 300,
   nodes: [],
-  edges: [{ id: 'slant', points: [{ x: 40, y: 40 }, { x: 140, y: 40 }, { x: 146, y: 90 }, { x: 146, y: 130 }] }],
+  edges: [{ id: 'slant', points: [{ x: 40, y: 40 }, { x: 140, y: 40 }, { x: 146, y: 90 }, { x: 146, y: 130 }], free: 'both' }],
 };
 
 /** 一条竖直线 + 一个正压在它身上的标签(净空 0) */
-const verticalEdge: SceneEdge = { id: 'v', points: [{ x: 100, y: 20 }, { x: 100, y: 280 }] };
+const verticalEdge: SceneEdge = { id: 'v', points: [{ x: 100, y: 20 }, { x: 100, y: 280 }], free: 'both' };
 const labelOnLine: SceneLabel = { id: 'L-cross', at: { x: 100, y: 150 }, width: 40, height: 16 };
 const labelHitScene: Scene = { width: 400, height: 300, nodes: [], edges: [verticalEdge], labels: [labelOnLine] };
 /** 同一个标签, 但声明了 ownerEdge 就是这条边 → 豁免 */
@@ -150,7 +151,7 @@ const warnScene: Scene = {
     { id: 'top', rect: { x: 20, y: 20, w: 120, h: 50 } },
     { id: 'bottom', rect: { x: 20, y: 74, w: 120, h: 50 } },
   ],
-  edges: [{ id: 'v', points: [{ x: 320, y: 20 }, { x: 320, y: 280 }] }],
+  edges: [{ id: 'v', points: [{ x: 320, y: 20 }, { x: 320, y: 280 }], free: 'both' }],
   labels: [{ id: 'L', at: { x: 320, y: 150 }, width: 40, height: 16 }],
 };
 
@@ -162,7 +163,7 @@ const looseScene: Scene = {
     { id: 'a', rect: { x: 20, y: 20, w: 120, h: 50 } },
     { id: 'b', rect: { x: 20, y: 80, w: 120, h: 50 } },
   ],
-  edges: [{ id: 'h', points: [{ x: 0, y: 200 }, { x: 300, y: 200 }] }],
+  edges: [{ id: 'h', points: [{ x: 0, y: 200 }, { x: 300, y: 200 }], free: 'both' }],
   // 标签 h=16 中心在 y=189 → 下沿 197, 距 y=200 的边恰好 3px
   labels: [{ id: 'L3', at: { x: 150, y: 189 }, width: 40, height: 16 }],
 };
@@ -604,11 +605,11 @@ describe('audit · 四项几何门禁与两档判分回归', () => {
         expect(d.supportedFixes.length).toBeGreaterThan(0);
       }
     }
-    // **十九类 error 全部出场**, 否则上面的巡检可能整段空转(新增门禁时这里会当场提醒你补样本)
+    // **二十类 error 全部出场**, 否则上面的巡检可能整段空转(新增门禁时这里会当场提醒你补样本)
     expect([...codes].sort()).toEqual([
       'cluster_border_clearance', 'cluster_frame_cross', 'cluster_member_outside', 'cluster_nesting_contradiction',
       'edge_degenerate', 'edge_node_clearance', 'edge_overlap', 'endpoint_approach', 'finite_svg',
-      'label_clearance', 'label_fit', 'no_backtrack', 'node_overlap', 'orthogonal_edges',
+      'label_clearance', 'label_fit', 'loose_end', 'no_backtrack', 'node_overlap', 'orthogonal_edges',
       'owner_ref', 'port_crowding', 'single_svg', 'text_clearance', 'text_overlap',
     ]);
   });

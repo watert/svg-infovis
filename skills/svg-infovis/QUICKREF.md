@@ -312,7 +312,7 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 
 1. **出口是 `exportScene`, 不是 `tryExport`** —— 迭代用 `tryExport` 拿草稿, 交付换 `exportScene`(不带 `force`), 门禁不过它当场抛 `ExportBlockedError`。产物里带 `data-draft="1"` 就等于没交付。
 2. **判决落到了退出码** —— `report.pass === false` 或 `draft` 必须 `process.exitCode = 1`(照 `examples/start/full-chain.ts` 的出口)。图走文件或 stdout、**诊断只走 stderr, 绝不 `2>&1`**; 验尸: `head -c 200` 得是 `<svg` 或 `<?xml`。
-3. **读数板看一眼**(不看图也知道哪条门禁在喊) —— `svginfo inspect <scene.ts> --showcase --metrics`(仓内 `bun run scripts/inspect.ts <scene.ts> --showcase --metrics`)。退出码 `0` 通过 / `1` 门禁不过 / `2` 用法错。诊断四段 + `evidence` 里已经是原始数值, 别手算(`refs/diagnostics.md` 有 24 个码的档位与修法)。
+3. **读数板看一眼**(不看图也知道哪条门禁在喊) —— `svginfo inspect <scene.ts> --showcase --metrics`(仓内 `bun run scripts/inspect.ts <scene.ts> --showcase --metrics`)。退出码 `0` 通过 / `1` 门禁不过 / `2` 用法错。诊断四段 + `evidence` 里已经是原始数值, 别手算(`refs/diagnostics.md` 有 25 个码的档位与修法)。
 4. **density 警示逐条过** —— 设计期声明过的跳过; 没声明的问一句"是漏写还是没想到"。⚠ 它**警示不拦出口**, 不是命令(见 `refs/diagnostics.md` 第三节)。
 5. **栅格化看一眼** —— `svg2png <in.svg> [out.png]`: 门禁只管几何, **字会不会被缩到读不动它不看**。外来 SVG 整张靠 CSS 变量上色时先 `svg-varflatten`(否则渲成黑底黑块且 exit 0)。
 6. **交付尺寸** —— 根 `<svg>` 的 `width` 就是读者看到的大小, 经验档 ≤900(细则见上文「交付尺寸」)。

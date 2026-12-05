@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="640.00" height="400.00" viewBox="0 0 640.00 400.00" aria-label="几何内核工具环" font-family="ui-sans-serif, system-ui, &quot;PingFang SC&quot;, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="640.00" height="400.00" viewBox="0 0 640.00 400.00" aria-label="几何内核工具环" font-family="ui-sans-serif, system-ui, &quot;PingFang SC&quot;, sans-serif" role="img">
+  <title>几何内核工具环</title>
   <rect x="0.00" y="0.00" width="640.00" height="400.00" rx="0.00" fill="#ffffff" stroke="none" />
   <g data-shape="node">
     <path d="M 250.00 50.00 A 10.00 10.00 0 0 1 260.00 40.00 L 390.00 40.00 A 10.00 10.00 0 0 1 400.00 50.00 L 400.00 76.00 A 10.00 10.00 0 0 1 390.00 86.00 L 260.00 86.00 A 10.00 10.00 0 0 1 250.00 76.00 L 250.00 50.00 Z" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5" />

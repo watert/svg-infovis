@@ -146,7 +146,7 @@ describe('npm 包形态 · 公共面 / 发布白名单 / 相对 import 的守卫
       // 受众同样是"画图现场"。而那三份改内核 / 发布才用的 (layering / principles / public-api) 仍**不在**这里。
       'refs/contract.md', 'examples/README.md',
       // 260927 补的门禁码全表: 报出一条诊断想知道"这码什么意思 / 要不要紧 / 往哪修"时翻它 ——
-      // 它是 24 个码的**唯一正文**, 守卫(`test/skill-docs.test.ts`)盯着它与 DIAGNOSTIC_CODES 对账
+      // 它是 25 个码的**唯一正文**, 守卫(`test/skill-docs.test.ts`)盯着它与 DIAGNOSTIC_CODES 对账
       'refs/diagnostics.md',
       // 261201 从 QUICKREF 拆出来的四份: 判据不是"重不重要", 而是"什么时候要" —— 起手那一页只留
       // 画图现场每 30 秒查一次的东西, 这四份都是"出事 / 特例 / 要动 / 要摆位"才翻。**搬走不是删**:

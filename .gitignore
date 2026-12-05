@@ -7,3 +7,5 @@ out/
 # 本地实战样本: 真实客户题材, 不进公开仓 / npm / GitHub Pages / 公开 skill。
 # 公开活体参考用 examples/gallery/infographic-panels.ts(虚构主题, 已登记 manifest)。
 examples/gallery/aivela-strategy.ts
+# 本地实战图的草稿区(真实题材 scene + 验收 PNG + 交付边界补丁脚本), 同上不进公开仓。
+.scratch/

@@ -7,6 +7,9 @@ date: 2026-09-26T21:30:00+08:00
 
 # ROADMAP
 
+> 🕒 更新 261205: 补记 10–12 月增量(此前只活在 git log 里) · 门禁 ⑳ `loose_end` 落地(issue #1) ·
+> 无障碍语义层收进内核 · 修掉三处过期口径(「发布还没发生」/ skill refs 只列四项 / 动画 ⓪ 的文档欠账其实早已补齐)
+
 ## 立项依据
 
 - 独立、零运行时依赖是刻意的前提; 为发布 npm 包补了一档 `dist/` 构建(260926), 但它是派生产物、gitignored —— 版本库里仍不囤构建产物, 大目录云同步环境不会与版本库抢成旧内容。
@@ -15,12 +18,24 @@ date: 2026-09-26T21:30:00+08:00
 ## 当前能力(v0.1 · v0.2 排版层)
 
 - **geometry**: 向量 / 圆角路径解算 / 几何谓词 / 行块堆法 / box·grid·pack·place 版式原语(`place` 是 260925 补的"盒摆到另一个盒某侧", 与 `pack` 并列 —— pack 管一列 / 一行, place 管两个盒的关系)
-- **knives**: 正交路由(`via` 声明、腰线分配)、门禁审计(十九项 + 密度四项警示)、fit 盒反算、describe 读数板、nudge 微调、cluster 组语义、一维约束账本
+- **knives**: 正交路由(`via` 声明、腰线分配)、门禁审计(二十项 + 密度四项警示)、fit 盒反算、describe 读数板、nudge 微调、cluster 组语义、一维约束账本
 - **shapes / serialize / theme**: 三形态节点、标签遮罩几何、7 tone × 3 mode × 3 variant、字节确定序列化
 - **排版层(v0.2, 260925)**: `shapes/` 补三件**无数值语义**的排版件(stat 大数字块 / badge 徽章与列表行 / heading 标题梯级与分隔线); 新建顶层 `blocks/` 层收**带数值语义**的组合块(progress 单值条与堆叠条 / pictogram 图标阵列) —— 块契约 `{ shape, bounds }`, 独立 `exports` 子路径且**不进 barrel**; 划界与排期见 `docs/infograph-roadmap.md`
 - **export**: `tryExport`(迭代草稿)/ `exportScene`(fail-closed 交付)/ auto-fit
 - **templates**: sequence / layered / lifecycle 三套可填参骨架
 - **examples**: 五桶示例(项数 = `examples/manifest.ts` 的 `EXAMPLES` 长度, 数它别数人脑); PNG 快照 260926 已退役 —— 出图产物就是 SVG 文本; 配方与架构文档齐备
+- **10–12 月增量(261205 补记, 此前只活在 git log 里)**: `shapes/quadrant` 四象限 / 九宫格分区框架(261011) ·
+  菱形边端点回缩到圆角后的可见尖端(261011) · `knives/spine` 脊柱几何 `spineFanout` / `spineFanin`(261201) ·
+  `infographic-panels` 双栏信息图示例 + 第七张参考图(261201) · CLI 出图后回一行画布读数(261201) ·
+  `run` 的产物过一道 SVG 守卫(261201: stdout 有字节 ≠ 有图) · QUICKREF 拆成「起手一页 + 四份按需」(261201)
+- **门禁 ⑳ `loose_end`(261205, issue #1)**: 线端必须落在东西上(节点盒 / 另一条边 / 组框线) ——
+  与 anatomy `scripts/line-ends.mjs` 逐条对账后落地: **只查端点不查折点**(issue 初稿写的是"端点与折点",
+  折点悬空是正交路由的常态)、做归属判定而非 clearance 距离、不做"被不透明面盖住"那一档;
+  warning(standard) → error(showcase), 豁免面 `SceneEdge.free`(只跳端点) 与 `noCheck`(整条边)分开。
+  全部 examples 实测零误报; 序列模板的消息边声明 `free`(端点刻意停在泳道线外 `msgInset` 处)
+- **无障碍语义层(261205)**: `toSVG` 统一派生 `role="img"` / `aria-label` / `<title>` / `<desc>`
+  (`ExportOptions.desc` 新增) —— 此前靠**仓外**字符串替换脚本补(`.scratch/ms-figures/_finalize.ts`),
+  忘了跑就静默出一张读屏软件读不出的图。缺省不吐 ⇒ 既有产物逐字节不变; 有 `title` 的产物多 `role` + `<title>`
 - **素材链**: 图标走 optional 依赖 `lucide-static` + lazy 读盘; 整幅外来 SVG 走 fail-closed 素材链
 - **CLI `svginfo`**: authoring 入口(run / inspect / render / new / icons) —— `bun link` 后全局可用, 或 `npx svginfo`; 双运行时(有 bun 走 bun, 否则 node ≥22.6 的类型剥离)
 - **发布形态(260926)**: `exports` 全部指向 `dist/`(三条件映射、逐条列举、不通配)、ESM-only、`engines >= 20.16`、`files` 白名单(详见下节「npm 发包」)
@@ -65,7 +80,9 @@ date: 2026-09-26T21:30:00+08:00
   ⚠ **archify 对账(260926 调研, ① 档的待办清单)** —— archify 动画 95% 是宿主 viewer 的运行时叠加
   (rAF / 相机 / motion-governor / WebM), 机制不可搬(与零运行时 / 字节确定撞车, 且 ③ 档已焊死);
   可搬的只有它那小段声明式产物动画的**表达式与节拍**, 按成本从低到高:
-  ⓪ 文档补齐: `README.md` 的 descriptor 索引与 `QUICKREF.md` 还没列 `animate()` / `style()` / `EASING_SPLINES`;
+  ⓪ 文档补齐: ~~`README.md` 的 descriptor 索引与 `QUICKREF.md` 还没列 `animate()` / `style()` / `EASING_SPLINES`~~
+     —— ✅ **261205 已补**: README 子路径一览那一行点到了 `animate()` / `style()` / `EASING_SPLINES`;
+     `QUICKREF.md` 的「动效」节与 `refs/motion.md` 早已在(9/27–12/1 之间补的, 这条 ⓪ 属于**文档自己过期**);
   ⓵ `animateMotion`(`DAnimate` 加一个 kind 分支, 纯加法): 语义 token 沿真实 authored 路径跑,
   `calcMode="spline"` + `keySplines` + `rotate="auto"`, 比 dashoffset 更"信息性"(方向 + 语义种类同时表达),
   是 archify 全仓唯一 SMIL 用法、可验证;
@@ -126,7 +143,7 @@ date: 2026-09-26T21:30:00+08:00
   `files` 白名单只带 `dist` / `src` / `blocks` / `scripts` / `templates` / `assets` / `skills` + `README.md` / `LICENSE`
   (`test/` / `examples/` / `website/` / `docs/` / `.github/` / `ROADMAP.md` / `AGENTS.md` 不进包; 仓根 `refs/` 只剩两条兼容软链);
   **本仓同时是一份 Agent Skill** —— 真身在 `skills/svg-infovis/`(`npx skills add watert/svg-infovis` 可装),
-  skill 只装**画图现场用得上**的那些(`SKILL.md` / `QUICKREF.md` / `refs/{recipes,contract,diagnostics,aesthetics}.md` /
+  skill 只装**画图现场用得上**的那些(`SKILL.md` / `QUICKREF.md` / `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` /
   `examples/` 七张参考图 + 源码副本), 它们才是真身;
   仓根的 `QUICKREF.md` 与那两份 refs 是指向真身的软链 —— 所以 QUICKREF 也在包里, 只是路径落在
   `skills/svg-infovis/` 下(软链本身不进 npm 包)。受众是内核开发者 / 发布者的那几份(`layering` /
@@ -136,7 +153,8 @@ date: 2026-09-26T21:30:00+08:00
   也拿不到 `src/`, 于是既没有图可看也没有代码可读**; 补法是七张 PNG + 逐字节副本, 生成器 `scripts/build-skill-shots.ts`,
   守卫 `test/skill-shots.test.ts`(PNG 不做字节守卫, 钉的是导出指纹 —— 理由见 `AGENTS.md`「产物」);
   **包名 260926 改成 `@watert/svg-infovis`**(scoped —— 无 scope 名先到先得、不可回收);
-  **但发布还没发生**: 打包名、首发步骤、2026 的 OIDC 规则与验收清单 → `docs/npm-release.md`;
+  **发布已发生**(261205 修正这句过期口径): `0.2.0`(260926 首发占名)与 `0.2.1`(260927 文档 / skill 面)都已发且逐条验收过,
+  线上 `latest` = `0.2.1`; `0.3.0` 攒着 10–12 月的能力与本轮两项(见下)待发。打包名、发布步骤、OIDC 规则与验收清单 → `docs/npm-release.md`;
   `prepare` 保证 link / git URL 安装时自动构建。消费侧 `bun` / `vite` / `esbuild` / `tsc(bundler|nodenext)`
   零配置可用(实测)。**已知未覆盖**(别当支持): ① `moduleResolution: node`(node10 老档)不认;
   ② CJS `require` 不支持(ESM-only; 但 node ≥22.12 的 `require(ESM)` 能拿到它, 实测 269 个 key);

@@ -16,18 +16,18 @@
 // 键与值写成同一个字符串是刻意的: 表本身就是可人读的码表, 且 `grep finite_svg src/` 同时命中
 // 注册行与发射点(键值不同名的话, 码字面量就只剩注册表一处, 再也搜不到"谁在用它")。
 //
-// **两个数都对, 别互相打脸**: audit 口径说"**十九项**门禁", 那是把 `node_gap` / `node_overlap`
+// **两个数都对, 别互相打脸**: audit 口径说"**二十项**门禁", 那是把 `node_gap` / `node_overlap`
 // 算作**一项**(一枚硬币的两面: 贴太近 / 重叠, 同一条判据的两个出口); 而 `AUDIT_CODES` 按
-// **16 个 code 键**数 —— 门禁清单里的每一项可以发**多于一个码**。`DIAGNOSTIC_CODES` 全长 24
-// (audit 16 + cluster 4 + density 4), 即 demo 侧那张覆盖表的规模。
+// **17 个 code 键**数 —— 门禁清单里的每一项可以发**多于一个码**。`DIAGNOSTIC_CODES` 全长 25
+// (audit 17 + cluster 4 + density 4), 即 demo 侧那张覆盖表的规模。
 // (260923 追 `owner_ref`: 自由文本的归属引用是**结构校验**不是几何量, 但它同样拦出口
 //  —— 幽灵归属会让归属豁免静静失效, 那种"看起来配了豁免"的假安全感比漏报更贵。)
 // =====================================================================
 
 /**
- * `audit()` 的码: **十六个键** —— 十五个几何键(`node_gap` / `node_overlap` 是同一判据的两个出口,
- * 门禁清单里算**一项** ⇒ 几何门禁十四项) + 一项结构校验(`owner_ref`)。
- * 十四项 + 组语义四条 = 上面那个"十九项"。
+ * `audit()` 的码: **十七个键** —— 十六个几何键(`node_gap` / `node_overlap` 是同一判据的两个出口,
+ * 门禁清单里算**一项** ⇒ 几何门禁十五项) + 一项结构校验(`owner_ref`)。
+ * 十五项 + 组语义四条 = 上面那个"二十项"。
  */
 export const AUDIT_CODES = {
   finite_svg: 'finite_svg',
@@ -45,8 +45,9 @@ export const AUDIT_CODES = {
   port_crowding: 'port_crowding',
   endpoint_approach: 'endpoint_approach',
   edge_overlap: 'edge_overlap',
-  // 结尾追码(不插队): 印刷顺序即注册顺序, 既有码的相对次序别动
   owner_ref: 'owner_ref',
+  // 结尾追码(不插队): 印刷顺序即注册顺序, 既有码的相对次序别动
+  loose_end: 'loose_end',
 } as const;
 
 /** `clusterAudit()` 的码: 组语义自洽四条(声明与几何的矛盾 → error, 进 fail-closed) */

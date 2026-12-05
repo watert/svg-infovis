@@ -80,7 +80,18 @@ export type ExportOptions = {
    * 先以"内容越界"把出口拦死, auto-fit 就成了马后炮。
    */
   fit?: boolean | FitOptions;
+  /**
+   * 图的**标题**(一句话: 这张图是什么) —— 缺省不吐任何无障碍语义, 产物逐字节不变。
+   * 给了它, 根 `<svg>` 才会带 `role="img"` + `aria-label` + `<title>` 子元素(261205):
+   * 读屏软件靠这三件知道"这是一张图、它叫什么"。⚠ `<title>` 同时是浏览器 hover 的 tooltip 来源 ——
+   * 不想要 tooltip 就别给 title, 只给 `desc`。
+   */
   title?: string;
+  /**
+   * 图的**长描述**(这张图在说什么、怎么读) —— 缺省不吐。给了它根 `<svg>` 带 `<desc>` 子元素
+   * (并与 `title` 一样触发 `role="img"`)。AT 按需展开, 不占视觉版面。
+   */
+  desc?: string;
   /**
    * **语义 hook 通道**(缺省关): 把 scene 的 id 与语义槽派生到每个元素产物**顶层**的 `data-*` 上
    * —— 产物里第一次有了**不靠位置**的选择器(`:nth-child` 那种玄学不是抓手)。
@@ -452,10 +463,14 @@ export function exportScene(scene: Scene | SceneDoc, opts: ExportOptions = {}): 
   // 内置 light/dark 不设槽 —— 老产物字节不变; 只有 paper(mono)声明了主题级缺省
   const theme_ = opts.theme ?? DEFAULT_THEME;
   const attrs: Attrs = { 'font-family': opts.fontFamily ?? theme_.fontFamily ?? 'ui-sans-serif, system-ui, "PingFang SC", sans-serif' };
-  if (opts.title) attrs['aria-label'] = opts.title;
+  // ⚠ `aria-label` / `role` / `<title>` / `<desc>` 一律由 `toSVG` 统一派生(261205) —— 这里不许再写一次,
+  //   否则同一个键出现两次就是 XML 不合法(那正是"两处各写一份"的经典事故)。
   if (draft) attrs['data-draft'] = '1'; // 草稿标: 机器可查, 不靠文件名
 
-  const result: ExportResult = { svg: toSVG(svgRoot(prepared.width, prepared.height, children, attrs)), report, draft, estimated_nodes };
+  const result: ExportResult = {
+    svg: toSVG(svgRoot(prepared.width, prepared.height, children, attrs), { title: opts.title, desc: opts.desc }),
+    report, draft, estimated_nodes,
+  };
 
   // ⚠ 顺序是刻意的(260918): **先装配草稿, 再决定拦不拦**。
   // 过去是"先 throw 再装配" —— 于是被拦下的那次连图都没有, 而迭代时图恰恰是最该给的东西。

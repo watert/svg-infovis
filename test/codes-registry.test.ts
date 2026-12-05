@@ -122,6 +122,12 @@ const SAMPLES: Array<{ id: string; scene: Scene; tier?: ClusterTier }> = [
       ],
     }),
   },
+  {
+    // ⑳ loose_end(261205): 线的两端都**悬在空气里** —— 不归属节点 / 不在别的边上 / 不在组框线上。
+    // 位置挑在空处, 免得顺手再喊别的(直连边无折弯, 不碰 endpoint_approach / no_backtrack)。
+    id: 'loose-end',
+    scene: S({ edges: [{ id: 'dangling', points: [{ x: 40, y: 40 }, { x: 200, y: 40 }] }] }),
+  },
   // cluster 四项
   {
     id: 'cluster-member-outside',
@@ -234,6 +240,6 @@ describe('codes-registry · 三把刀的码与注册表单向对齐', () => {
 
   it('注册表可被消费方直接遍历(demo 拿它做覆盖表, 不必再手抄)', () => {
     expect([...DIAGNOSTIC_CODES]).toEqual([...Object.values(AUDIT_CODES), ...Object.values(CLUSTER_CODES), ...Object.values(DENSITY_CODES)]);
-    expect(DIAGNOSTIC_CODES.length).toBe(24); // 19 项门禁(16 个 code) + 组语义 4 + 密度 4 —— 见 codes.ts 的口径说明
+    expect(DIAGNOSTIC_CODES.length).toBe(25); // 20 项门禁(17 个 code) + 组语义 4 + 密度 4 —— 见 codes.ts 的口径说明
   });
 });

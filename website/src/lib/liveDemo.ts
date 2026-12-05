@@ -29,7 +29,7 @@ type NodeSpec = { id: string; label: string; sub: string; tone: Tone; variant?: 
 const NODES: NodeSpec[] = [
   { id: 'scene', label: 'scene', sub: '节点 · 边 · 声明', tone: 'slate' },
   { id: 'route', label: 'route', sub: '端口 → 折点列', tone: 'blue' },
-  { id: 'audit', label: 'audit', sub: '十九项门禁', tone: 'emerald' },
+  { id: 'audit', label: 'audit', sub: '二十项门禁', tone: 'emerald' },
   { id: 'export', label: 'export', sub: '字节确定的 SVG', tone: 'violet', variant: 'solid' },
 ];
 

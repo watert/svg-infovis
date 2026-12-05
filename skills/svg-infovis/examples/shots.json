@@ -9,7 +9,7 @@
       "pngWidth": 1200,
       "pngHeight": 1070,
       "pngBytes": 42092,
-      "renderSha256": "7203a16c01cfeb112746fbdec484685043051ebf419d3e96ac44e96c659929a4"
+      "renderSha256": "0a5f94b7855e703133b59edb93155757752106e09f00593463a2ae694da1daf1"
     },
     {
       "key": "lifecycle-agent-run",
@@ -19,7 +19,7 @@
       "pngWidth": 1200,
       "pngHeight": 733,
       "pngBytes": 22517,
-      "renderSha256": "e75e481b041174f2a1c67fd51a2a615e936fd36ee1fa2bd723a9fa82c354c4a0"
+      "renderSha256": "f7ed59f113b70b22844c029ba05009a943e6fafe576454bd1c78228be18b796f"
     },
     {
       "key": "academic-figure",
@@ -39,7 +39,7 @@
       "pngWidth": 1200,
       "pngHeight": 1281,
       "pngBytes": 63545,
-      "renderSha256": "20dff07df3b1d304fd59f32736422c530f56abfd70a555c8e082f4511913070d"
+      "renderSha256": "414ba6a369275413b86c155d5bb9fd738b91b65df8ecb610398f41aa3f6eb9bd"
     },
     {
       "key": "swot",
@@ -69,7 +69,7 @@
       "pngWidth": 1270,
       "pngHeight": 670,
       "pngBytes": 30952,
-      "renderSha256": "bb4c79f19c4fb29f3396a601418acdaf9e50027806fe9717da890e3fa75e6b15"
+      "renderSha256": "4a8ea0f14305ace589c87791275e1e6c604d6875d4fae2b3ef63a3666a7a1a66"
     }
   ]
 }

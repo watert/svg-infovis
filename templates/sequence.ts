@@ -514,7 +514,15 @@ export function buildSequence(spec: SequenceSpec): { scene: Scene; opts: ExportO
       points = [{ x: cxFrom + s.dir * msgInset, y }, { x: cxTo - s.dir * msgInset, y }];
     }
     // from/to 一律不写 —— 见文件头 ①(`SceneEdge.label` 只作自述, 上屏走 labels)
-    edges.push({ id, points, label: s.label, tone: s.tone });
+    //
+    // ⚠ `free: 'both'`(261205, 门禁 ⑳ loose_end 落地后补): 消息端点**刻意**停在距泳道线 msgInset(缺省 7px)
+    //   处 —— 这是 ③ 激活条与端点联立守卫的必然结果(`barW/2 < msgInset`, 端点必须落在条外), 不是"箭头
+    //   指过来没有落点"那种事故。但对判据来说它就是"端点没落在任何东西上"(离泳道线 7px > 1px 容差), 于是
+    //   showcase 档会把它拦成 error、整张序列图降为草稿。声明 `free` 只豁免**端点**这一件事: 消息边的
+    //   正交 / 折回 / 重叠照旧全审, 泳道线的穿盒豁免也仍是 `noCheck` 那一位(两件事分开写, 别混成一个)。
+    //   ⚠ 代价记在这儿: 继承本模板的图, 消息线真接错泳道时**不会**被 ⑳ 喊 —— 模板换来的是"端点不压条"
+    //   这条版式约束, 判据那一侧只能靠 `plan` 的列心对账。
+    edges.push({ id, points, label: s.label, tone: s.tone, free: 'both' });
 
     // size 与 label 同生同灭(③ 里一起给的): 有标签才有遮罩片要量、要放
     if (!s.label || !s.size) return;

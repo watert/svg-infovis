@@ -62,7 +62,7 @@ date: 2026-09-26T23:05:00+08:00
 - `./knives/spine` — 分叉 / 汇合的共干走线(`spineFanout` / `spineFanin`): 每条支线是**完整折线**, 共用同一段走廊; `radius` 返回全局最小可行值 —— 同向弧因此逐像素重合(半径不一致就是花瓣弧的根因), `trunk` 是可选的独立主干结构线
 - `./knives/constraints` — 一维约束账本 + 最长路("从 a 到 b 至少 N" → 位置列, 带归因)
 - `./knives/thresholds` — 门禁与排序共用的尺子(`AuditLevel` / `THRESHOLDS` / `PIERCE_MIN` / `STUB_MIN`)。`knives/audit` 再导出同一绑定
-- `./knives/audit` — 门禁审计(十九项 + 两档阈值) → `{ pass, metrics, diagnostics }`
+- `./knives/audit` — 门禁审计(二十项 + 两档阈值) → `{ pass, metrics, diagnostics }`
 - `./knives/measure` — 无浏览器文本估宽
 - `./knives/fit` — `nodeFit` / `cardFit` / `textFit` 盒反算(与 `label_fit` 同源)
 - `./knives/codes` — 诊断码注册表(单一来源)

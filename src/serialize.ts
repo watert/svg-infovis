@@ -123,12 +123,24 @@ export function serialize(d: Descriptor, depth = 0): string {
 }
 
 /** 完整 SVG 文档(带 XML 声明与默认命名空间) */
-export function toSVG(root: DSvg, opts: { declaration?: boolean } = {}): string {
+export function toSVG(root: DSvg, opts: { declaration?: boolean; title?: string; desc?: string } = {}): string {
   const head = opts.declaration === false ? '' : '<?xml version="1.0" encoding="UTF-8"?>\n';
   const view = `0 0 ${fmt(round1(root.w))} ${fmt(round1(root.h))}`;
   const body = root.children.map((c) => serialize(c, 1)).join('\n');
+  // 无障碍语义层(261205): **有 title / desc 才吐** —— 缺省产物逐字节不变(既有 golden 不受影响)。
+  //   · `role="img"`: 根 `<svg>` 缺了它, 读屏软件不知道"这是一张图", `aria-label` 在部分 AT 上不生效;
+  //   · `aria-label` + `<title>`: 前者给 AT, 后者是 SVG 原生标题(也是浏览器 hover 的 tooltip 来源);
+  //   · `<desc>`: 长描述(这张图在说什么), AT 可按需展开。
+  //   ⚠ 两者都走 `escapeXml` —— 标题里一个 `<` 就能把整份 XML 打成不合法。
+  //   ⚠ 语义元素必须是根的**头两个子元素**(`<title>` 在前): 规范允许放别处, 但浏览器/AT 的取用顺序按位置。
+  const a11y: Attrs = opts.title || opts.desc ? { role: 'img' } : {};
+  if (opts.title) a11y['aria-label'] = opts.title;
+  const semantic = [
+    opts.title ? `  <title>${escapeXml(opts.title)}</title>` : '',
+    opts.desc ? `  <desc>${escapeXml(opts.desc)}</desc>` : '',
+  ].filter(Boolean).join('\n');
   return (
     `${head}<svg xmlns="http://www.w3.org/2000/svg" width="${fmt(round1(root.w))}" height="${fmt(round1(root.h))}"` +
-    ` viewBox="${view}"${attrsToStr(root.attrs)}>\n${body}\n</svg>\n`
+    ` viewBox="${view}"${attrsToStr({ ...root.attrs, ...a11y })}>\n${semantic ? `${semantic}\n` : ''}${body}\n</svg>\n`
   );
 }
