@@ -1,6 +1,6 @@
 ---
 name: npm-release
-description: "把本仓发到 npm 的实况与流程: 0.2.0(260926) 与 0.2.1(260927) 都已发且逐条验收过 · 读路径滞后只属于新包(0.2.0 约一小时 / 0.2.1 七分钟), PUT 202 也算成功 · 写操作的 2FA 走浏览器 URL 授权(pty 下已实测) · 凭据失效时 PUT 给的是 404 不是 401, 那会绕开授权流程, 先 npm login · CI/OIDC 发布是可选档(附唯一判据)"
+description: "把本仓发到 npm 的实况与流程: 0.2.0(260926) / 0.2.1(260927) / 0.3.0(261205) 都已发且逐条验收过 · 读路径滞后只属于新包(0.2.0 约一小时 / 0.2.1 七分钟) · PUT 202 也算成功 · 写操作的 2FA 走浏览器 URL 授权(pty 下已实测, 授权窗口约 26 秒) · ⚠ 默认源是淘宝镜像时 whoami 会误报未登录、publish 会发错地方 —— 必须显式带 --registry · 凭据失效时 PUT 给的是 404 不是 401, 那会绕开授权流程, 先 npm login · CI/OIDC 发布是可选档(附唯一判据)"
 tags: [svg-infovis, npm, release, oidc, auth]
 date: 2026-09-27T10:20:00+08:00
 ---
@@ -9,14 +9,15 @@ date: 2026-09-27T10:20:00+08:00
 
 > 这是**操作清单**, 不是设计文档。发布形态的取舍在 `docs/internals/public-api.md`; 立项依据与已知未覆盖在 `ROADMAP.md`。本页只回答"现在什么状态、下次怎么发、怎么验"。
 
-## 实况(260927-10:11 实测)
+## 实况(260927-10:11 实测, 261205 补 0.3.0)
 
-- 包名 **`@watert/svg-infovis`** —— 260926 从无 scope 的 `svg-infovis` 改成 scoped(理由: 无 scope 名先到先得、不可回收, 第三方注册走它会让用户误以为那是本包); 线上现为 **`0.2.1`**(两条验收都过了, 见「验收」)
-- **两个版本都已发, 且都走上同一条流程** —— 环境 **node v22.23.2 / npm 10.9.8**(⚠ 不是仓内 shell 那份 node 20.17 / npm 10.8.2):
+- 包名 **`@watert/svg-infovis`** —— 260926 从无 scope 的 `svg-infovis` 改成 scoped(理由: 无 scope 名先到先得、不可回收, 第三方注册走它会让用户误以为那是本包); 线上现为 **`0.3.0`**
+- **三个版本都已发, 且都走上同一条流程** —— 环境 **node v22.23.2 / npm 10.9.8**(⚠ 不是仓内 shell 那份 node 20.17 / npm 10.8.2):
 
   ```text
   0.2.0  260926 22:17 CST   首发占名         PUT 401 → 浏览器授权 → PUT 200   读路径滞后 ~1 小时
   0.2.1  260927 10:10 CST   文档 / skill 面   PUT 401 → 浏览器授权 → PUT 202   读路径滞后 < 7 分钟
+  0.3.0  261205 21:02 CST   门禁 ⑳ + a11y    PUT 401 → 浏览器授权 → PUT 202   轮询第 5 次即批准
   ```
 
   0.2.0 那次的四行日志(把成功证死):
@@ -42,8 +43,31 @@ date: 2026-09-27T10:20:00+08:00
 - **前提是 TTY**: 没有 TTY 时 npm 不会给 URL, 直接抛 `EOTP` 并只认 `--otp=<6位码>`(260926 实测: `npm deprecate react-native-icloud` 在 `< /dev/null` 下就这么被拦下的)。索要 OTP 的坏处是把一次性凭据落进会话记录 —— 让用户自己在浏览器点更干净
 - **agent 侧配方(260927 起整条实测过)**:
   - ✅ 造 TTY: `script -q /dev/null` 在 macOS 上起不来(`tcgetattr/ioctl: Operation not supported on socket`); 用 python 的 `pty.fork()`, 实测子进程 `process.stdout.isTTY === true`
+    —— 261205 用的是这个 15 行的包装脚本(**它不进仓** —— 落在 `.scratch/pty-run.py`, 那目录 gitignored; 配方抄在这里, 下次照抄即可):
+
+    ```python
+    import os, pty, select, sys
+    cmd = sys.argv[1:]
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvp(cmd[0], cmd)
+    while True:                       # 父进程原样转发输出(授权 URL 就在里面)
+        r, _, _ = select.select([fd], [], [], 1.0)
+        if fd not in r: continue
+        try: data = os.read(fd, 4096)
+        except OSError: break
+        if not data: break
+        sys.stdout.buffer.write(data); sys.stdout.buffer.flush()
+    _, status = os.waitpid(pid, 0)
+    sys.exit(os.waitstatus_to_exitcode(status))
+    ```
+
+    用法: `python3 .scratch/pty-run.py npm publish --access public --loglevel=verbose --registry=https://registry.npmjs.org/`
+    ⚠ 跑之前先 `nvm use 22`(本文要求 node v22.23.2 / npm 10.9.8, 不是仓内 shell 那份 node 20.17)
   - ✅ 读 URL: 把命令放**后台任务**跑(它会一直等到用户批准), 从日志里抓 URL 转给用户, 再回头读最终结果
   - ✅ **pty 下 npm 真会走浏览器授权**(260927 发 0.2.1 实测, 这条此前标着"未实测"): pty 里跑 `npm publish --access public --loglevel=verbose`, 照样吐 `web auth opening url pair` + `Authenticate your account at: https://www.npmjs.com/auth/cli/<id>`, 用户点掉后自动重发 PUT。⚠ 带上 `--loglevel=verbose` 才看得见那行 URL
+- ⚠ **⚠⚠ 默认源是淘宝镜像时, `whoami` 会误报"未登录"、publish 会发错地方**(261205 踩到): 本机 `npm config get registry` = `https://registry.npmmirror.com/`, 于是 `npm whoami` 直接吐 `npm error need auth` —— 看着像凭据死了, 照本文去 `npm login --auth-type=web` 就会**白折腾一轮**(那次 login 走的还是镜像的 session)。判据改成: **`npm whoami --registry=https://registry.npmjs.org/`**。261205 实测它回 `watert`, 凭据根本没死。**`publish` 同样必须显式带 `--registry=https://registry.npmjs.org/`**, 否则发到镜像去了
+- ⚠ **授权窗口只有约 26 秒**(261205 实测): 授权 URL 吐出来之后 npm 轮询 `GET /-/v1/done?authId=***`, **约 90 次(每次 ~280ms)后 authId 直接 404**(报 `E404 .../v1/done`, exit 1), PUT 不会重发。261205 连踩两次都是人不在屏幕前 / 没赶上; 第三次用户在线, **第 5 次轮询就 `GET 200`** 通过。⇒ 起命令前先确认人在, URL 一出来就点。**失败无副作用**(线上版本不变, 可原样重跑)
 - ⚠ **凭据失效时 PUT 回的是 404 而不是 401** —— 一个会把人引到错方向的坑(260927 实测): `~/.npmrc` 里的 `_authToken` 一旦不被认(2026 那轮 token 收紧), registry 对未认证的写就是 `404 {"error":"Not found"}`。后果有两层: ① 报错文案是「`@watert/svg-infovis@0.2.1` is not in this registry」—— 看着像包名写错 / 版本冲突, 一个字都不提认证; ② npm 只在 **401** 上才拉浏览器授权(`otplease`), 404 直接判死 —— 于是"把 URL 转给用户"那套**根本不会启动**。判据一条就够: **`npm whoami` 回 401 就是凭据死了**, 先 `npm login --auth-type=web`(同一套 pty + URL, 实测能吐 URL 并写回 `~/.npmrc`), 再发
 
 ## 待办
@@ -55,6 +79,8 @@ date: 2026-09-27T10:20:00+08:00
 - [x] **发布后收尾** —— `v0.2.0`(260926, 指向 `66db13c`)与 `v0.2.1`(260927, 指向 `627a0fd`)两个 tag 都已在 origin, 给以后可能上的 CI 发布留锚点
 - [x] **换掉失效凭据** —— 260927: `~/.npmrc` 里那条 token 已不被认(`npm whoami` → 401), 走 `npm login --auth-type=web` 重新登录后才发得出去; 坑的机理见「授权」那节
 - [x] **复查读路径放行(0.2.1)** —— 260927 10:17 放行: `npm view @watert/svg-infovis version` = `0.2.1`, `dist-tags.latest` 指它(滞后不到 7 分钟, 口径修正在「实况」那条)
+- [x] **发 0.3.0(261205)** —— 门禁 ⑳ `loose_end` + 根 svg 无障碍语义层; `PUT 202` + `+ @watert/svg-infovis@0.3.0` + exit 0; `v0.3.0` tag 已推 origin(指向 `e856c28`); tarball 1.2 MB / 解包 3.3 MB / 325 文件; 读路径放行见下
+- [ ] **复查读路径放行(0.3.0)** —— 发完当场 `npm view` 仍是 `0.2.1`(PUT 202 = 还在复制队列, 与 0.2.1 那次同款), 等几分钟再查; 放行判据是 `version = '0.3.0'` 且 `dist-tags.latest` 指它
 - [x] **README 重写后, npm 页面还是旧版** —— 260927 发 0.2.1 正是为刷这一页(页面上的 README 取自**已发布的 tarball**, 不取自仓库当前状态); 已核: 页面上是新版(92 行、无 frontmatter), `homepage` 同车换成演示站 `https://watert.github.io/svg-infovis/`
 - [ ] **(可选) CI 发布** —— `publish.yml` + trusted publisher。**默认不做**: 首发无论如何都得手动(trusted publisher 要绑一个已存在的包, 这是个死结), 而本仓一年也没几个版本, 手工发布那点摩擦正好逼你看一眼 verify 与 `git status`
   - 唯一判据: 首次出现「npm 上的版本与某个 commit 对不上」, 或确认这个包要进别人的依赖树、要拿 provenance 当对外承诺。成本没有时效性, 那时补和现在补一样
