@@ -80,7 +80,7 @@ date: 2026-09-27T10:20:00+08:00
 - [x] **换掉失效凭据** —— 260927: `~/.npmrc` 里那条 token 已不被认(`npm whoami` → 401), 走 `npm login --auth-type=web` 重新登录后才发得出去; 坑的机理见「授权」那节
 - [x] **复查读路径放行(0.2.1)** —— 260927 10:17 放行: `npm view @watert/svg-infovis version` = `0.2.1`, `dist-tags.latest` 指它(滞后不到 7 分钟, 口径修正在「实况」那条)
 - [x] **发 0.3.0(261205)** —— 门禁 ⑳ `loose_end` + 根 svg 无障碍语义层; `PUT 202` + `+ @watert/svg-infovis@0.3.0` + exit 0; `v0.3.0` tag 已推 origin(指向 `e856c28`); tarball 1.2 MB / 解包 3.3 MB / 325 文件; 读路径放行见下
-- [ ] **复查读路径放行(0.3.0)** —— 发完当场 `npm view` 仍是 `0.2.1`(PUT 202 = 还在复制队列, 与 0.2.1 那次同款), 等几分钟再查; 放行判据是 `version = '0.3.0'` 且 `dist-tags.latest` 指它
+- [x] **复查读路径放行(0.3.0)** —— 261205 21:07 放行(发布后约 5 分钟, 与 0.2.1 同款滞后): `npm view @watert/svg-infovis version dist-tags --registry=https://registry.npmjs.org/` → `version = '0.3.0'` · `dist-tags = { latest: '0.3.0' }`; tarball 路径 `.../-/svg-infovis-0.3.0.tgz` **HTTP 200**, 拿假版本 `9.9.9` 打同一路径 **404**(排除 CDN 乱答)
 - [x] **README 重写后, npm 页面还是旧版** —— 260927 发 0.2.1 正是为刷这一页(页面上的 README 取自**已发布的 tarball**, 不取自仓库当前状态); 已核: 页面上是新版(92 行、无 frontmatter), `homepage` 同车换成演示站 `https://watert.github.io/svg-infovis/`
 - [ ] **(可选) CI 发布** —— `publish.yml` + trusted publisher。**默认不做**: 首发无论如何都得手动(trusted publisher 要绑一个已存在的包, 这是个死结), 而本仓一年也没几个版本, 手工发布那点摩擦正好逼你看一眼 verify 与 `git status`
   - 唯一判据: 首次出现「npm 上的版本与某个 commit 对不上」, 或确认这个包要进别人的依赖树、要拿 provenance 当对外承诺。成本没有时效性, 那时补和现在补一样
