@@ -64,7 +64,7 @@ date: 2026-09-26T23:05:00+08:00
 - `./knives/thresholds` — 门禁与排序共用的尺子(`AuditLevel` / `THRESHOLDS` / `PIERCE_MIN` / `STUB_MIN`)。`knives/audit` 再导出同一绑定
 - `./knives/audit` — 门禁审计(二十项 + 两档阈值) → `{ pass, metrics, diagnostics }`
 - `./knives/measure` — 无浏览器文本估宽
-- `./knives/fit` — `nodeFit` / `cardFit` / `textFit` 盒反算(与 `label_fit` 同源)
+- `./knives/fit` — `nodeFit` / `cardFit` / `textFit` 盒反算(与 `label_fit` 同源) + `wrapToWidth` / `fitCardText` 显式 opt-in 折行与逐行余量诊断(同 `measureText` / `NODE_TEXT_LAYOUT` 口径)
 - `./knives/codes` — 诊断码注册表(单一来源)
 - `./knives/density` — 密度 / 长边 / 混组层警示(全 warning, 不 fail-closed)
 - `./knives/describe` — 场景读数板(几何 × 判决 join, 不新增判据)

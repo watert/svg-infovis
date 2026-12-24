@@ -140,6 +140,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 **没有自动换行**(core 不猜意图), 也不会替你断句。作者按**目标列宽**插 `\n`, 宽度用现有能力反算:
 
 - 目标列宽定了 → 用 `measureText(整行)` / `nodeFit` 逐行试, 超了就自己在合适的位置换行;**不要**手数"一行几个字"
+- 要一次折行 / 算预算 → `wrapToWidth({ text, maxWidth, fontSize, weight })`(显式 opt-in 构建期辅助, 不改渲染与门禁): 与 `measureText` 同一口径, 返回 `lines`(join `\n` 直接喂 `nodeFit`)、逐行 `lineInfo[].width` / `slack`(负 = 溢出)、`overflow` / `overflowBy` / `overflowLines`。中文逐字断、英文不拆词、`**粗**` 等标记段整段不拆; 超长不可断词不截不丢, 单独成行并报 `overflow`。`fitCardText({ text, maxWidth, level })` 是卡片封装: `maxWidth` 是**盒宽预算**(内宽 = 预算 − 2×`padding`), 折行 + 建议 `w / h` 与 `nodeFit` 同式; 出口都在 `./knives/fit` 子路径(barrel 也有)
 - "13px 单行 8~10 个汉字"只是**一种**换算示例(≈104~130px 列宽), 不是规则。换字号 / 换列宽就重新算, 别把 8~10 当常量
 - 一个汉字在 `measureText` 里是 **1em**(全角), 半角 0.6em —— 中英混排的宽度差异就是从这儿来的
 - ⚠ 渲染与度量吃**同一份** run 表: 你插的 `\n` 会被 `label_fit` / `nodeFit` 认到, 所以"量出来装得下"与"画出来装得下"是一件事。**不要**用 `\u200b` / 软换行糊过去
