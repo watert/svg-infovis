@@ -40,6 +40,41 @@ bun run d.ts                                                   # → /tmp/d.svg
 
 交付前把 `tryExport` 换成 `exportScene`(不带 `force`)—— 它才是保险丝, 不过就抛 `ExportBlockedError`。
 
+## 仓外单文件场景: 最小导出骨架
+
+场景文件放在**没有 `node_modules` 的任意目录**也能交给 `svginfo` 跑 —— CLI 自动把裸包名
+`@watert/svg-infovis` 及其 `exports` 子路径(如 `@watert/svg-infovis/knives/fit`)解析到本包,
+不必手写 `isMainModule` / `ExportBlockedError` 捕获:
+
+```ts
+// my-scene.ts —— 只导出 scene(可选 options); run / render / inspect 都认
+import { THEMES, nodeFit, routeOrthogonal } from '@watert/svg-infovis';
+
+const f = nodeFit({ label: 'A', sub: 'note', level: 'showcase' });
+const a = { x: 40, y: 40, w: f.w, h: f.h };
+const b = { x: 40, y: 200, w: f.w, h: f.h };
+const r = routeOrthogonal({ from: a, fromPort: { side: 'bottom' }, to: b, toPort: { side: 'top' } });
+
+export const scene = {
+  width: 300, height: 300,
+  nodes: [{ id: 'a', rect: a, label: 'A', sub: 'note' }, { id: 'b', rect: b, label: 'B' }],
+  edges: [{ id: 'e', from: 'a', to: 'b', points: r.points }],
+};
+
+// 可选: ExportOptions(level / theme / fit / title …)由 runner.runScene 应用; `-o` / `--golden` 仍归 CLI
+export const options = { level: 'showcase', theme: THEMES.light, fit: true };
+```
+
+```bash
+svginfo run my-scene.ts -o my-scene.svg           # 0 过 / 1 门禁不过(草稿照给) / 2 用法错
+svginfo render my-scene.ts --png my-scene.png     # 出 SVG + 本地栅格化成 PNG
+svginfo inspect my-scene.ts --showcase --metrics  # 读数板(不出图); --fit 读模块导出的 FIT(不是 options.fit)
+```
+
+- `export const options` 缺省可省; 只导出 `scene` 的旧脚本 / `export default scene` 写法**照旧兼容**。
+- `--fit` 的 fit 参数取 `export const FIT = { padding: 60 }`(没导出则走 export 缺省); 要在 `run` 里 fit 就写 `options.fit`。
+- 直接 `bun run my-scene.ts` 不经 `svginfo` —— 那种跑法仍需要项目里装了包(或 `bun link`); 自动映射只管 `svginfo run/inspect/render`。
+
 **先选图型, 再写坐标** —— 这里是选型表。骨架与坑在 `refs/recipes.md`
 (序列 / 泳道 `templates/sequence.ts`、分层带 `templates/layered.ts`、状态机 / 阶段带 `templates/lifecycle.ts` 已有可跑骨架, 能填参就别手写):
 
