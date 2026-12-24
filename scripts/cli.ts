@@ -22,6 +22,9 @@
 //     `templates/` 与 `scripts/svg2png.sh` 这两份**住包根的资源**在两种形态下算出同一个路径
 //     (只按 `..` 猜层级的话, 产物态会指到 `dist/` 里那个不存在的 templates/)
 //   · 跑用户的 `.ts` 场景文件按**可用性探测**, 见 `spawnTs`
+//   · 仓外场景里的裸包名 `@watert/svg-infovis`(及其 exports 子路径)也要解析得到 —— 用户目录
+//     往往没有 node_modules。两条运行时各走各的: bun 靠临时 `NODE_PATH` 镜像目录(`resolve-map.ts`),
+//     node 靠 `--import` 注册的解析钩子(`resolve-node.ts`); 宿主进程内的 `svginfo inspect` 同理
 //
 // 出口纪律(与仓内其余出口同一条):
 //   · 图走 stdout / 文件, 工具自己的话**只走 stderr** —— 别 `2>&1`(混进来会烂在 SVG 头部)
@@ -32,36 +35,15 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, extname, join } from 'node:path';
+import { basename, delimiter, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ShapeInputError } from '../src/guard.js';
 import { findIcon, iconNames } from '../src/icons/lucide.js';
 import { isMainModule } from '../src/runtime.js';
 import { main as inspectMain } from './inspect.js';
+import { findPackageRoot, makeBunNodePathMirror } from './resolve-map.js';
 
-/**
- * 包根 = 从本文件所在目录向上找到的第一个 `name === '@watert/svg-infovis'` 的 package.json 所在目录。
- * 校验 name 而不是"第一个 package.json"是刻意的: 产物态 `dist/` 底下若混进别的 package.json
- * (打包/复制出来的), 只认"第一个"会当场指错包根, 而这里的错法全是静默的路径错。
- */
-function findRoot(from: string): string {
-  for (let dir = from; ; ) {
-    const pkg = join(dir, 'package.json');
-    if (existsSync(pkg)) {
-      try {
-        if ((JSON.parse(readFileSync(pkg, 'utf8')) as { name?: string }).name === '@watert/svg-infovis') return dir;
-      } catch { /* 不是合法 JSON 的 package.json 不算锚, 继续往上 */ }
-    }
-    const up = dirname(dir);
-    if (up === dir) {
-      throw new Error(`从 ${from} 向上找不到 name 为 @watert/svg-infovis 的 package.json —— `
-        + '本 CLI 要用包根下的 templates/ 与 scripts/svg2png.sh, 装到别处就先确认包根还在');
-    }
-    dir = up;
-  }
-}
-
-const ROOT = findRoot(dirname(fileURLToPath(import.meta.url)));
+const ROOT = findPackageRoot(dirname(fileURLToPath(import.meta.url)));
 const SVG2PNG = join(ROOT, 'scripts/svg2png.sh');
 
 const USAGE = `svginfo · svg-infovis 命令行入口
@@ -71,14 +53,19 @@ const USAGE = `svginfo · svg-infovis 命令行入口
   run <scene.ts> [-o out.svg] [--golden] [转发参数…]
         出一张图。两种入口都认: ① 出图脚本(顶层在 \`isMainModule(import.meta.url)\` 里调 runScene)
         ② 场景模块(export default scene / export const scene ← 这种走门禁出口)
+        场景模块可再 \`export const options\`(ExportOptions: level/theme/fit…), 由 runner.runScene 应用
         -o 不给则图走 stdout; 诊断一律走 stderr(别 2>&1)
+        场景文件放仓外、目录里没有 node_modules 也行: 裸包名 @watert/svg-infovis 及 exports 子路径
+        由 CLI 自动映射到本包(dist/…), 不用手写 isMainModule / 捕获 ExportBlockedError
         跑 .ts 要一个能跑 TS 的运行时: 有 bun 用 bun, 否则 node ≥22.18(22.6–22.17 要给**本 CLI** 也带
         --experimental-strip-types, 否则「场景模块」那条回退路加载不了 .ts)
 
   inspect <scene.ts> [--fit] [--metrics] [--showcase] [--rows=N] [--notes=N]
         不出图, 只 dump 一张读数表(与 \`bun run scripts/inspect.ts\` 同一个实现)
+        场景模块写 \`export default scene\` 或 \`export const scene\`; 仓外无 node_modules 同样认包名
         --fit: 先按内容定画布再审(与出口 exportScene 同一次序) —— 抹平 \`0×0 + fit\` 场景在读数里
         的"内容越出画布"(single_svg)误红; 缺省关, 因为"不 fit 会不会越界"只有关着才回答得了
+        (fit 参数取模块导出的 \`FIT\`, 没有则走 export 缺省)
 
   render <scene.ts> [--png out.png] [--max 1400] [转发参数…]
         SVG + 本地栅格化成 PNG(走 scripts/svg2png.sh)
@@ -210,8 +197,44 @@ function nodeCanRunTs(): boolean {
     && process.execArgv.includes('--experimental-strip-types');
 }
 
-type TsRuntime = { cmd: string; pre: string[]; note?: string };
+type TsRuntime = { cmd: string; pre: string[]; kind: 'bun' | 'node'; note?: string };
 let tsRuntimeCache: TsRuntime[] | null = null;
+
+/**
+ * 仓外场景的裸包名解析 —— bun 侧靠临时 `NODE_PATH` 镜像目录(见 `resolve-map.ts`):
+ * `<tmp>/@watert/svg-infovis/…` 全部 symlink 回本包产物, 用户目录一个字节都不动;
+ * 镜像只建一次, 进程退出时同步清掉(`process.on('exit')` 里 `rmSync` 可用)。
+ */
+let bunNodePath: string | null = null;
+function bunEnv(): Record<string, string | undefined> {
+  if (!bunNodePath) {
+    bunNodePath = makeBunNodePathMirror(ROOT);
+    const dir = bunNodePath;
+    process.on('exit', () => { rmSync(dir, { recursive: true, force: true }); });
+  }
+  const prev = process.env.NODE_PATH;
+  return { ...process.env, NODE_PATH: prev ? `${bunNodePath}${delimiter}${prev}` : bunNodePath };
+}
+
+/** node 侧: `--import` 指向包内同一份解析钩子(源码态/产物态由 `sibling` 挑真实文件) */
+const nodeHookUrl = (): string => sibling('resolve-node');
+
+/** 宿主进程内安装 node 解析钩子(`svginfo inspect` 走进程内 import 时用; 与子进程同一文件) */
+let hostNodeHook: Promise<unknown> | null = null;
+function installHostNodeHook(): Promise<unknown> {
+  if (!hostNodeHook) hostNodeHook = import(sibling('resolve-node'));
+  return hostNodeHook;
+}
+
+function tsArgv(rt: TsRuntime, file: string, passthrough: string[]): string[] {
+  const pre = [...rt.pre];
+  if (rt.kind === 'node') pre.push('--import', nodeHookUrl());
+  return [...pre, file, ...passthrough];
+}
+
+function tsEnv(rt: TsRuntime): Record<string, string | undefined> {
+  return rt.kind === 'bun' ? bunEnv() : process.env;
+}
 
 /**
  * 能给用户 `.ts` 当宿主的运行时, **探测一次、全程复用**, 顺序不许反:
@@ -227,11 +250,12 @@ function tsRuntimes(): TsRuntime[] {
   if (tsRuntimeCache) return tsRuntimeCache;
   const out: TsRuntime[] = [];
   const noBun = (spawnSync('bun', ['--version'], { stdio: 'ignore' }).error as { code?: string } | undefined)?.code === 'ENOENT';
-  if (!noBun) out.push({ cmd: 'bun', pre: ['run'] });
+  if (!noBun) out.push({ cmd: 'bun', pre: ['run'], kind: 'bun' });
   if (nodeCanRunTs()) {
     out.push({
       cmd: process.execPath,
       pre: ['--experimental-strip-types'],
+      kind: 'node',
       note: `# PATH 里没有 bun, 改用 node ${process.versions.node} 的类型剥离档跑它(工具自己的话只走 stderr)`,
     });
   }
@@ -246,7 +270,7 @@ function tsRuntimes(): TsRuntime[] {
 function spawnTs(file: string, passthrough: string[]): { stdout: Uint8Array; status: number | null; error?: Error } {
   const io = { stdio: ['ignore', 'pipe', 'inherit'] as ('ignore' | 'pipe' | 'inherit')[] };
   for (const rt of tsRuntimes()) {
-    const r = spawnSync(rt.cmd, [...rt.pre, file, ...passthrough], io);
+    const r = spawnSync(rt.cmd, tsArgv(rt, file, passthrough), { ...io, env: tsEnv(rt) });
     if ((r.error as { code?: string } | undefined)?.code === 'ENOENT') continue;
     if (rt.note) console.error(rt.note);
     return r;
@@ -272,7 +296,7 @@ function hostCanRunTs(): boolean {
  */
 function spawnTsStreaming(path: string, passthrough: string[]): number {
   for (const rt of tsRuntimes()) {
-    const r = spawnSync(rt.cmd, [...rt.pre, path, ...passthrough], { stdio: 'inherit' });
+    const r = spawnSync(rt.cmd, tsArgv(rt, path, passthrough), { stdio: 'inherit', env: tsEnv(rt) });
     if ((r.error as { code?: string } | undefined)?.code === 'ENOENT') continue;
     if (rt.note) console.error(rt.note);
     return r.status ?? 1;
@@ -305,7 +329,9 @@ const SCENE_PROBE = [
   'const m = await import(url);',
   'const s = m.default ?? m.scene;',
   'if (!s || typeof s !== "object" || !Array.isArray(s.nodes)) process.exit(3);',
-  'runScene(s, { out, golden: golden === "1" });',
+  '// 可选 `export const options`: ExportOptions(level/theme/fit…) 交给 runScene; out/golden 仍归 CLI',
+  'const opts = m.options && typeof m.options === "object" && !Array.isArray(m.options) ? m.options : {};',
+  'runScene(s, { ...opts, out, golden: golden === "1" });',
   'process.exit(typeof process.exitCode === "number" ? process.exitCode : 0);',
   '',
 ].join('\n');
@@ -393,7 +419,14 @@ async function cmdRender(args: string[]): Promise<number> {
  */
 async function cmdInspect(args: string[]): Promise<number> {
   const target = args.find((a) => !a.startsWith('-'));
-  if (!target || !/\.tsx?$/.test(target) || hostCanRunTs()) return inspectMain(args);
+  if (!target || !/\.tsx?$/.test(target)) return inspectMain(args);
+  const isBun = typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
+  // bun 宿主: 进程内 import 没法注入 NODE_PATH(启动后才设不生效), 换子进程让镜像目录在启动期生效;
+  // node 宿主: 能跑 TS 时进程内装同步 registerHooks(同一个 resolve-node.ts), 否则同样换子进程
+  if (!isBun && hostCanRunTs()) {
+    await installHostNodeHook();
+    return inspectMain(args);
+  }
   return spawnTsStreaming(fileURLToPath(sibling('inspect')), args);
 }
 
@@ -416,7 +449,8 @@ function cmdNew(args: string[]): number {
   const stem = basename(target, '.ts');
   console.error(`✓ 起手文件: ${target}(拷自 templates/sequence.ts —— 决策表在文件尾部, 照它改)`);
   console.error(`  跑: svginfo run ${target} -o ${stem}.svg   或   svginfo render ${target} --png ${stem}.png`);
-  console.error('  ⚠ 起手文件 import 的是包名 @watert/svg-infovis —— 落在仓外时先在项目里装上它(或 bun link)');
+  console.error('  ✓ 起手文件 import 的包名 @watert/svg-infovis 由 svginfo 自动映射到本包(仓外无 node_modules 也能跑)');
+  console.error('    但直接 `bun run ${target}` 不走 svginfo, 那种跑法仍要在项目里装上本包(或 bun link)');
   return 0;
 }
 
