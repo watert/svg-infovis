@@ -159,6 +159,7 @@ svginfo inspect my-scene.ts --showcase --metrics
 | 要做的 | 用 |
 |---|---|
 | 盒宽 | `nodeFit` / 卡片 `cardFit` + `placeCard`。字号、字重、`level` 必须和节点、出图档位同源 |
+| 文案要按目标列宽折行 / 算预算 | `wrapToWidth`(`lines` + 逐行 `lineInfo[].width / slack` + `overflow / overflowBy`); 卡片盒宽预算用 `fitCardText`(折行 + 建议 `w/h`, 与 `nodeFit` 同源)。显式 opt-in, 不改渲染; 超长不可断词看 `overflow` |
 | 折点 | `routeOrthogonal`。中间有盒子用 `via` (作者折点, 不是避障) |
 | 一源多目标 | 先选画法, 见 `refs/recipes.md` §4。共享端点什么都不写; 端口有语义才 `assignLanes` |
 | 成对关系 | `routePair` + `pairLabels` |

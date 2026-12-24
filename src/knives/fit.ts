@@ -32,7 +32,10 @@
 // 明确不做(别在这里加):
 //   · 渲染期自适应 —— 违反冻结图哲学; 本刀只在构建期算一次, 结果由作者写死进 scene。
 //   · shrink-to-fit(缩字号自救)—— 本仓已拍板次序: "先让盒子长大, 装不下再缩字号", 它排在本刀之后。
-//   · 换行 / 截断 —— 文案是人的决定, 几何不算命。
+//   · 在 `nodeFit` / 门禁里**自动**换行 / 截断 —— 文案是人的决定, 几何不算命。
+//     (261224 issue 2 P1-5): 作者**显式调用**的构建期辅助 `wrapToWidth` / `fitCardText` 另在文末:
+//     由调用方给目标列宽 / 字号 / 字重, 只按同一份 `measureText` 报折行与逐行余量; 不挂进渲染期,
+//     不改 `nodeFit` / `cardFit` / `textFit` 与 `audit` 既有行为与门禁阈值。
 //
 // 输出永远是**估算值**(`measureText` 自带 1.5% 余量, 方向宁宽不窄), 所以算出的盒宽比真排版略宽;
 // 门禁判的是"装得下", 略宽只会多留白不会误报。盒子尺寸本身是作者写死的几何, 不走 bounds 那套。
@@ -52,6 +55,8 @@ import { type Pt, type Rect, round1 } from '../geometry/vec.js';
 // 落点改走盒查询(`placeRect` + `rectAnchor`): 手写 `at - w/2` 这类减法只该有一份口径
 import { type AnchorName, placeRect, rectAnchor } from '../geometry/box.js';
 import { rowBlock } from '../geometry/text-rows.js';
+// 行内标记(`**粗**` / `*斜*` / `~~删~~` / `[字]{accent}`)的**唯一**解析: 折行不许把标记拦腰切开
+import { isEscapeStart, parseTextRuns } from '../geometry/inline-text.js';
 // 对齐词表取 descriptor 那一份(运行时值与类型同源): "字按 start 对齐"与"盒左端落在锚点上"是同一件事
 import { TEXT_ANCHORS, type TextAnchor } from '../descriptor.js';
 import { NODE_TEXT_LAYOUT, type NodeShapeKind, assertCapRadius, assertNodeShape, nodeOuterSize } from '../shapes/node.js';
@@ -554,5 +559,410 @@ export function textNote(o: TextNoteOptions): SceneText {
     anchor: o.anchor,
     color: o.color,
     owner: o.owner,
+  };
+}
+
+// --- 文案宽度预算 / 显式折行(261224 issue 2 P1-5) ---------------------------
+//
+// 由来: 双栏卡片墙的轨迹里, Agent 为了把文案塞进目标列宽反复手算中英混排宽度、写临时
+// `bun -e` 探针。这里补的是**作者显式调用**的构建期辅助, 不是自动排版层:
+//   · core 仍然不猜意图 —— 要不要折、折到多宽、字重多少, 全由调用方经 options 声明;
+//     不调用就不发生, 渲染期不自适应, `nodeFit` / `audit` 的既有行为与门禁阈值一字不动。
+//   · 量宽走 `knives/measure` 的 `measureText`(与 `label_fit` / `nodeFit` / `cardFit` 同一份,
+//     含 `**粗**` 等行内标记的推进宽口径), 本文件不另写宽度估算表。
+//   · 折行只产出**带 `\n` 的行数组** —— 交回 `label` / `nodeFit` 走既有渲染与审计闭环。
+//
+// 折行规则(显式且可预测):
+//   · 输入里的 `\n` 是硬换行: 逐段折、空行保留(空串也保留为一行空串, 不静默丢弃)。
+//   · 中文能逐字断; 拉丁词(含词内 ASCII 标点)不拆; 空白是断点(软折行处的空白不留在行首/行尾)。
+//   · 中文禁则(最简): 句读/闭括号(`，。、；：！？）》」』】`)贴住前一个字, 开括号(`（《「『【`)贴住后一个字。
+//   · 行内标记**整段不拆**: 一段带样式的 run(含其标记, 嵌套同组)作为一个不可断原子保留 ——
+//     不切 `**` / `]{accent}` 语法, 于是每行各自仍是合法行内文本(与逐行渲染口径一致)。
+//   · 超长不可断原子(比 maxWidth 还宽的单词 / 标记段)不丢不截: 单独成行, 置 `overflow` 并报
+//     `overflowBy` / 逐行 `slack`(负值), 由调用方决定缩短文案还是加宽列。
+//
+// 返回结构: `lines`(可直接 `join('\n')` 给 `nodeFit` / `label`) + `lineInfo`(逐行 `width` /
+// `slack` / `overflow`) + 整段 `overflow` / `overflowBy` / `overflowLines`。
+// `fitCardText` 是它的便利封装: 按卡片盒宽预算(扣两侧 padding)折行, 再按 `nodeFit` 同一份
+// 内边距 / 行距 / 形状口径给建议 `{ w, h }` —— 仍只吐数字, 不改任何 scene。
+
+/** 折行后可逐行对账的诊断 */
+export type WrapLineInfo = {
+  /** 这一行的文本(带原样行内标记) */
+  text: string;
+  /** `measureText` 口径下的估算宽(px) */
+  width: number;
+  /** 相对目标列宽的余量 = `round1(maxWidth - width)`; 负 = 溢出 */
+  slack: number;
+  /** `width > maxWidth` —— 通常是不可断原子(超长词 / 标记段)撑破 */
+  overflow: boolean;
+};
+
+export type WrapToWidthOptions = {
+  /** 待折文案(可含 `\n`; 每个硬换行段独立折, 空行保留) */
+  text: string;
+  /** 目标列宽(px, 必须有限且 > 0): 每行 `measureText` 宽不得超过它 */
+  maxWidth: number;
+  /** 字号(px), 缺省 `NODE_TEXT_LAYOUT.fontSize`(13) —— 与 `nodeFit` 同源 */
+  fontSize?: number;
+  /** 字重, 缺省 `NODE_TEXT_LAYOUT.weight`(600) —— 与 `nodeFit` / `label_fit` 同源 */
+  weight?: number;
+  /** 字距(px), 缺省 0; 原样透传给 `measureText`(与渲染同口径) */
+  letterSpacing?: number;
+};
+
+export type WrapToWidthResult = {
+  /** 折行后的行数组; `lines.join('\n')` 可直接作为 `nodeFit` / `label` 的文案 */
+  lines: string[];
+  /** 逐行测量宽 / 余量 / 溢出诊断(与 `lines` 等长同序) */
+  lineInfo: WrapLineInfo[];
+  /** 任一行宽超过 `maxWidth` */
+  overflow: boolean;
+  /** 最大溢出量(px, ≥0; 无溢出为 0) */
+  overflowBy: number;
+  /** 溢出的行下标(空数组 = 没溢出) */
+  overflowLines: number[];
+  /** 实际采用的目标列宽 */
+  maxWidth: number;
+  /** 实际采用的字号 */
+  fontSize: number;
+  /** 实际采用的字重 */
+  weight: number;
+  /** 实际采用的字距 */
+  letterSpacing: number;
+};
+
+/** 折行的原子: 不可再分的文本片(词 / 单字 / 标记段)或空白断点 */
+type WrapAtom = { text: string; space: boolean };
+
+/** 折行扫描的中间单元: `vis` 是去转义后的可见文本(禁则按它判), `text` 是原样源片段 */
+type PlainUnit = { text: string; vis: string; space: boolean };
+
+// 可逐字断的 CJK 文字(汉字 / 假名 / 谚文)与全角标点 —— 只服务断点判定, 不参与量宽
+const CJK_BREAK_RE = /[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uAC00-\uD7AF\u{20000}-\u{2FA1F}]/u;
+const WIDE_PUNCT_RE = /[\u3000-\u303F\uFF01-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF65]/u;
+/** 行首禁则: 这类闭合标点贴住前一个原子, 不许自己起一行 */
+const CLOSE_PUNCT = new Set([...'，。、；：！？）》」』】〕〉…—～·,.;:!?%)]}>']);
+/** 行尾禁则: 这类开标点贴住后一个原子, 不许自己留在行尾 */
+const OPEN_PUNCT = new Set([...'（《「『【〔〈([{']);
+const isCjkChar = (ch: string): boolean => CJK_BREAK_RE.test(ch) || WIDE_PUNCT_RE.test(ch);
+const isSpaceChar = (ch: string): boolean => /\s/u.test(ch);
+
+/** 扫描一段**不含行内标记**的源文本: 逐可见字符(转义序列按一个可见字符)归成词 / CJK 单字 / 空白 */
+function pushPlainUnits(seg: string, out: PlainUnit[]): void {
+  let word: PlainUnit | null = null;
+  const flushWord = (): void => {
+    if (word) { out.push(word); word = null; }
+  };
+  let i = 0;
+  while (i < seg.length) {
+    const ch = seg[i];
+    // 转义序列: 源片段保留反斜杠, 可见字符取后一位(与 `parseTextRuns` 的 decode 同规则)
+    const escaped = ch === '\\' && i + 1 < seg.length && isEscapeStart(seg[i + 1]);
+    const vis = escaped ? seg[i + 1] : ch;
+    const text = escaped ? seg.slice(i, i + 2) : ch;
+    i += escaped ? 2 : 1;
+    if (isSpaceChar(vis)) {
+      flushWord();
+      const prev = out[out.length - 1];
+      if (prev?.space) { prev.text += text; prev.vis += vis; }
+      else out.push({ text, vis, space: true });
+      continue;
+    }
+    if (isCjkChar(vis)) {
+      flushWord();
+      out.push({ text, vis, space: false });
+      continue;
+    }
+    if (!word) word = { text: '', vis: '', space: false };
+    word.text += text;
+    word.vis += vis;
+  }
+  flushWord();
+}
+
+/** 找出带样式 run 的**整段源区间**(含包围它的标记 / 嵌套标记): 整段作一个不可断原子 */
+function styledSpans(line: string): Array<{ start: number; end: number }> {
+  const runs = parseTextRuns(line);
+  const spans: Array<{ start: number; end: number }> = [];
+  let i = 0;
+  while (i < runs.length) {
+    if (!runs[i].style) { i += 1; continue; }
+    let j = i;
+    while (j + 1 < runs.length && runs[j + 1].style) j += 1;
+    // 首段带样式的 run 前面的空档是它的开标记; 末段后面的空档是闭标记 —— 一并吃进原子
+    const start = i === 0 ? 0 : runs[i - 1].end;
+    const end = j + 1 < runs.length ? runs[j + 1].start : line.length;
+    spans.push({ start, end });
+    i = j + 1;
+  }
+  return spans;
+}
+
+/** 把一行源文本拆成折行原子: 标记段整段保留; 其余按词 / CJK 单字 / 空白, 再贴禁则标点 */
+function buildAtoms(line: string): WrapAtom[] {
+  const units: PlainUnit[] = [];
+  let cursor = 0;
+  for (const sp of styledSpans(line)) {
+    if (sp.start > cursor) pushPlainUnits(line.slice(cursor, sp.start), units);
+    units.push({ text: line.slice(sp.start, sp.end), vis: '', space: false });
+    cursor = sp.end;
+  }
+  if (cursor < line.length) pushPlainUnits(line.slice(cursor), units);
+
+  const atoms: WrapAtom[] = [];
+  let openPending = false;
+  for (const u of units) {
+    const single = u.vis.length === 1;
+    if (u.space) {
+      openPending = false;
+      atoms.push({ text: u.text, space: true });
+      continue;
+    }
+    // 开标点贴住后一个原子(连续开标点继续等); 闭合标点贴住前一个非空白原子
+    if (openPending && atoms.length) {
+      atoms[atoms.length - 1].text += u.text;
+      openPending = single && OPEN_PUNCT.has(u.vis);
+      continue;
+    }
+    if (single && CLOSE_PUNCT.has(u.vis) && atoms.length && !atoms[atoms.length - 1].space) {
+      atoms[atoms.length - 1].text += u.text;
+      continue;
+    }
+    atoms.push({ text: u.text, space: false });
+    openPending = single && OPEN_PUNCT.has(u.vis);
+  }
+  return atoms;
+}
+
+/** 单个硬换行段(不含 `\n`)的折行: 原子逐个贪心装行, 放不下就在原子边界折; 空白只在不折行时保留 */
+function wrapHardLine(
+  line: string, maxWidth: number, fontSize: number, weight: number, letterSpacing: number,
+): string[] {
+  const atoms = buildAtoms(line);
+  if (!atoms.length) return [''];
+  const widthOf = (t: string): number => measureText(t, { fontSize, weight, letterSpacing }).width;
+  const fits = (t: string): boolean => widthOf(t) <= maxWidth;
+  const out: string[] = [];
+  let cur = '';
+  let pending = '';
+  let acceptIndent = true;
+
+  for (const a of atoms) {
+    if (a.space) {
+      // 硬行首的缩进原样保留; 软折行之后的分隔空白不带到行首
+      if (cur === '' && acceptIndent) { cur = a.text; continue; }
+      if (cur === '') continue;
+      pending += a.text;
+      continue;
+    }
+    if (cur === '') {
+      // 不可断原子哪怕超过 maxWidth 也原样成行(不丢不截, 由诊断报 overflow)
+      cur = a.text;
+      pending = '';
+      acceptIndent = false;
+      continue;
+    }
+    const candidate = cur + pending + a.text;
+    if (fits(candidate)) {
+      cur = candidate;
+      pending = '';
+    } else {
+      out.push(cur);
+      cur = a.text;
+      pending = '';
+      acceptIndent = false;
+    }
+  }
+  if (cur !== '') {
+    if (pending) {
+      const withTrail = cur + pending;
+      if (fits(withTrail)) cur = withTrail;
+    }
+    out.push(cur);
+  } else {
+    out.push('');
+  }
+  return out;
+}
+
+/**
+ * 按目标列宽折行(作者显式调用的构建期辅助; 不改渲染与门禁)。
+ *
+ * ```ts
+ * const w = wrapToWidth({ text: 'Object Type: **Airport** / 国际枢纽', maxWidth: 160, fontSize: 12, weight: 400 });
+ * w.lines.join('\n');   // → 直接喂 `nodeFit({ label, weight: 400, fontSize: 12 })`
+ * if (w.overflow) console.error(w.overflowLines, w.overflowBy);   // 超长不可断原子撑破列宽
+ * ```
+ *
+ * 量宽与 `measureText` 同源(含行内标记推进宽); 逐行 `lineInfo[i].slack < 0` 即该行溢出。
+ */
+export function wrapToWidth(opts: WrapToWidthOptions): WrapToWidthResult {
+  if (typeof opts.text !== 'string') {
+    throw new ShapeInputError('wrapToWidth', 'text', `不是字符串(拿到 ${typeof opts.text})`, '要折的是一段文字串');
+  }
+  assertFiniteNumber('wrapToWidth', 'maxWidth', opts.maxWidth, '目标列宽是尺寸不是增量; 必须有限且 > 0');
+  if (!(opts.maxWidth > 0)) {
+    throw new ShapeInputError('wrapToWidth', 'maxWidth', `不是正数(拿到 ${opts.maxWidth})`, '目标列宽是尺寸不是增量; 列宽必须 > 0');
+  }
+  const fontSize = opts.fontSize ?? NODE_TEXT_LAYOUT.fontSize;
+  assertFiniteNumber('wrapToWidth', 'fontSize', fontSize, '字号是必填几何量; 不传就走 NODE_TEXT_LAYOUT.fontSize');
+  if (!(fontSize > 0)) {
+    throw new ShapeInputError('wrapToWidth', 'fontSize', `不是正数(拿到 ${fontSize})`, '字号是尺寸不是增量');
+  }
+  const weight = opts.weight ?? LABEL_WEIGHT;
+  assertFiniteNumber('wrapToWidth', 'weight', weight, '字重是 CSS 数值(600 = 粗体档起算)');
+  const letterSpacing = opts.letterSpacing ?? 0;
+  assertFiniteNumber('wrapToWidth', 'letterSpacing', letterSpacing);
+  const maxWidth = opts.maxWidth;
+
+  const lines = opts.text
+    .split('\n')
+    .flatMap((hard) => wrapHardLine(hard, maxWidth, fontSize, weight, letterSpacing));
+  const lineInfo: WrapLineInfo[] = lines.map((text) => {
+    const width = measureText(text, { fontSize, weight, letterSpacing }).width;
+    const slack = round1(maxWidth - width);
+    return { text, width, slack, overflow: width > maxWidth };
+  });
+  const overflowLines = lineInfo.flatMap((li, i) => (li.overflow ? [i] : []));
+  const overflowBy = overflowLines.length
+    ? round1(Math.max(...overflowLines.map((i) => lineInfo[i].width - maxWidth)))
+    : 0;
+
+  return {
+    lines,
+    lineInfo,
+    overflow: overflowLines.length > 0,
+    overflowBy,
+    overflowLines,
+    maxWidth,
+    fontSize,
+    weight,
+    letterSpacing,
+  };
+}
+
+export type FitCardTextOptions = {
+  /** 卡片文案(可含 `\n`; 空串 / 非字符串当场抛 —— 空卡片没有可预算的宽高) */
+  text: string;
+  /**
+   * 卡片**盒宽预算**(px, 含两侧内边距): 换行的可用文字宽 = `maxWidth − 2×padX`。
+   * 预算放不下不可断原子时照样返回行与建议盒, 由 `overflow` / `slack` 报超了多少。
+   */
+  maxWidth: number;
+  /** 正文字号(px), 缺省 `NODE_TEXT_LAYOUT.fontSize`(13) */
+  fontSize?: number;
+  /** 基底字重(缺省 400 = 卡片正文, 与 `cardFit` 的 `CARD_WEIGHT` 同一个数); 行内 `**粗**` 另算 600 */
+  weight?: number;
+  /** 字距(px), 缺省 0; 原样透传给 `measureText` 与逐行诊断 */
+  letterSpacing?: number;
+  /** 审计档位 → 内边距缺省取该档呼吸位(standard 6 / showcase 10), 与 `nodeFit` / `label_fit` 同源 */
+  level?: AuditLevel;
+  /** 内边距(px)。单值 = 四边; `[x, y]` = 左右 / 上下。不传即与门禁同源 */
+  padding?: number | [number, number];
+  /** 形状(缺省 `rect`) —— 经 `nodeFit` 同一份 `nodeOuterSize` 换外壳: 菱形两轴 ×2 / 圆柱高度 ×2 */
+  shape?: NodeShapeKind;
+  /** 圆柱盖高(px), 同 `nodeFit` */
+  capRadius?: number;
+};
+
+export type FitCardTextResult = {
+  /** 折行后的行数组; `lines.join('\n')` 可直接写进节点 `label` 或喂 `nodeFit` */
+  lines: string[];
+  /** 逐行估算宽 / 余量 / 溢出(余量相对 `lineMaxWidth`) */
+  lineInfo: WrapLineInfo[];
+  /** 任一行宽超过可用文字宽 `lineMaxWidth` */
+  overflow: boolean;
+  /** 最大溢出量(px, 相对 `lineMaxWidth`; 无溢出为 0) */
+  overflowBy: number;
+  /** 溢出的行下标 */
+  overflowLines: number[];
+  /** 入参盒宽预算(px) */
+  maxWidth: number;
+  /** 可用文字宽 = `round1(maxWidth − 2×padX)` —— 逐行余量按它算 */
+  lineMaxWidth: number;
+  /** 建议盒宽(与 `nodeFit` 同式: `ceil(最宽行 + 2×padX)`, 再按形状换外壳) */
+  w: number;
+  /** 建议盒高(与 `nodeFit` 同式: 行块并集高 + 2×padY, 含形状外壳换算) */
+  h: number;
+  /** 盒宽余量 = `round1(maxWidth − w)`; 负 = 预算装不下(不可断原子撑破) */
+  slack: number;
+  /** 实际采用的内边距 `[x, y]` */
+  padding: [number, number];
+  /** 实际采用的字号 */
+  fontSize: number;
+  /** 实际采用的字重 */
+  weight: number;
+  /** 实际采用的字距 */
+  letterSpacing: number;
+  /** 实际采用的形状 */
+  shape: NodeShapeKind;
+};
+
+/**
+ * 按卡片盒宽预算折行并给建议 `{ w, h }`: `wrapToWidth` + `nodeFit` 同一份内边距 / 行距 / 形状口径。
+ *
+ * 典型用法(构建期算一次, 把 `lines` 与 `w/h` 写死进 scene):
+ * ```ts
+ * const t = fitCardText({ text: 'Object Type: **Airport**\n运营方: 机场集团', maxWidth: 180, level: 'showcase' });
+ * const node = { id: 'airport', rect: { x, y, w: t.w, h: t.h }, label: t.lines.join('\n'), weight: t.weight };
+ * if (t.overflow) console.error('不可断原子超列宽', t.overflowBy, t.overflowLines);   // 别静默塞进去
+ * ```
+ * 行内标记整段不拆, 超长词 / 标记段不截不丢 —— 置 `overflow` 并给出 `overflowBy` / `slack`。
+ */
+export function fitCardText(opts: FitCardTextOptions): FitCardTextResult {
+  if (typeof opts.text !== 'string') {
+    throw new ShapeInputError('fitCardText', 'text', `不是字符串(拿到 ${typeof opts.text})`, '要预算的是一段文字串');
+  }
+  if (!opts.text) {
+    throw new ShapeInputError('fitCardText', 'text', '是空串', '空文案没有可预算的宽高; 只要折行用 wrapToWidth');
+  }
+  const fontSize = opts.fontSize ?? NODE_TEXT_LAYOUT.fontSize;
+  assertFiniteNumber('fitCardText', 'fontSize', fontSize, '字号是必填几何量; 不传就走 NODE_TEXT_LAYOUT.fontSize');
+  if (!(fontSize > 0)) {
+    throw new ShapeInputError('fitCardText', 'fontSize', `不是正数(拿到 ${fontSize})`, '字号是尺寸不是增量');
+  }
+  const weight = opts.weight ?? CARD_WEIGHT;
+  assertFiniteNumber('fitCardText', 'weight', weight, '字重是 CSS 数值(缺省 400 = 卡片正文)');
+  const letterSpacing = opts.letterSpacing ?? 0;
+  assertFiniteNumber('fitCardText', 'letterSpacing', letterSpacing);
+  assertFiniteNumber('fitCardText', 'maxWidth', opts.maxWidth, '卡片盒宽预算是尺寸不是增量; 必须有限且 > 0');
+  if (!(opts.maxWidth > 0)) {
+    throw new ShapeInputError('fitCardText', 'maxWidth', `不是正数(拿到 ${opts.maxWidth})`, '卡片盒宽预算是尺寸不是增量; 必须 > 0');
+  }
+  assertNodeShape('fitCardText', opts.shape);
+  assertCapRadius('fitCardText', opts.capRadius);
+  const shape: NodeShapeKind = opts.shape ?? 'rect';
+  const [padX, padY] = resolvePadding(
+    opts.padding, THRESHOLDS[opts.level ?? 'standard'].labelInset, 'fitCardText', HINT_NODE_PAD,
+  );
+  const lineMaxWidth = round1(opts.maxWidth - 2 * padX);
+  if (!(lineMaxWidth > 0)) {
+    throw new ShapeInputError('fitCardText', 'maxWidth',
+      `扣掉两侧内边距 2×${padX} 后没有可用文字宽(拿到 ${opts.maxWidth})`,
+      '盒宽预算要大于两侧内边距之和; 或显式给更小的 padding');
+  }
+  const wrap = wrapToWidth({ text: opts.text, maxWidth: lineMaxWidth, fontSize, weight, letterSpacing });
+  // 盒尺寸走 nodeFit 那一份(同一行块公式 / 同一份 NODE_TEXT_LAYOUT / 同一份形状外壳换算)
+  const fit = nodeFit({
+    label: wrap.lines.join('\n'), fontSize, weight, level: opts.level,
+    padding: [padX, padY], shape, capRadius: opts.capRadius,
+  });
+  return {
+    lines: wrap.lines,
+    lineInfo: wrap.lineInfo,
+    overflow: wrap.overflow,
+    overflowBy: wrap.overflowBy,
+    overflowLines: wrap.overflowLines,
+    maxWidth: opts.maxWidth,
+    lineMaxWidth,
+    w: fit.w,
+    h: fit.h,
+    slack: round1(opts.maxWidth - fit.w),
+    padding: [padX, padY],
+    fontSize,
+    weight,
+    letterSpacing,
+    shape,
   };
 }
