@@ -33,7 +33,8 @@
 // =====================================================================
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import * as nodeModule from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +42,7 @@ import { ShapeInputError } from '../src/guard.js';
 import { findIcon, iconNames } from '../src/icons/lucide.js';
 import { isMainModule } from '../src/runtime.js';
 import { main as inspectMain } from './inspect.js';
-import { findPackageRoot, makeBunNodePathMirror } from './resolve-map.js';
+import { exportEntries, findPackageRoot, makeBunNodePathMirror } from './resolve-map.js';
 
 const ROOT = findPackageRoot(dirname(fileURLToPath(import.meta.url)));
 const SVG2PNG = join(ROOT, 'scripts/svg2png.sh');
@@ -79,7 +80,8 @@ const USAGE = `svginfo · svg-infovis 命令行入口
   icons list [关键词] [--limit=N]
         按概念找 lucide 图标名(名字命中在前, 再是上游 tags 命中)
 
-  -h / --help · -v / --version`;
+  -h / --help · -v / --version
+        --version 一行诊断指纹: 版本 · 包根真身路径(root=) · 生效运行时(runtime=) · 仓外解析状态(resolve=ok|fail)`;
 
 /** 用法错: 与 `inspect.ts` 同一条约定 —— 2 = 命令写错, 与 1(图有病)在 shell 里分得开 */
 function fail(msg: string, code = 2): never {
@@ -496,9 +498,57 @@ function cmdIcons(args: string[]): number {
   return 0;
 }
 
+/** 当前跑 CLI 的宿主运行时一句话: bun 版本, 或 node 版本 + TS 类型剥离档 */
+function runtimeLabel(): string {
+  const bunVer = (process.versions as unknown as Record<string, string | undefined>).bun;
+  if (bunVer) return `bun ${bunVer}`;
+  const nodeVer = process.versions.node;
+  const [maj, min] = nodeVer.split('.').map(Number);
+  if (maj > NODE_STRIP_ALWAYS[0] || (maj === NODE_STRIP_ALWAYS[0] && min >= NODE_STRIP_ALWAYS[1])) {
+    return `node v${nodeVer} (strip-types 默认)`;
+  }
+  if (maj === NODE_STRIP_MIN[0] && min >= NODE_STRIP_MIN[1]) {
+    return process.execArgv.includes('--experimental-strip-types')
+      ? `node v${nodeVer} (strip-types 已带 --experimental-strip-types)`
+      : `node v${nodeVer} (strip-types 需 --experimental-strip-types)`;
+  }
+  return `node v${nodeVer} (strip-types 不可用)`;
+}
+
+const PKG_NAME = '@watert/svg-infovis';
+
+/**
+ * 仓外裸包名解析的可用性(布尔 + 机制): 映射锚点是 `exports["."]` 指向的产物, 它缺了
+ * (没过构建 / exports 被改)两条机制都指空; 机制本身按宿主分 —— bun 走临时 `NODE_PATH`
+ * 镜像(`resolve-map.ts`), node 走 `module.registerHooks` / `module.register` 钩子。
+ */
+function outsideResolve(): { ok: boolean; detail: string } {
+  let target: string | undefined;
+  try {
+    target = exportEntries(ROOT).find((e) => e.specifier === PKG_NAME)?.target;
+  } catch { /* 读不到 package.json / exports: 下面统一报不可用 */ }
+  if (!target) return { ok: false, detail: 'exports 缺 "." 入口' };
+  if (!existsSync(target)) return { ok: false, detail: `产物缺失 ${target.slice(ROOT.length + 1)}` };
+  if ((process.versions as unknown as Record<string, string | undefined>).bun) {
+    return { ok: true, detail: 'bun NODE_PATH 镜像' };
+  }
+  const api = nodeModule as unknown as { registerHooks?: unknown; register?: unknown };
+  if (typeof api.registerHooks === 'function' || typeof api.register === 'function') {
+    return { ok: true, detail: 'node resolve 钩子' };
+  }
+  return { ok: false, detail: 'node 无 registerHooks/register' };
+}
+
+/**
+ * `--version` 的一行诊断指纹: 版本 · 包根真身路径 · 生效运行时 · 仓外解析状态。
+ * 包根取 realpath —— 全局 bun link / npm 安装都是 symlink, 要看到真正指向哪份包;
+ * 字段以 ` · ` 分隔并写成 `key=value`, 既给人读也易 grep。
+ */
 function version(): string {
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
-  return pkg.version;
+  const root = (() => { try { return realpathSync(ROOT); } catch { return ROOT; } })();
+  const rs = outsideResolve();
+  return `${pkg.version} · root=${root} · runtime=${runtimeLabel()} · resolve=${rs.ok ? 'ok' : 'fail'}(${rs.detail})`;
 }
 
 async function main(argv: string[]): Promise<number> {
