@@ -16,7 +16,7 @@
 // =====================================================================
 
 import { describe, expect, it } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { AUDIT_CODES, CLUSTER_CODES, DENSITY_CODES, DIAGNOSTIC_CODES } from '../src/knives/codes';
 import { SCENE_OWNER_KINDS, SCENE_TEXT_DEFAULTS } from '../src/knives/audit';
@@ -286,5 +286,56 @@ describe('skill 正文 · 与源码对账', () => {
     expect(named.size, 'QUICKREF 里一个 refs/ 指针都没有 —— 拆完总得留指路').toBeGreaterThan(0);
     const onDisk = new Set(readdirSync(REFS_DIR).filter((f) => f.endsWith('.md')));
     expect([...named].filter((f) => !onDisk.has(f))).toEqual([]);
+  });
+
+  // ── 第五组: QUICKREF / SKILL 的相对 Markdown 链接两侧可解析(261224) ──────────
+  // 由来(issue #2 P0-1): 仓根 QUICKREF.md 是软链, 顶部链的 ./refs/{contract,diagnostics,layout,
+  //   motion,pitfalls,styling}.md 从仓根读曾全是 404(仓根 refs/ 只有 recipes/aesthetics 两条) ——
+  //   只装 skill 的 agent 看 skill 侧能通, 但 clone 本仓的 agent 从仓根点进去拿不到, 只能回 src/ 翻。
+  //   第四组只查"文字里提到了某个 refs 文件名", 不查链接本身能不能点开。
+  // 判据: QUICKREF.md / SKILL.md 里的相对链接在 skill 真身侧必须存在; 指向 refs/ 的额外要求
+  //   仓根侧也解析得到(仓根 refs/ 是指向真身的软链)。examples/ 这类 skill-only 资源只查 skill 侧
+  //   —— 仓根没有 examples/, 不要求仓根也有一份。跨出 skill 的引用一律写成代码串, 不写成相对链接。
+
+  const SKILL_DIR = join(ROOT, 'skills/svg-infovis');
+  const REL_LINK = /\[[^\]]*\]\(([^)#]+)\)/g;
+
+  /** 一份 md 里的相对链接(剥掉外链与纯锚点); QUICKREF / SKILL 都在 skill 根, 解析按那一层 */
+  const relativeLinks = (md: string): string[] => [...md.matchAll(REL_LINK)]
+    .map((m) => m[1])
+    .filter((href) => !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('#'));
+
+  /** 死链判定: skill 侧不存在 = 死; 指向 refs/ 但仓根侧不存在 = 死(其余 skill-only 资源不查仓根) */
+  function deadRelativeLinks(md: string, skillBase: string, repoRoot: string): string[] {
+    const dead: string[] = [];
+    for (const href of relativeLinks(md)) {
+      if (!existsSync(join(skillBase, href))) { dead.push(`skill 侧缺: ${href}`); continue; }
+      if (href.startsWith('refs/') || href.startsWith('./refs/')) {
+        if (!existsSync(join(repoRoot, href))) dead.push(`仓根侧解析不到: ${href}`);
+      }
+    }
+    return dead;
+  }
+
+  it('QUICKREF / SKILL 的相对链接: skill 侧必须存在, refs/ 链接在仓根侧也要可达', () => {
+    for (const f of [QUICKREF, SKILL]) {
+      const dead = deadRelativeLinks(readFileSync(f, 'utf8'), SKILL_DIR, ROOT);
+      expect(dead, `${f.slice(ROOT.length + 1)} 有死链 —— 改成代码串或修路径 / 补仓根 refs/ 软链`).toEqual([]);
+    }
+    // 反向自保: 正则写飘导致一条 refs/ 链接都没扫到时, 上面会"全绿" —— 这里钉住至少扫到几条
+    const refsLinks = [QUICKREF, SKILL]
+      .flatMap((f) => relativeLinks(readFileSync(f, 'utf8')))
+      .filter((h) => h.startsWith('refs/') || h.startsWith('./refs/'));
+    expect(refsLinks.length, 'QUICKREF / SKILL 里没扫到一条 refs/ 相对链接 —— 链接写法或正则改了').toBeGreaterThan(0);
+  });
+
+  it('判据自检: 仓根缺映射 / skill 侧缺文件, 守卫当场现形', () => {
+    // 真仓根已映射: 同一条链接两侧都通
+    const md = '[契约](./refs/contract.md)';
+    expect(deadRelativeLinks(md, SKILL_DIR, ROOT)).toEqual([]);
+    // 合成"skill 有真身但仓根 refs/ 没映射"(261224 之前的病灶) —— 拿一个没有 refs/ 的假仓根
+    expect(deadRelativeLinks(md, SKILL_DIR, join(ROOT, 'skills'))).toEqual(['仓根侧解析不到: ./refs/contract.md']);
+    // skill 侧真缺文件: 这一条跟仓根无关, 照样红
+    expect(deadRelativeLinks('[x](./refs/nope.md)', SKILL_DIR, ROOT)).toEqual(['skill 侧缺: ./refs/nope.md']);
   });
 });

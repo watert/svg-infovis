@@ -9,7 +9,7 @@
 // =====================================================================
 
 import { describe, expect, it } from 'bun:test';
-import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -195,16 +195,25 @@ describe('npm 包形态 · 公共面 / 发布白名单 / 相对 import 的守卫
     expect(dead, 'skill 里的相对链接指到了 skill 外 / 不存在的地方 —— 改成代码串或修路径').toEqual([]);
   });
 
-  it('仓根 refs/ 只剩两条兼容软链 —— 文档的归宿只有一个 docs/(260927)', () => {
-    // 260927 把改内核 / 发布才用的那几份从仓根 `refs/` 迁进 `docs/internals/`(连分层图与它的出图脚本),
-    // 参照实现的对账样本进 `docs/archify-explore/`。留在 `refs/` 的是**兼容层** —— vault 里的
-    // mini-diagram skill 文档按旧路径读这两条。
-    // 这条守卫防的是"顺手再往 refs/ 放第三样东西": 一旦开了口, 仓根就又长出一个半吊子文档目录。
+  it('仓根 refs/ 完整映射 skill 的 8 份 refs —— 每条都是软链、目标存在且与真身一致(261224)', () => {
+    // 261224(issue #2 P0-1): 仓根 QUICKREF.md 顶部链 `./refs/{contract,diagnostics,layout,motion,pitfalls,styling}.md`,
+    //   而仓根 refs/ 曾只有 recipes/aesthetics 两条 —— 其余 6 份从仓根读全是 404, 逼 Agent 回 src/ 翻。
+    // 判据: 仓根 refs/ 恰好 8 个名字、每个都是软链(不是软链 = 抄了第二份内容, 两处必然漂)、
+    //   目标存在且内容与 skills/svg-infovis/refs/<同名> 逐字节一致; 不多不少 —— 想往 refs/ 放东西先问
+    //   "它是 skill 真身吗", 不是就进 docs/(仓库结构见 AGENTS.md)。
     const refsDir = join(ROOT, 'refs');
-    const names = readdirSync(refsDir).sort();
-    expect(names, '仓根 refs/ 里出现了第三条东西 —— 真身请进 docs/(仓库结构见 AGENTS.md)').toEqual(['aesthetics.md', 'recipes.md']);
-    for (const f of names) {
-      expect(lstatSync(join(refsDir, f)).isSymbolicLink(), `refs/${f} 不是软链 —— 兼容层只放链, 真身别放这里`).toBe(true);
+    const expected = [
+      'aesthetics.md', 'contract.md', 'diagnostics.md', 'layout.md',
+      'motion.md', 'pitfalls.md', 'recipes.md', 'styling.md',
+    ];
+    expect(readdirSync(refsDir).sort(), '仓根 refs/ 应恰好是 skill 的 8 份映射 —— 多了 / 少了都在差集里').toEqual(expected);
+    for (const f of expected) {
+      const p = join(refsDir, f);
+      const real = join(ROOT, 'skills/svg-infovis/refs', f);
+      expect(lstatSync(p).isSymbolicLink(), `refs/${f} 不是软链 —— 仓根 refs/ 只放指向真身的链`).toBe(true);
+      expect(readlinkSync(p), `refs/${f} 的软链该指 ../skills/svg-infovis/refs/${f}`).toBe(`../skills/svg-infovis/refs/${f}`);
+      expect(realpathSync(p), `refs/${f} 的软链没有落在 skill 真身侧`).toBe(realpathSync(real));
+      expect(readFileSync(p, 'utf8'), `refs/${f} 的内容与 skills/svg-infovis/refs/${f} 不一致`).toBe(readFileSync(real, 'utf8'));
     }
   });
 

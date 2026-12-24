@@ -40,6 +40,8 @@ bun run d.ts                                                   # → /tmp/d.svg
 
 交付前把 `tryExport` 换成 `exportScene`(不带 `force`)—— 它才是保险丝, 不过就抛 `ExportBlockedError`。
 
+**执行节奏**(别在思考里手算像素表): ① 先锁纯拓扑与文案宽预算(1 次 `measureText` 探针收口, 不碰坐标) → ② 套模板 / 相对布局速出首版骨架 → ③ `svginfo inspect <scene.ts> --fit --showcase --metrics` 按 `evidence` 修几何 → ④ 栅格化视觉验收后切 `exportScene`。细则见 `SKILL.md`「分步闭环」。
+
 **先选图型, 再写坐标** —— 这里是选型表。骨架与坑在 `refs/recipes.md`
 (序列 / 泳道 `templates/sequence.ts`、分层带 `templates/layered.ts`、状态机 / 阶段带 `templates/lifecycle.ts` 已有可跑骨架, 能填参就别手写):
 
@@ -152,7 +154,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 |---|---|---|
 | 这一格是**哪一类东西**(类型 → 肤色) | `SceneNode.tone` / `SceneGroup.tone`(7 档) | 语义槽, 跟几何一起进 scene; `tone` 不给就沿用主题缺省 |
 | **唯一主角 / 当前焦点** | `variant: 'solid'` | 只给它一个, 想强调第二个就忍住 —— 架构图那张全图只有两处 solid |
-| **角色框**(上下文 / 状态; 学术风) | `variant: 'tint'` | 浅色底 + 深一档描边。三档语义: `outline` 默认 / `tint` 角色 / `solid` 强调 |
+| **角色框**(上下文 / 状态; 学术风) | `variant: 'tint'` | 浅色底 + 深一档描边(取 `solidBorder` 不是 `border`, 见「主题色速查」)。三档语义: `outline` 默认 / `tint` 角色 / `solid` 强调 |
 | **这格被废除** | `SceneNode.struck: true` + `opacity` | 红 X + 淡化; 叉线不参与净空审计(它没有合法注入点) |
 | 旁注要**加粗 / 上色** | `SceneText.weight` / `color` | 缺省 `theme.label` / 400 |
 | 边标签的字色要**跟着这条边的肤色**走 | `edgeLabel({ id, points, tone }, text)`(边带 `tone` 就继承)或 options 的 `{ tone }`; 单点例外走 `{ color }` / `{ bg }` | 烘焙期写进 `SceneLabel.tone`, 出口取 `tones[tone].text` —— **文字槽**, 不是边线那个 `border` 槽(线是描边、字是填充, 浅色系 border 当字色看不清)。三个模板已接线(`sequence` / `layered` / `lifecycle` 的 `tone` **一处给全**, 线与标签共用同一个值)。⚠ 遮罩片缺省**与画布同色 = 隐形**(只剩"切断穿过的线"的本职), 要徽章观感才显式给 `bg`; `labelChip` 是徽章语义, 缺省仍 `theme.labelBg` |
@@ -165,6 +167,8 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 **写样式时查的那一本在 [`refs/styling.md`](./refs/styling.md)**: `nodeStyles` / `edgeStyles` / `groupStyles` **三张独立字段表**(逐字段缺省值与坑注), 外加 `headingShape` / `textNote` / `edgeLabel` / `groupShape` 四个高频入口的签名与落位口径。
 
 什么时候读它: 要给某一格 / 某条边 / 某个框写**单点例外**, 或拿不准「这个字段该写哪张表、缺省是多少」。⚠ 最贵的一条就在那份开头: 这三张表是 `ExportOptions` 的字段, **写进 `Scene` 不报错也不生效**。
+
+**组框标题盒别手估**: `groupLabelRect`(barrel `@watert/svg-infovis` 导出, 子路径 `.../shapes/group`; 无 `label` 返回 `null`)与 `groupShape` 同源 —— 返回值直接当 `SceneGroup.labelRect`, 或声明 `labelPlacement` / `labelInset` 让 audit 派生(声明后手写 rect 不占优)。组标题进线会报 `text_clearance`(standard 2 / showcase 4, 无 `owner` 豁免): 首选改腰线, 次选 `labelPlacement` inner↔outer; 压节点 / 文本 / 组框线走 `text_overlap`。
 
 ## 主题色速查(`THEMES`)
 
@@ -199,6 +203,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 
 - **`amber` 的 `solidText` 是深字**(`#451a03`), 不是白字 —— 浅色系实底配白字看不清
 - 一个 tone + 一个 variant 的取色走 `toneStyle(theme, tone, variant)`; 组框走 `groupToneStyle`(只有描边 / 文字, 不填底)。**别自己拼** `tones[x].border` 那一套
+- ⚠ **`tint` 的描边取 `solidBorder` 不是 `border`**(`border` 是白底 `outline` 用的浅色, 压不住 tint 底): 以 `slate` 为例 tint 描边是 light `#334155` / dark `#64748b` / paper `#1f2937`, 别拿上表那列 `border` 当 tint 描边
 
 ## 行内标记(一行字里的四种样式) — 260925
 

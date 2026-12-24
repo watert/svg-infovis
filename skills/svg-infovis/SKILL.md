@@ -103,6 +103,15 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 
 **交之前逐条过 [`QUICKREF.md`](./QUICKREF.md) 的「交付前验收」** —— 那份清单是"拿什么自证"的地方(退出码 / 读数板 / density 警示 / 栅格化 / 尺寸 / 门禁审不到的)。骨架只有一句: **三种"完成"互不蕴含** —— `audit` 全绿只管几何, 栅格化看一眼不等于评审过, 好不好看只有人能判。别把"门禁全绿"说成"图没问题"。
 
+## 分步闭环(别在思考里做像素求解器)
+
+四步走完再交付, 一步都别省、也别倒着来:
+
+1. **先锁纯拓扑与文案宽预算** —— 谁在图上 / 谁连谁 / 每块文案多宽, 用 `measureText` / `nodeFit` **探一次收口**(1 次探针, 不碰坐标), 先不写任何 x/y。
+2. **套模板 / 相对布局速出首版骨架** —— 有现成骨架就用 `templates/*`; 没有就用 `pack` / `rightOf` / `below` / `routeOrthogonal` 等相对摆放落位。**严禁在思考里手算完整像素表** —— 那是代码的活, 手算必然返工。
+3. **用读数板按 `evidence` 修几何** —— `svginfo inspect <scene.ts> --fit --showcase --metrics` 吐出精确坐标与诊断原始数值, 照着逐条改; 迭代出图用 `tryExport`。
+4. **栅格化视觉验收后切出口** —— 先 `svg2png` 看一眼(几何过了 ≠ 好看 / 读得懂), 确认后才把 `tryExport` 换成 `exportScene`(不带 `force`)交付。
+
 ## 出口
 
 机制只活在 `scripts/runner.ts` 的 `runScene`。新图照 `examples/start/full-chain.ts` 抄: 顶层纯几何, `isMainModule(import.meta.url)` 里调用一次(`src/runtime.ts` 的 `./runtime` 子路径)。⚠ 别再用 `import.meta.main` —— bun 认它、node 下它是 `undefined`, 会让 CLI 静默不出图。
@@ -119,7 +128,7 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 | 折点 | `routeOrthogonal`。中间有盒子用 `via` (作者折点, 不是避障) |
 | 一源多目标 | 先选画法, 见 `refs/recipes.md` §4。共享端点什么都不写; 端口有语义才 `assignLanes` |
 | 成对关系 | `routePair` + `pairLabels` |
-| 组框 | 跟随内容: `fitGroupFrames`。版式本身: `bounds` + `frame: 'declared'`。不要两套都走 |
+| 组框 | 跟随内容: `fitGroupFrames`。版式本身: `bounds` + `frame: 'declared'`。不要两套都走。标题盒 `groupLabelRect`(barrel 导出, 无 `label` 返回 `null`) |
 | 摆一行 / 一列 / 等距格 | `packRow` / `packCol` / `grid`。签名在 README |
 | 四象限 / SWOT / 九宫格(版式分区) | `quadrantShape`(分区线 ± 外框 ± 轴端箭头 + 极标签)与 `quadrantGeometry`(格位 / 分区线 / 极标签锚点读数)。⚠ 它**不是数据坐标轴**: 无刻度 / 无比例尺 / 不碰数据 —— 分工见 QUICKREF「四象限」一节 |
 | 边标签 | `edgeLabel`(`content` 里的 `\n` 拆多行; `tone` 跟边色走字, 遮罩缺省同画布色 = 隐形)。要宽度只认 `labelBoxSize` |

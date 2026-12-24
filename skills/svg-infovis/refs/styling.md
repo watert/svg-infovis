@@ -33,6 +33,8 @@ date: 2026-12-01T18:40:00+08:00
 | `struck` | `false` | 红 X 压在文字**之后**(连字一起划掉); 叉不进净空审计 |
 | `theme` | `THEMES.light` | 一般由出口统一给, 别逐节点写 |
 
+⚠ **`variant: 'tint'` 的描边取 `tones[tone].solidBorder`, 不是 `border`** —— `toneStyle()` 里 `border` 是给白底 `outline` 用的浅色, 压不住 tint 底, 所以 tint 描边借深一档的 `solidBorder`。以 `slate` 为例: tint 描边是 light `#334155` / dark `#64748b` / paper `#1f2937`(不是主题色表那列 `border` 的 `#cbd5e1` / `#475569` / `#111827`); 取色统一走 `toneStyle(theme, tone, variant)`, 别自己拼。
+
 **`edgeStyles`** —— 值类型 `Omit<EdgeProps, 'points'>`
 
 | 字段 | 缺省 | 备注 |
@@ -62,6 +64,10 @@ date: 2026-12-01T18:40:00+08:00
 | `stroke` · `fill` · `dash` · `strokeWidth` | 走 tone | 单点例外 |
 | `theme` | `THEMES.light` | |
 
+**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从 barrel `@watert/svg-infovis` 导出(子路径 `@watert/svg-infovis/shapes/group`), 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 12 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
+
+**进 scene 才被审计看见**: 要么把 `groupLabelRect()` 的结果填进 `SceneGroup.labelRect`, 要么直接声明 `labelPlacement` / `labelInset` —— audit 的 `groupLabelBox` 会用同一个 `groupLabelRect` **派生**审计矩形(声明后手写的 `labelRect` 不占优), 渲染与审计逐像素同源。组标题进 `textBlocks` 后: `text_clearance` 拿它跟**每条边**比净空(`labelClearance`: standard 2 / showcase 4; standard warning → showcase error; 组标题没有 `owner` 豁免), `text_overlap` 再查它压节点 / 别的文本 / 非 `noCheck` 组框线(在框内正常, 骑框线才算)。压线修法首选改那条边的腰线(`lane-shift`), 次选改 `labelPlacement`(inner ↔ outer)或 `labelInset` —— 派生标题手改 `labelRect` 不上屏。
+
 ## 常用签名(四个高频入口)
 
 四个"写着写着就要查"的入口, 一次给全。完整签名与全部可选字段见 `README.md` 的对应段。
@@ -85,5 +91,8 @@ edgeLabel(edge, '横着读', { at: { x, y }, rotate: 0 })        // 中文横排
 // 组框标题: 两种 placement, inset 相对框左上角
 groupShape({ x, y, w, h, label: '接入层', labelPlacement: 'outer', labelInset: [0, -18] })
 ```
+
+- **`edgeLabel` 落位**: 锚点是**折线长度中点所在段**的 `at`(盒心), 再沿该段法线 `perpL(dir) = (-dir.y, dir.x)` 平移 `dy`(缺省 0)。**竖直段不自带左右让位**: 中点落在竖线上时盒心就压在最中(缺省不旋转, 横排字) —— 向下走的段 `dy > 0` 偏左 / `dy < 0` 偏右, 向上走的段反过来; 要贴一侧就给 `dy` 或显式 `at`, 沿线竖读给 `rotate: labelAngle(edge.points)`(竖线一律归一到 -90°)。
+- **遮罩**: `bg` 不写时出口落 `theme.canvas`(与画布同色 = 隐形, 只负责切断穿过的线); 要徽章观感才显式给 `bg`, 文字色缺省有 `tone` 走 `tones[tone].text` / 否则 `theme.label`。
 
 ⚠ `ExportOptions.title` **不是可见标题**: 它只写进 `<title>`(无障碍 / 悬停提示), 图上看不见。要页眉用 `headingShape`。
