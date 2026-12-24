@@ -85,7 +85,7 @@ bun run verify                                          # 改完源码的唯一�
 
 > ⚠ 包内没有 `docs/` 与 `ROADMAP.md`, 也没有**仓根**的 `examples/`(出图示例 + `manifest.ts`)—— 上面指向它们的链接只在**仓库**里有效。
 > 包内**有**的是: `dist/` `src/` `blocks/` `scripts/` `templates/` `assets/` `skills/` + `README.md`(`files` 白名单见 `package.json`)。所以"怎么引、能引什么"要分三档看 —— [`skills/svg-infovis/SKILL.md`](./skills/svg-infovis/SKILL.md) 的「三条路」表。
-> 仓根的 `QUICKREF.md` 与 `refs/{recipes,aesthetics}.md` 是**软链**(真身在 `skills/svg-infovis/`; 仓根 `refs/` 里只剩这两条链), 改内核那几份文档(含纪律全表)的真身在 [`docs/internals/`](./docs/internals/), skill 内的 `refs/contract.md` / `examples/` 同样是真身 —— 改内容一律改真身, 详见 `AGENTS.md`。
+> 仓根的 `QUICKREF.md` 与 `refs/{aesthetics,contract,diagnostics,layout,motion,pitfalls,recipes,styling}.md` 是**软链**(真身在 `skills/svg-infovis/`; 仓根 `refs/` 是 skill `refs/` 的完整 8 份映射), 改内核那几份文档(含纪律全表)的真身在 [`docs/internals/`](./docs/internals/), skill 内的 `examples/` 同样是真身 —— 改内容一律改真身, 详见 `AGENTS.md`。
 
 ## License
 
