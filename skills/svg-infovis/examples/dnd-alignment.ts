@@ -14,6 +14,7 @@
 //
 // 走**描述符层**(直出 descriptor, 不经 scene / 不过门禁), 与 `infograph/*` 五件同档:
 // 九宫格的格底 / 井字 / 行列头都是压在版式上的墨迹, 没有可审计的拓扑。
+// 画布底层走 `canvasLayer`(主题画布色, 排在 content 第一位) —— 缺它会导出透明底。
 // =====================================================================
 
 import { type Descriptor, svg } from '../../src/descriptor';
@@ -25,7 +26,7 @@ import { nodeShape } from '../../src/shapes/node';
 import { QUADRANT_LAYOUT, quadrantGeometry, quadrantShape } from '../../src/shapes/quadrant';
 import { nodeFit } from '../../src/knives/fit';
 import { measureText } from '../../src/knives/measure';
-import { type Tone, THEMES } from '../../src/theme';
+import { type Tone, canvasLayer, THEMES } from '../../src/theme';
 import { isMainModule } from '../../src/runtime';
 
 // --- 作者决策: 九格内容 + 几个版式常量 --------------------------------------
@@ -106,7 +107,11 @@ const at = (r: Rect): Rect => ({ ...r, x: round1(r.x + O.x), y: round1(r.y + O.y
 // --- ④ 生成: 格底 → 井字 + 外框 + 行列头 → 标题 ------------------------------
 
 const cellsAt = ROWS.flatMap((row, r) => row.cells.map((c, ci) => ({ ...c, tone: row.tone, c: ci, r })));
+const W = round1(box.w);
+const H = round1(box.h);
 const content: Descriptor[] = [
+  // 画布底层先落(`canvasLayer` 口径 = 主题画布色; 缺它会导出透明底, 深色宿主上标题消失)
+  canvasLayer(THEMES.light, W, H),
   // 密铺的格底(直角 + 不描边)先落, 井字线后压
   ...cellsAt.map((c) => nodeShape({
     ...at(g.cell(c.c, c.r)),
@@ -120,9 +125,6 @@ const content: Descriptor[] = [
   }),
   headingShape({ ...HEAD, x: round1(HEAD.x + O.x), y: round1(HEAD.y + O.y) }),
 ];
-
-const W = round1(box.w);
-const H = round1(box.h);
 
 if (isMainModule(import.meta.url)) {
   console.error(`DND 九宫格 · 格 ${cell.w}×${cell.h} · 区域 ${plotSize.w}×${plotSize.h} · 画布 ${W}×${H}`);

@@ -1,7 +1,7 @@
 // =====================================================================
 // build-skill-shots · 出 skill 自带的参考图与源码副本(260926)
 //
-// 干什么: 把**仓内七份活体示例**连图带代码搬进 `skills/svg-infovis/examples/`, 让"只装了本 skill、
+// 干什么: 把**仓内八份活体示例**连图带代码搬进 `skills/svg-infovis/examples/`, 让"只装了本 skill、
 //   没有 clone 也没有 src/"的 agent 也能对着**一张真图 + 一份真代码**校准(这是它唯一的用途)。
 //
 // 产物三件一套, 每个 key 各一份:
@@ -11,7 +11,7 @@
 //   · `shots.json`    机读清单: 每个 key 的源路径 / 副本路径 / PNG 路径 / 渲染宽度与字节 / **导出指纹**
 //
 // 四条设计取舍(改这个脚本前先认下):
-//   · **副本逐字节, 不重写 import**。这七份的 import 是**仓根视角**的相对路径(`../../src/index`),
+//   · **副本逐字节, 不重写 import**。这八份的 import 是**仓根视角**的相对路径(`../../src/index`),
 //     搬进 skill 目录后**不能跑** —— 这是有意的: 它是"读本", 不是"可运行副本"。重写 import 就得
 //     同时造出口样板, 而那份样板已经在 QUICKREF「30 秒起手」里有一份(第二份必然漂)。
 //     ⚠ 因此**别**把 `skills/` 加进 tsconfig 的 include: 那份相对 import 在 skill 目录下解析不到。
@@ -20,14 +20,14 @@
 //     内核一改字节, 指纹即过期 → 提醒重出; 而 PNG 是不是"对着这一版图"出的, 由指纹这一条兜住。
 //   · **量化成调色板 PNG, 而不是 JPEG**(260927)。这类图是大色块 + 细线 + 小字, JPEG 的 DCT **既糊字又更肥**:
 //     实测 q88(4:4:4)比原 PNG 还大 40%, 只有 lifecycle 那张小 10% —— 那条路直接否掉。改走 pngquant
-//     压到 ≤256 色(保留 alpha、不开抖动): 三张那轮的实测是 344 kB → 93 kB(**−73%**), 现七张合计
-//     250 kB, 与白底参考的 RMSE 0.35%
+//     压到 ≤256 色(保留 alpha、不开抖动): 三张那轮的实测是 344 kB → 93 kB(**−73%**), 现八张合计
+//     约 270 kB, 与白底参考的 RMSE 0.35%
 //     (肉眼无差, 纸感底纹不糊)。⚠ pngquant 是外部工具, 缺了**当场炸** —— 静默重出真彩大图等于
 //     悄悄给每个 npm 用户多塞 250 kB, 而没人会看见。守卫: 单张 ≤ 80 kB 的预算(在 test/skill-shots.test.ts)。
 //   · **渲染宽度**: `max(1200, 自然宽)`。图是矢量, 放大重渲不糊; 统一到 1200 是为了让 agent 读得清
 //     (交付尺寸仍看根 `<svg>` 的 `width` —— PNG 只是给人看的渲染, 不是交付件)。
 //
-// 用法(改了内核 / 改了这七份示例之后):
+// 用法(改了内核 / 改了这八份示例之后):
 //   bun run scripts/build-skill-shots.ts
 // 判据: `test/skill-shots.test.ts`(副本逐字节 / 指纹 / PNG 头与尺寸 / README 表一致)
 // =====================================================================
@@ -45,7 +45,7 @@ export const SHOTS_DIR = 'skills/svg-infovis/examples';
 /** PNG 宽度下限: 低于它 agent 读不清; 自然宽更宽时以自然宽为准(只放大不缩) */
 const RENDER_MIN_WIDTH = 1200;
 
-/** 七个 key 与它们的**仓根相对**源路径 —— 顺序即产物顺序, 别按字母重排(diff 要稳) */
+/** 八个 key 与它们的**仓根相对**源路径 —— 顺序即产物顺序, 别按字母重排(diff 要稳) */
 export const SHOTS = [
   { key: 'sequence-archify-style', source: 'templates/sequence-archify-style.ts' },
   { key: 'lifecycle-agent-run', source: 'examples/gallery/lifecycle-agent-run.ts' },
@@ -54,6 +54,8 @@ export const SHOTS = [
   { key: 'swot', source: 'examples/gallery/swot.ts' },
   { key: 'dnd-alignment', source: 'examples/gallery/dnd-alignment.ts' },
   { key: 'infographic-panels', source: 'examples/gallery/infographic-panels.ts' },
+  // 261224 issue 4 补的基线: 纯缺省观感(零样式覆盖), 排在末尾保持既有七张的顺序稳定
+  { key: 'default-light', source: 'examples/gallery/default-light.ts' },
 ] as const;
 
 export type Shot = {

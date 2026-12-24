@@ -46,6 +46,7 @@
 | `decision-tree-effort` | `gallery/decision-tree-effort.ts` | **判定流紧凑单主干树**: 主干 8 节点直下 + 三支路短探快收 + 贴中轴回边; 菱形挂边走 `fromShape` / `toShape: 'diamond'`(端点落到圆角后的可见尖端) |
 | `swot` | `gallery/swot.ts` | **四象限(2×2)**: 内容反算格位 → 密铺四格 + 带轴十字(四端箭头) + 逐行 / 逐列极标签, 全程一个手写坐标都没有(`quadrantShape` 的分区框架) |
 | `dnd-alignment` | `gallery/dnd-alignment.ts` | **九宫格(3×3)**: 同一件 `quadrantShape` 只换分区数 —— 井字 + 外框 + 逐格行列头; 箭头在这里打不开(3×3 没有中轴线, 开了当场抛), 方向感靠行列头说 |
+| `default-light` | `gallery/default-light.ts` | **纯缺省观感参考图**: `THEMES.light` 缺省 + showcase + `fit`, 3 节点 + 带组标题的派生组框 + 2 条边(一条中文边标签)+ 一条旁注 —— 全图零样式覆盖, 就是用户默认拿到的那张(也是 skill 参考图的基线) |
 | `stat` | `infograph/stat.ts` | **大数字块 4 块排成 2×2**: 块宽高走 `statFit` 反算 + 格位走 `grid`(统一格取最大那块), 生成图里一个手写坐标都没有; delta 标记是路径小三角(mono 字体栈下 `▲` 实测出 tofu) |
 | `badge-list` | `infograph/badge-list.ts` | **编号徽章 + 列表行 5 行**: `listRowFit` 的返回面**直接喂** `packCol` 堆成一列; 徽章一图摆出 tone × variant 三档(颜色是语义槽, 哪步算"走完"归作者) |
 | `heading` | `infograph/heading.ts` | **标题梯级 + 分隔线**: kicker / 标题 / 副标题三档字号只在 `HEADING_LAYOUT` 写一次(量宽与画字同一份), 每块位置从上一块底边加缝推(`below`), 一个 y 都不手拍 |
@@ -74,6 +75,10 @@
 第一帧同理), 静态看到的就是"末态 / 常态" —— 这正是"静态帧即末态"那条设计的用意(产物离开播放器仍是一张
 完整的图)。动起来什么样写在各自的文件头; 判据在
 `../test/anim-examples.test.ts`(SMIL 关键词在场 / XML 结构合法 / 两次导出逐字节全等)。
+
+261224(issue 4)补的 `default-light` 是 **纯缺省观感基线**: 不进上面任一族 —— 它故意零样式覆盖
+(`THEMES.light` 缺省 + showcase + `fit`), 只回答"用户默认拿到的那张图长什么样"; 同时它是 skill
+参考图里唯一一张默认样张, 改内核缺省时会最先跟着变字节。
 
 ### labs · 样式矩阵 —— 缺省值就是这样定档的
 
