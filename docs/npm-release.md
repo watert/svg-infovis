@@ -72,6 +72,7 @@ date: 2026-09-27T10:20:00+08:00
 
 ## 待办
 
+- [ ] **发 0.4.0（261224 本地收口，待发布）** —— 公共面 6 入口（exports 54→6）+ `./patterns` Phase 1 + 美学升级（`TonePalette.edge` / 组框槽 / light 400 / 等）+ `routeCorridor` 校验；本地验货已完成：`bun run verify` 1136 pass / `website check + build + prerender` 绿（35 SVG）/ `npm pack --dry-run` 394 文件 1.40 MB / 干净目录装 tarball 后 6 入口与 `./patterns` 函数可用、旧子路径 `ERR_PACKAGE_PATH_NOT_EXPORTED`；下游 `2609-svg-lab` / `2609-diagram-engine-compare` 已迁并 build 绿；待 `push main` + `tag v0.4.0` + `npm publish`（2FA 浏览器授权）+ 读路径复查
 - [x] push 本仓 + push my-codes(消费侧那一刀 `2fb01f5`)—— 260926 完成
 - [x] **开 2FA** —— `auth-and-writes`
 - [x] **首次手动发布占名** —— 260926 22:17; ⚠ scoped 包默认 private, 漏掉 `--access public` 直接失败; ⚠ 发布不可逆, 只能 `npm deprecate`, 不能删名删版本
