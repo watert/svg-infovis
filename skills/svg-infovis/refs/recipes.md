@@ -400,6 +400,8 @@ const labels = pairLabels(pair, ['Departed From', 'Arrived To'], { offset: 16 })
 
 **常见坑**
 
+- **短水平走廊的标签是观感权衡**: 同一行跨栏边的横段落在窄 `colGap`(如 70px)里时, 4 字中文标签遮罩(~60px)会吃掉横线大半 —— 门禁全绿也不管(标签遮罩不进净空门禁)。可把标签缩到 2–3 字, 或把走廊余量让给 `colGap` / `panelGap`。
+- **双面板 × N 行天然 N 条 `mixed_cluster_row` warning**: 左右面板并排跨同样几层是密度启发式报的 warning, 不进 fail-closed; 设计确认后当版式白名单写进文件头(先例 `templates/panels.ts` 与 `examples/gallery/infographic-panels.ts`, 判据 `test/panels-layout.test.ts` / `test/route-corridor.test.ts`)。
 - **卡片不写 `weight` 就是标题档** —— 节点缺省 600, 卡片正文要显式 `weight: fit.weight`(400); 不同源就是"盒按一个字重量算、字按另一个画", 估宽差 **3%**, 长行照样 `label_fit` 溢出
 - **图标尺寸是"块"的量, 不是盒的量** —— `cardFit` 的 `iconSize` / `iconGap` 必须与 `SceneNode.icon.size` / `.gap` 是**同一对值**, 否则块高与实际墨迹不符(边就会贴着图标画)
 - **换行归作者** —— `lines` 数组的元素就是一行, core **不替你折行**(文案是人的决定)。一行写多长是排版决策, 写长了盒就宽
