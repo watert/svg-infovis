@@ -1,6 +1,6 @@
 ---
 name: svg-infovis-layout
-description: "svg-infovis 的摆位机械: grid 还是 pack、九点锚名、offset/pad/expandRect 三套边距的正负方向、bounds() 声明与 fitGroupFrames 派生二选一。要把盒子摆到某个位置、或差几像素说不清哪个边距写反时读"
+description: "svg-infovis 的摆位机械: grid 还是 pack、九点锚名、offset/pad/expandRect 三套边距的正负方向、bounds() 声明与 fitGroupFrames 派生二选一, 以及多栏卡片墙 layoutPanels 的入参/返回字段契约。要把盒子摆到某个位置、或差几像素说不清哪个边距写反时读"
 tags: [svg-infovis, layout, grid, pack, anchor, reference]
 date: 2026-12-01T18:40:00+08:00
 ---
@@ -50,3 +50,40 @@ date: 2026-12-01T18:40:00+08:00
 | `expandRect` | `vec.ts` 的 `expandRect(r, by)` | 只缩放盒本身, **向外**扩 | 负 = 内缩; 只吃单值 —— 与 `pad` 方向相反、名字也不同, 三者不许互相代用 |
 
 一句话记: `offset` 是**点**沿法线挪, `pad` 是**盒与内容之间**留白(看清楚"边界"是哪个), `expandRect` 只动盒子尺寸。
+
+## 多栏卡片墙 `layoutPanels`(契约与读数)
+
+布局器在 `@watert/svg-infovis/knives/panels`(barrel 同导出): **只排盒与框, 不路由边**。入参 `PanelsSpec`:
+
+| 字段 | 必填 | 语义 |
+|---|---|---|
+| `panels` | ✅ | 面板数组; 面板序 = 数组序, 栏序 = `columns` 序, 行序 = `rows` 序 |
+| `maxWidth` | ✅ | 根宽预算(正数); 自然总宽 > 它 → `ok:false` 结构化诊断, 不截断 |
+| `level` | | 审计档位(决定 `nodeFit` 内边距档), 缺省 `'showcase'` |
+| `margin` / `panelPad` / `panelGap` / `colGap` / `rowGap` / `minCardW` / `minCardH` | | 版式旋钮, 缺省全在 `PANELS_DEFAULTS`(数值见 `QUICKREF.md` 缺省值表) |
+
+面板 / 栏 / 行 / 卡四层:
+
+- `PanelSpec`: `{ id, label?, frame?: 'declared', columns, rows }` — `label` 只在 `frame:'declared'` 时允许(否则当场抛); `frame:'declared'` 自动预留标题带: 顶距 = `groupLabelRect` 底边 + `BORDER_CLEARANCE`, 侧 / 底内距同样 ≥ `BORDER_CLEARANCE`; 不写 `frame` 只排内容区(`frame: null`, 不许有 `label`)。
+- `PanelColumnSpec`: `{ id?, width? }`(`id` 缺省 `col${i}`; `width` 是**下限**, 实际 = max(声明宽, `minCardW`, 该栏最宽卡))。
+- `PanelRowSpec`: `{ id?, cards }`(`id` 缺省 `row${i}`; 稀疏栅格只写本行有卡的栏, 同一行同一栏只能一张卡)。
+- `PanelCardSpec`: `{ id, col: string | number, label, sub?, minW?, minH? }` — `col` 给栏 id 或下标; `id` 全图唯一(同时是 `SceneNode.id`)。卡片盒 = max(`minCardW/minH`, `minW/minH`, `nodeFit(label, sub, level)`); **列宽 = 该栏所有卡 max(盒宽), 行高 = 该行所有卡 max(盒高)** ⇒ 同栏同宽 / 同行统一高。
+
+返回 `PanelsLayoutResult`:
+
+- 失败 → `{ ok: false, plan: null, diagnostics: PanelsDiagnostic[] }`: `code: 'panel_width_over_budget'`, `message`, `card / cardWidth / panel / column`, `needed / budget / over`(px), `supportedFixes` —— 点名顶宽卡 + 面板 + 栏, 不截断、不给半成品。
+- 成功 → `{ ok: true, plan: PanelsPlan, diagnostics: [] }`:
+
+| `plan` 字段 | 是什么 |
+|---|---|
+| `cards` | `Record<cardId, Rect>` 每张卡的盒(直接当 `SceneNode.rect`) |
+| `frames` | `Record<panelId, Rect>` 面板 frame(多面板同 top y、高取 max ⇒ 底对齐) |
+| `panels` | `PanelFramePlan[]`: `{ id, frame: 'declared' 或 null, rect, content, labelRect, topReserve, pad: { top, right, bottom, left }, members }` |
+| `columns` / `rows` | 逐栏 `{ panel, id, index, x, w, declared }` / 逐行 `{ panel, id, index, y, h }` |
+| `corridors` | `PanelCorridor[]`: `{ scope: 'panel' / 'column' / 'row', panel: string 或 null, from, to, rect, cx, cy }` |
+| `width` / `height` / `maxWidth` | 自然总宽(≤ 预算) / 总高 / 入参预算回吐 |
+
+⚠ 两处最容易混:
+
+- **`plan.panels[].labelRect` 是标题盒 `Rect | null`, 不是字符串**; `SceneGroup.label` 用 `PanelSpec.label` 文案, `labelRect` 直接喂 `SceneGroup.labelRect`, `members` 喂 `SceneGroup.contains`。
+- **`corridors` 只是坐标读数**: 布局器不自动路由边 / 不选端口; 跨栏边由作者用 `routeOrthogonal` 显式 `via` —— 单条取 `corridor.cx` / `cy`; 同一走廊多条边按 `corridor.rect` 均分 lane(离两侧框线 > `BORDER_RUN_GAP`, 横段错层), 配方见 `recipes.md` 的 corridor lane 节。

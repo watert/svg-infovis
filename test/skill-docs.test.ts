@@ -33,6 +33,7 @@ import { QUADRANT_LAYOUT } from '../src/shapes/quadrant';
 import { SEQ_DEFAULTS } from '../templates/sequence';
 import { LAYERED_DEFAULTS } from '../templates/layered';
 import { LIFECYCLE_DEFAULTS } from '../templates/lifecycle';
+import { PANELS_DEFAULTS } from '../src/knives/panels';
 import { THEMES, TONES } from '../src/theme';
 
 const ROOT = join(import.meta.dir, '..');
@@ -118,6 +119,7 @@ describe('skill 正文 · 与源码对账', () => {
     { label: '`SEQ_DEFAULTS`', read: () => Object.values(SEQ_DEFAULTS) },
     { label: '`LAYERED_DEFAULTS`', read: () => Object.values(LAYERED_DEFAULTS) },
     { label: '`LIFECYCLE_DEFAULTS`', read: () => Object.values(LIFECYCLE_DEFAULTS) },
+    { label: '`PANELS_DEFAULTS`', read: () => Object.values(PANELS_DEFAULTS) },
     { label: '`QUADRANT_LAYOUT`', read: () => Object.values(QUADRANT_LAYOUT) },
   ];
 

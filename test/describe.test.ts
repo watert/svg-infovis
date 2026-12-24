@@ -198,6 +198,38 @@ describe('describeScene · 判决挂在对象旁边(subject join)', () => {
   });
 });
 
+describe('describeScene · 非字符串 label / text 不裸抛', () => {
+  it('group.label 传了 Rect(实测: 误把 labelRect 当标题文案)给可读占位, 正常字符串字节不变', () => {
+    const box = rect(20, 20, 40, 14);
+    const scene = {
+      width: 400, height: 200,
+      nodes: [{ id: 'a', rect: rect(40, 40, 120, 60), label: 'A' }],
+      edges: [],
+      groups: [{ id: 'g', rect: rect(20, 20, 200, 160), label: box as unknown as string, contains: ['a'] }],
+    } as Scene;
+    const text = describeScene(scene);
+    expect(text).toContain('⚠ 非字符串(object)');
+    expect(text).toContain('"x":20');            // 占位里能看出塞进来的是个 Rect
+    expect(text).not.toContain('TypeError');
+    // 正常字符串场景逐字节确定性仍在(已有用例钉住原文, 这里补一条不含占位符)
+    expect(describeScene(cleanScene())).not.toContain('⚠ 非字符串');
+  });
+
+  it('edge.label / SceneLabel.text / SceneText.text 同类兜底, 不炸整张读数板', () => {
+    const obj = { z: 1 } as unknown as string;
+    const scene = {
+      width: 400, height: 200,
+      nodes: [{ id: 'a', rect: rect(40, 40, 120, 60), label: 'A' }],
+      edges: [{ id: 'e', from: 'a', to: 'a', points: [{ x: 100, y: 120 }, { x: 100, y: 160 }], label: obj }],
+      labels: [{ id: 'l', at: { x: 200, y: 100 }, width: 20, height: 14, text: obj }],
+      texts: [{ id: 't', rect: rect(250, 100, 30, 14), text: obj }],
+    } as Scene;
+    const text = describeScene(scene);
+    expect(text).toContain('⚠ 非字符串(object)');
+    expect(text).toContain('"z":1');
+  });
+});
+
 describe('describeScene · 截断与开关(差集必须自己说出来)', () => {
   it('maxRows 截断: 显式报还剩几条, 被截对象的诊断改落未归属段(带原因)', () => {
     const text = describeScene(replica(), { maxRows: 1 });   // 只留 y 最小的 n-src-0

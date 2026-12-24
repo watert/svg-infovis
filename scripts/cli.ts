@@ -69,6 +69,8 @@ const USAGE = `svginfo · svg-infovis 命令行入口
 
   render <scene.ts> [--png out.png] [--max 1400] [转发参数…]
         SVG + 本地栅格化成 PNG(走 scripts/svg2png.sh)
+        ⚠ 中间 SVG 落系统临时目录、跑完即删(只留 --png 那张; 不给 --png 时写 ./<scene 基名>.png)
+        要保留中间 SVG: 先 \`svginfo run <scene.ts> -o out.svg\`, 再 \`scripts/svg2png.sh out.svg out.png\`
         批量出图不在这里 —— 那归网站管线: bun run --cwd website prerender
 
   new <name> [--force]

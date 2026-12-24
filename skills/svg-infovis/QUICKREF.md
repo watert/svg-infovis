@@ -83,7 +83,7 @@ svginfo inspect my-scene.ts --showcase --metrics  # 读数板(不出图); --fit 
 | 你要讲的是 | 用哪种图型 | 关系怎么画 |
 |---|---|---|
 | 分层 / 泳道里的归属 | 三层带(分组框) —— **分层带 ✅ 有骨架, 别手写: `templates/layered.ts`** | 框 = 归属 |
-| **并排几栏的卡片墙 / 架构总览(多栏 × 行卡片)** | **多栏卡片墙 —— 布局走 core `layoutPanels`(`@watert/svg-infovis/knives/panels`), 可跑示例 `templates/panels.ts`** | **边仍由作者显式 `routeOrthogonal`(布局器不自动路由; 跨栏边从 `plan.corridors` 读通道位)** |
+| **并排几栏的卡片墙 / 架构总览(多栏 × 行卡片)** | **多栏卡片墙 —— 布局走 core `layoutPanels`(`@watert/svg-infovis/knives/panels`), 可跑示例 `templates/panels.ts`; 契约见 `refs/layout.md`** | **边仍由作者显式 `routeOrthogonal`(布局器不自动路由; 跨栏边从 `plan.corridors` 读通道位; 同一走廊多条边按 `refs/recipes.md` §15 分 lane)** |
 | 版本演进 / 事件序列 | 时间线(单列同轴, 盒居中对齐) —— 若这条链带**段落 / 岔路 / 回流**, 那是阶段带: ✅ 有骨架, 别手写 `templates/lifecycle.ts` | 边 = 下一步 |
 | 模块依赖 / 调用关系 | 依赖图(hub 居中 + 叶在外圈) | 边 = 调用 |
 | 一源多目标 | fan-out(**先选画法**: 共享端点为**默认** —— 端口无语义就什么都不写; 端口有语义才 `assignLanes`, 骨架见 `refs/recipes.md` §4) | 边 = 分叉(共享端点长出主干 + 总线) |
@@ -143,6 +143,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 | `SEQ_DEFAULTS` | 列距 **132** / 盒净空 **18** / 标签净空 **12** / 标签抬升 **4** / 行距 **56** / 首行留白 **52** / 尾量 **56** / 环 **36×30** / 端点间隙 **7** / 条宽 **8** / 条高下限 **24** / 画布留白 **40** | `templates/sequence.ts` | 序列图骨架的版式缺省; **列距与右缘还会被"标签宽"顶开**(逐格取 max), 别拿 132 当"一定够"。⚠ **`barW` 与 `msgInset` 是联立守卫**: 激活条以泳道线为中心、半宽 `barW/2`, 消息端点停在距泳道线 `msgInset` 处 —— 半宽一旦够到端点就落进条里, 模板**当场抛**, 所以改任一个都要看另一个(缺省 4 < 7 才安全; 不画激活条的图 `barW` 用不上, 守卫也不查) |
 | `LAYERED_DEFAULTS` | 盒距 **56** / 盒高下限 **0** / 行距 **56** / 层内边距 **40** / 层间走廊 **96** / 腰线留白 **16** / stub **18** / 画布留白 **40** | `templates/layered.ts` | 分层带骨架的版式缺省; **层距还会被"内容高 + 走廊腰线条数"顶开**(两条约束竞争, `plan.gaps[].by` 指名谁顶开的), 别拿 96 当"一定够"。⚠ `nodeH: 0` = 盒高只吃 `nodeFit` 内容下限 —— 版式行高是作者旋钮, 不是缺省 |
 | `LIFECYCLE_DEFAULTS` | 列距 **200** / 盒净空 **24** / 带内行距 **28** / 带间走廊 **104** / 跨度余量 **16** / 段标签↔段带缘 **12** / 分隔线抬升 **40** / 段标签抬升 **22** / 标签净空 **12** / 横段错开 **14** / 回边净空 **16** / 走廊↔分隔线净空 **40** / 图例引导 **48** / 图例预留 **0** / 画布留白 **40** | `templates/lifecycle.ts` | 状态机 / 阶段带骨架的版式缺省; **列距会被五类需求顶开**(盒宽 / `colGapMin` / 标签宽 / **跨列段带声明** / **回边竖走廊净空** —— 逐格**累积**取大, `plan.needs[].by` 指名谁顶开的), 别拿 200 当"一定够"; **带间走廊**同理(下限 104, 不够时按"标签 + 通道 + 分隔线"反算顶开)。⚠ `legendReserve: 0` = 图例是调用方义务(模板只给 `plan.legendAnchor` 的位, 一个图例节点都不出) |
+| `PANELS_DEFAULTS` | 画布留白 **24** / 面板内距 **24**(= `BORDER_CLEARANCE`) / 面板走廊 **28** / 栏缝 **14** / 行缝 **32** / 卡宽下限 **96** / 卡高下限 **76** | `knives/panels.ts` | 多栏卡片墙布局缺省; **列宽 = 栏内 max(声明宽, 卡盒)、行高 = 行内 max(卡盒)**(同行统一高 / 同栏同宽); 面板 `frame:'declared'` 顶距 = `groupLabelRect` 底边 + `BORDER_CLEARANCE`, 侧 / 底内距 ≥ 它; 超 `maxWidth` 返回 `ok:false` 结构化诊断(点名卡 / 面板 / 栏 + 超出 px); 不自动路由边 |
 | `QUADRANT_LAYOUT` | 线宽 **1.5** / 箭头长 **9** / 箭头半宽 **4.5** / 极标签 offset **14** / 极标签字号 **11** | `shapes/quadrant.ts` | 四象限 / 九宫格(分区框架)的版式缺省。⚠ 箭头只在 2 分区那一维画(落在区域中线上那条唯一分区线), 两个方向都不是 2 分区时打开**当场抛**; 逐格极标签的数组长度必须 = 该边格位数。两件活体见上文「四象限 / 九宫格」一节 |
 | 网格底纹 `opts.grid` | 线: step **10** / 线宽 **1** / opacity **0.1** · 点: step **10** / 直径 **2** / opacity **0.2** · 墨色 **#999999** | `shapes/grid-pattern.ts` | ① **paper 主题自带一层**(`Theme.grid`), 不写也有; `opts.grid` 逐字段盖它(只写要改的那位), `false` 关掉 ② 深浅精度是 serialize 的 1 位小数档(写 `0.06` 变 `0.1`) —— 要更细**只能**把 alpha 编进 `color`(`#9999991a` / `rgba(153,153,153,0.06)`, rsvg 两种都认) ③ `width` 是**视觉**尺寸: 线宽内部声明 2 倍(平铺裁掉 tile 外那半) ④ 它不进 scene, 不参与 audit ⑤ `origin` = 网格块的**左上角**(缺省 `(0, 0)` = 画布原点): 铺满那块矩形与 tile **相位**都从它起算 —— 并排多块网格各铺一格、或把 `<g transform>` 拆成绝对坐标时用(活体 `examples/labs/style-lab.ts` 四格); 主题层不给这一位(块级落位与 `id` 同族, 都是作者决策) |
 | 外部素材 `embedAsset` | id 前缀 = **`name`**(不给名字则 `emb-`) · 嵌套 `<svg>` 的 `preserveAspectRatio` 恒为 **`xMidYMid meet`** | `embed/svg-asset.ts` · `serialize.ts` | ① **同一张图放两份素材必须给不同前缀**(echarts 的 id 从 `zr0` 起算, 同前缀时 `url(#…)` 全解析到第一份定义上 —— 与网格 `pattern` id 串台同族) ② `meet` = contain: 宿主矩形与素材 viewBox 宽高比不同时**居中留边**, 不会拉伸; 想不留边就按比值给 `w/h` ③ 素材**不进任何净空门禁**(与图标同档), 只进 `contentBounds` / `single_svg` / 读数板 |
@@ -314,7 +315,7 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 
 ## 摆位机械(grid / pack / 锚点 / 三套边距)
 
-**摆在哪个位置、距离算错时是哪个符号反了 —— 全在 [`refs/layout.md`](./refs/layout.md)。** 里面有 `grid` 还是 `pack` 的判据、九点锚名、`offset` / `pad` / `expandRect` 三套边距的正负方向, 以及「框从哪来」的二选一(`bounds()` 声明 vs `fitGroupFrames` 派生)。
+**摆在哪个位置、距离算错时是哪个符号反了 —— 全在 [`refs/layout.md`](./refs/layout.md)。** 里面有 `grid` 还是 `pack` 的判据、九点锚名、`offset` / `pad` / `expandRect` 三套边距的正负方向、「框从哪来」的二选一(`bounds()` 声明 vs `fitGroupFrames` 派生), 以及多栏卡片墙 `layoutPanels` 的入参 / 返回字段契约(`PanelsSpec` / `PanelsPlan` / `PanelCorridor`)。
 
 什么时候读它: 要把盒子摆到某个位置, 或图上差了几像素却说不清是哪一处写反。
 

@@ -1,6 +1,6 @@
 ---
 name: svg-infovis-recipes
-description: "十四类图型与风格配方的起手骨架与常见坑: 三层带 / 时间线 / 依赖图 / fan-out / 访问矩阵 / 判定流 / 边形态 / 二维定位 / 序列图 / 阶段带 / 本体图 / 图表底板 / 学术风 paper / 四象限与九宫格。选型表在 QUICKREF, 这里只放能抄的骨架。"
+description: "十四类图型与风格配方的起手骨架与常见坑: 三层带 / 时间线 / 依赖图 / fan-out / 访问矩阵 / 判定流 / 边形态 / 二维定位 / 序列图 / 阶段带 / 本体图 / 图表底板 / 学术风 paper / 四象限与九宫格, 外加多栏卡片墙跨栏边走廊 lane 分配配方。选型表在 QUICKREF, 这里只放能抄的骨架。"
 tags: [svg-infovis, recipes, diagram, layout]
 date: 2026-09-22T18:00:00+08:00
 ---
@@ -517,3 +517,35 @@ quadrantShape({ rect: plot, cols: 2, rows: 2, rules: { arrows: true },
 
 **门禁档**: 不过门禁(描述符层直出, 与 `infograph/*` 同档: 分区框架与格里卡片都是压在版式上的墨迹,
 没有可审计的拓扑)。标题块若改走 scene, 那部分照常过门禁。
+
+### 15. 多条跨栏边: 用 `plan.corridors` 分 lane(多栏卡片墙配套)
+
+**适用**: 用 `layoutPanels` 排多栏卡片墙, 同一条面板走廊(`plan.corridors` 里 `scope:'panel'`)要走 **N 条**跨栏边。
+只给 1 条边时取 `corridor.cx` 即可; 多条边**不能全用 `cx`** —— 竖段共线会报 `edge_overlap`(error), 各自贴同一条 y 的横段也会共线。
+
+**可抄配方**(`CROSS` 是作者声明的跨栏边表, 每条给 `from` / `to` 节点 id 与可选标签):
+
+```ts
+const gap = plan.corridors.find((c) => c.scope === 'panel' && c.from === 'left' && c.to === 'right')!;
+const N = CROSS.length;
+// ① 两侧留安全边距: 竖段离面板框线要 > BORDER_RUN_GAP(cluster 的沿框线门禁), 这里取 12 留余量;
+//    走廊不够宽时调大 spec.panelGap, 别把 lane 挤进框线 6px 内
+const inset = 12;
+const usable = gap.rect.w - 2 * inset;
+// ② 均分 lane: N=1 走走廊中轴; N>1 时首尾贴两侧安全线、其余等距; 间距小于 PARALLEL_GAP_MAX 会报近平行 warning
+const laneX = (i: number) => gap.rect.x + inset + (N === 1 ? usable / 2 : (i * usable) / (N - 1));
+// ③ 每条边的横段 y 取自己两端盒的 cy(不同行的边自然错层); 同源同目标的 y 重合时给不同端口 t 错开
+CROSS.forEach((e, i) => {
+  const lx = laneX(i);
+  link(e.id, e.from, 'right', e.to, 'left', {
+    via: [{ x: lx, y: cy(e.from) }, { x: lx, y: cy(e.to) }],
+    label: e.label,
+  });
+});
+```
+
+**要点**
+
+- **`inset` 不能太小**: `cluster.ts` 有"边沿组框线跑"的门禁(`BORDER_RUN_GAP` = 6px, 垂距 `< 6px` 且投影重叠够长就报 `cluster_border_clearance`); 走廊窄时先把 `panelGap` 调大(面板走廊缺省 28 只够 1 条中轴或 2 条窄 lane), 再算 lane。
+- **横段也要错层**: 两条边的竖段在不同 lane 的 x, 但横段都落在 `cy(from)` / `cy(to)`; 若两条边从**同一张源卡**出或进**同一个目标卡**, 它们的横段 y 相同且 x 区间重叠 → 还是 `edge_overlap`(共线)。修法: 给这两条边不同端口的 `t` 让横段错开, 或让它们从不同的卡出。
+- **十字交叉不进门禁, 共线重叠才拦**: 竖 lane 与另一条边的横段只是交叉(不同轴)不算重叠; `edge_overlap` 抓的是同轴重叠(共线重叠 ≥ `OVERLAP_MIN` 是 error, 近平行垂距 < `PARALLEL_GAP_MAX` 是 warning)。

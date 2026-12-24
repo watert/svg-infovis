@@ -121,3 +121,14 @@ describe('svginfo run · 画布读数', () => {
     expect(text(r.stderr)).not.toContain('canvas');
   });
 });
+
+describe('svginfo --help · render 的中间 SVG 落点', () => {
+  it('说明 --png 时中间 SVG 落临时目录并删除; 要保留就 run -o 再栅格化', () => {
+    const r = Bun.spawnSync({ cmd: [process.execPath, 'run', CLI, '--help'], cwd: ROOT, stdout: 'pipe', stderr: 'pipe' });
+    const out = text(r.stdout);
+    expect(r.exitCode).toBe(0);
+    expect(out).toContain('中间 SVG 落系统临时目录、跑完即删');
+    expect(out).toContain('svginfo run <scene.ts> -o out.svg');
+    expect(out).toContain('scripts/svg2png.sh out.svg out.png');
+  });
+});

@@ -24,6 +24,7 @@ import {
   audit,
   ShapeInputError,
   layoutPanels as layoutPanelsFromBarrel,
+  describeScene,
 } from '../src/index';
 import {
   PANELS_DEFAULTS as D,
@@ -31,7 +32,7 @@ import {
   type PanelsSpec,
   type PanelCardSpec,
 } from '../src/knives/panels';
-import { DEMO_PANELS, DEMO_SPEC, opts as demoOpts, plan as demoPlan, scene as demoScene } from '../templates/panels';
+import { DEMO_PANELS, DEMO_SPEC, options as demoOptions, plan as demoPlan, scene as demoScene } from '../templates/panels';
 
 const ROOT = join(import.meta.dir, '..');
 const LEVEL = 'showcase' as const;
@@ -133,13 +134,16 @@ describe('knives/panels · 多栏卡片墙布局器', () => {
 
     // 标题盒绝对位 = 对真实 frame 再调一次 groupLabelRect(摆放与读数同一份来源)
     const abs = groupLabelRect({ x: frame.x, y: frame.y, w: frame.w, h: frame.h, label: '面板' })!;
-    expect(panel.label).toEqual({ x: round1(abs.x), y: round1(abs.y), w: round1(abs.w), h: round1(abs.h) });
+    expect(panel.labelRect).toEqual({ x: round1(abs.x), y: round1(abs.y), w: round1(abs.w), h: round1(abs.h) });
+    // labelRect 是标题盒 Rect(不是字符串); 标题文案仍在 PanelSpec.label
+    expect(typeof panel.labelRect).toBe('object');
+    expect(DEMO_PANELS[0].rows[0].cards[0].label).toBeTypeOf('string');
     expect(frame.w).toBe(panel.content.w + 2 * BORDER_CLEARANCE);
 
     // 无 label 的声明框: 顶距退回内距(BORDER_CLEARANCE); panelPad 低于呼吸位时按呼吸位取 max
     const bare = expectOk(one({ panelPad: 10, panels: [{ id: 'p', frame: 'declared', columns: [{ id: 'a' }], rows: [{ cards: [C('n1', 'a')] }] }] }));
     expect(bare.panels[0].topReserve).toBe(BORDER_CLEARANCE);
-    expect(bare.panels[0].label).toBeNull();
+    expect(bare.panels[0].labelRect).toBeNull();
     expect(bare.panels[0].content.x - bare.frames.p.x).toBe(BORDER_CLEARANCE);
 
     // 有标题却没声明 frame: 当场抛(标题带没有地方放, 不静默忽略)
@@ -283,8 +287,8 @@ describe('knives/panels · 多栏卡片墙布局器', () => {
     expect(report.diagnostics.map((d) => `${d.severity}:${d.code}:${(d.evidence as { row?: number }).row}`).sort())
       .toEqual(['warning:mixed_cluster_row:0', 'warning:mixed_cluster_row:1', 'warning:mixed_cluster_row:2']);
 
-    const out1 = tryExport(demoScene, demoOpts);
-    const out2 = tryExport(demoScene, demoOpts);
+    const out1 = tryExport(demoScene, demoOptions);
+    const out2 = tryExport(demoScene, demoOptions);
     expect(out1.report.pass).toBe(true);
     expect(out1.draft).toBe(false);
     expect(out1.svg).not.toContain('NaN');
@@ -311,5 +315,23 @@ describe('knives/panels · 多栏卡片墙布局器', () => {
 
     expect(() => layoutPanels(one({ maxWidth: 0 }))).toThrow(ShapeInputError);
     expect(() => layoutPanels(one({ panels: [] }))).toThrow(ShapeInputError);
+  });
+
+  it('⑦ labelRect 误当标题文案喂 SceneGroup.label 时读数板不裸抛(可读占位); options 与 scene 同源', () => {
+    const plan = expectOk(one());
+    const p = plan.panels[0];
+    expect(p.labelRect).not.toBeNull();
+    // 复现实测事故: 把 panels[].labelRect(Rect) 顺手塞给 SceneGroup.label
+    const bad = {
+      width: 400, height: 200,
+      nodes: [{ id: 'n1', rect: plan.cards.n1, label: '节点' }],
+      edges: [],
+      groups: [{ id: 'p', rect: plan.frames.p, frame: 'declared' as const, label: p.labelRect as unknown as string, contains: p.members }],
+    };
+    const text = describeScene(bad);
+    expect(text).toContain('⚠ 非字符串(object)');
+    // 模板导出 options(仓外场景约定名)且确实被出口消费
+    expect(demoOptions.level).toBe('showcase');
+    expect(demoOptions.theme).toBeDefined();
   });
 });

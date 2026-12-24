@@ -89,8 +89,22 @@ const num = (v: number, w = 7): string => n1(v).padStart(w);
  * 上屏**一行**用的文本(260920): 本读数是"一行一个对象"的表, 而 `label` / `sub` / `text`
  * 都支持作者写的 `\n`(多行) —— 原样打进一行会把表撑断, 且断在哪完全取决于文案。
  * 折成 `⏎` 并报出**行数**, 差集可见(静默截断/换行正是本仓咬过三次的病)。
+ *
+ * ⚠ 值不是 string 时(典型事故: 把 `PanelFramePlan.labelRect` 这种标题盒 Rect 顺手塞给
+ * `SceneGroup.label`)给可读占位而不是裸抛 `TypeError: s.replace is not a function` 崩掉整张读数板;
+ * 正常字符串路径逐字节不变。入参类型对错仍归各自的守卫, 读数板只负责"看得见它错了"。
  */
-const oneLine = (s: string): string => s.replace(/\n/g, '⏎');
+const oneLine = (s: unknown): string => {
+  if (typeof s === 'string') return s.replace(/\n/g, '⏎');
+  let shown: string;
+  try {
+    shown = s !== null && typeof s === 'object' ? (JSON.stringify(s) ?? String(s)) : String(s);
+  } catch {
+    shown = String(s);
+  }
+  const kind = s === null ? 'null' : typeof s;
+  return `⚠ 非字符串(${kind}): ${shown.length > 60 ? `${shown.slice(0, 60)}…` : shown}`;
+};
 
 /** UTF-8 字节数 —— markup 里可能有中文标签, 而 `.length` 数的是 UTF-16 码元(CJK 会数成 1 而不是 3) */
 const utf8Bytes = (s: string): number => {

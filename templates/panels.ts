@@ -138,7 +138,9 @@ const groups: SceneGroup[] = plan.panels.map((p) => {
   const spec = DEMO_PANELS.find((x) => x.id === p.id);
   return {
     id: p.id, rect: p.rect, frame: 'declared' as const, label: spec?.label,
-    labelRect: p.label ?? undefined, contains: p.members, tone: 'slate' as const,
+    // ⚠ plan.panels[].labelRect 是**标题盒 Rect**, 不是字符串; SceneGroup.label 要用 specs 里的标题文案,
+    // labelRect 直接喂 SceneGroup.labelRect
+    labelRect: p.labelRect ?? undefined, contains: p.members, tone: 'slate' as const,
   };
 });
 
@@ -173,7 +175,9 @@ link('r1a', 'pickup', 'bottom', 'tasting', 'top');
 link('r1b', 'tasting', 'bottom', 'tally', 'top');
 
 // 跨栏边: 从贴标(左面板最右栏)出右面, 进预订单(右面板最左栏)左面;
-// 中段**显式 via** 走 plan.corridors 读出的面板走廊中轴(不靠引擎自己绕)
+// 中段**显式 via** 走 plan.corridors 读出的面板走廊中轴(不靠引擎自己绕)。
+// ⚠ 多条跨栏边共用同一条走廊时不能都吃 cx(竖段共线 → edge_overlap): 按 corridor.rect 均分 lane,
+// 离两侧框线留 > BORDER_RUN_GAP 的安全边距, 横段错层; 配方见 skill refs/recipes.md 的 corridor lane 节
 const gap = plan.corridors.find((c) => c.scope === 'panel');
 if (gap) {
   link('open', 'stick', 'right', 'order', 'left', {
@@ -195,7 +199,10 @@ export { scene };
 export default scene;
 
 /** 出口参数: 模板只给缺省观感, 调用方的覆盖表永远优先 */
-export const opts: ExportOptions = {
+// `options` 是仓外单文件场景约定名: `svginfo run/inspect` 的场景探针会读 `export const options`
+// (ExportOptions: level / theme / fit …)交给 runner.runScene 应用; `-o` / `--golden` 仍归 CLI,
+// `inspect --fit` 的 fit 仍取 `export const FIT`(不是 options.fit)。直接 `bun run` 本文件时由下方自调 runScene。
+export const options: ExportOptions = {
   level: LEVEL,
   theme,
   fit: { padding: 20, bleed: 1 },
@@ -203,7 +210,7 @@ export const opts: ExportOptions = {
   groupStyles: Object.fromEntries(plan.panels.map((p) => [p.id, {
     stroke: '#dcd7cc', strokeWidth: 1.2, radius: 14, dash: 'none', labelFill: '#4a4438',
   }])),
-  // ⚠ 不给 groupStyles 覆写 fontSize / labelWeight: plan.label 的顶距与 title 盒走 groupLabelRect 缺省,
+  // ⚠ 不给 groupStyles 覆写 fontSize / labelWeight: plan.panels[].labelRect 的顶距与 title 盒走 groupLabelRect 缺省,
   // 覆写了字号/字重两边就不同源(标题会压到卡片或留白对不上)
   nodeStyles: {
     hold: { dash: '7 5', stroke: '#b9b2a4', fill: '#f2eee6' },
@@ -214,7 +221,7 @@ if (isMainModule(import.meta.url)) {
   const outArg = process.argv.find((a) => a.startsWith('--out='));
   const dark = process.argv.includes('--dark');
   runScene(scene, {
-    ...opts,
+    ...options,
     theme: dark ? THEMES.dark : theme,
     out: outArg ? outArg.slice('--out='.length) : 'stdout',
   });

@@ -136,8 +136,8 @@ export type PanelFramePlan = {
   rect: Rect;
   /** 卡片栅格占的内容区 */
   content: Rect;
-  /** 面板标题的绝对矩形(`groupLabelRect` 同源, 可直接写 `SceneGroup.labelRect`) */
-  label: Rect | null;
+  /** 面板标题的绝对矩形(`groupLabelRect` 同源, 可直接写 `SceneGroup.labelRect`) —— ⚠ 是 Rect, 不是字符串; 标题文案在 `PanelSpec.label` */
+  labelRect: Rect | null;
   /** 顶部预留(px): declared frame 下 = 标题底边 + `BORDER_CLEARANCE`(无标题 = 内距) */
   topReserve: number;
   pad: { top: number; right: number; bottom: number; left: number };
@@ -464,12 +464,12 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
     });
 
     // 面板标题盒: 走同一个 groupLabelRect(探针只用来定相对位, 绝对位由 frame 平移)
-    const label = p.labelRel
+    const labelRect = p.labelRel
       ? { x: round1(frameRect.x + p.labelRel.x), y: round1(frameRect.y + p.labelRel.y), w: round1(p.labelRel.w), h: round1(p.labelRel.h) }
       : null;
     panels.push({
       id: p.spec.id, frame: p.declared ? 'declared' : null,
-      rect: frameRect, content: contentRect, label, topReserve: round1(p.topPad),
+      rect: frameRect, content: contentRect, labelRect, topReserve: round1(p.topPad),
       pad: { top: round1(p.topPad), right: round1(p.sidePad), bottom: round1(p.sidePad), left: round1(p.sidePad) },
       members: p.rows.flatMap((r) => r.cards.map((c) => c.id)),
     });

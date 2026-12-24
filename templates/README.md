@@ -243,8 +243,14 @@ const r = layoutPanels({
 if (!r.ok) throw new Error(r.diagnostics[0].message);      // 点名最宽卡 / 面板 / 栏 + 超出 px, 不截断
 r.plan.cards['beans'];                                     // 每张卡的 rect
 r.plan.frames['left'];                                     // 每个面板的 frame rect(可直接进 SceneGroup)
+r.plan.panels[0].labelRect;                                // 面板标题盒 Rect | null(⚠ 不是字符串, 标题文案在 PanelSpec.label)
 r.plan.columns; r.plan.rows; r.plan.corridors;            // 列宽 / 行高 / 走廊坐标读数(panel / column / row)
 ```
+
+⚠ `plan.panels[].labelRect` 是**标题盒 `Rect | null`**, 不是字符串 —— `SceneGroup.label` 用 `PanelSpec.label` 文案,
+`labelRect` 直接喂 `SceneGroup.labelRect`, `members` 喂 `SceneGroup.contains`。`plan.corridors` 只是坐标读数,
+布局器不自动路由边: 边仍由作者显式 `routeOrthogonal` + `via`(同一走廊多条跨栏边按 `corridor.rect` 分 lane,
+配方见 skill `refs/recipes.md` §15; 别把 `labelRect` 当标题文案传给 `SceneGroup.label`, 读数板只会给可读占位而不是替你修类型)。
 
 **决策(调用方给全)**: 面板序 / 栏序 / 行序 / 卡落在哪一栏 / 谁连谁 / 每条边从哪个面出 / 中段走廊怎么走
 (`via` 由作者从 `plan.corridors` 读坐标显式给) · 语义槽(`tone` `variant`) ·
@@ -258,6 +264,10 @@ r.plan.columns; r.plan.rows; r.plan.corridors;            // 列宽 / 行高 / �
 ```bash
 bun run templates/panels.ts --out=/tmp/panels.svg [--dark]
 ```
+
+模板同时 `export const scene` + `export const options`(`ExportOptions`: `level` / `theme` / `fit` / `title` …)——
+`options` 是**仓外单文件场景约定名**, 供 `svginfo run/inspect` 的场景探针交给 `runner.runScene` 应用; 模板自跑时
+把同一份 `options` 传给 `runScene`, `-o` / `--golden` 仍归 CLI, `inspect --fit` 取 `export const FIT`(不是 `options.fit`)。
 
 内置示例 = 虚构主题(社区面包房的周末出炉链): 左 3 栏 × 3 行备料 + 右 2 栏 × 3 行取货回流, 11 条边全部作者显式
 声明(1 条跨栏边走 `plan.corridors` 读出的面板走廊中轴)。**门禁口径**: showcase 档 **0 error**; 剩 **3 条
