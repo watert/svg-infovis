@@ -1,0 +1,146 @@
+---
+name: svg-infovis-visual-patterns-roadmap
+description: "非数据驱动逻辑视觉模式的扩展路线图: 15 种常见 PPT 结构模式划界 · 3+1 纯几何原语分层设计 · 具象隐喻(冰山/天平/拼图)的静态 SVG + meta.json + guide.md 资产包协议"
+tags: [svg-infovis, roadmap, visual-patterns, illustration, embed]
+date: 2026-12-24T10:50:00+08:00
+---
+
+# 逻辑视觉模式扩展路线图（纯几何框架 × 静态插画资产包）
+
+> 🕒 261224 立项规划: 承接 `ROADMAP.md` 与 `docs/infograph-roadmap.md` 的划界红线（不做数据图表、不做自动排布、不把具象插画硬塞进几何内核），将常见非数据驱动的商业 / 战略 / 架构视觉模式拆成**两条互补路径**：
+> ① **规则几何框架**走内核薄原语（与 `shapes/quadrant` 同族）；
+> ② **具象拟物隐喻**（冰山 / 天平 / 拼图 / 双翼）走**静态 SVG + `meta.json` + `guide.md` 资产包**，复用现有 `embedAsset` 链路贴图、由内核托管全部文字与引出标注。
+
+---
+
+## 一、15 种常见视觉模式划界总表
+
+判据沿用 `docs/internals/layering.md`：**能不能由少量确定性几何参数复算，且与文字净空审计兼容？**
+
+| 档位 | 模式 | 现状 / 归属 | 说明 |
+|---|---|---|---|
+| **已有能力直接画** | 层级堆叠 / 中心辐射 / 树状分解 / 对称双栏 | `layered` / `recipes #3,#4` / `layoutPanels` | 不动内核，补示例即可 |
+| **腿一 · 纯几何原语** | 箭形价值链（Chevron） | `./patterns`（内部私有原语） | 纯六边形多边形，文字盒仍矩形，可直接挂在 `layoutPanels` 顶部当阶段带 |
+| **腿一 · 纯几何原语** | 逻辑漏斗 · 文字金字塔 · 神庙屋顶 | `./patterns`（正反两用梯形原语） | 一个等腰梯形叠层原语一石三鸟（无比例尺；带转化率数值的漏斗仍走 echarts） |
+| **腿一 · 纯几何原语** | 同心圆层级 · 闭环飞轮 | `./patterns`（极坐标环/弧原语） | 共用极坐标圆弧与水平引出标注栈；≥2 消费者再将弧路径抽为内部共享几何 |
+| **腿一 · 纯几何原语** | 阶梯演进（L1–L4） | `./patterns`（阶梯 Builder） | `x` 递增 + `y` 递减的成熟度阶梯，表达“高度递增”语义 |
+| **腿二 · 插画资产包** | 冰山模型 · 天平博弈 · 拼图拼合 · 双翼对比 | `illustration-kit`（静态 SVG + `meta.json` + `guide.md`） | 具象隐喻不进几何内核；SVG 只画纯净无字图形，文案与标注线由内核按锚点叠加并过门禁 |
+| **暂缓 / 不做** | 蜂巢六边形矩阵 · 蛇形弯道里程碑 | — | 六边形内接矩形装中文空间利用率极低；S 形弯道与正交净空体系冲突，均不如 `quadrant` / `lifecycle` |
+
+---
+
+## 二、公共面防爆炸闸门（先于编码定死）
+
+截至 261224，`package.json` 的 `exports` 已有 **54 条**子路径、`src/index.ts` barrel 已 `export *` 40+ 文件；按 `docs/internals/public-api.md`，任何进入 `exports` 的子路径都属于终身承诺面（L2/L3 破坏成本极高）。为避免新增视觉模式把公共面撑爆，拍板走**同仓单聚合出口（路线 A）**：
+
+1. **Barrel 封顶 + 单聚合子路径 `./patterns`**：
+   - `package.json` 的 `exports` 仅新增 **1 条 `./patterns`**（不给每个视觉模式单独开 `./shapes/chevron`、`./shapes/radial` 等子路径）；
+   - 所有具体视觉模式的 Builder 与配套插画组装助手**一律不进 `src/index.ts` barrel**；
+   - 底层拆分文件（如极坐标弧、箭形、梯形等）全部保持**仓内私有模块**（不进 `exports`），重构零 L3 破坏债；未来体量增大时，`./patterns` 可整块无痛迁出为独立伴生包。
+2. **统一 O(1) 协议契约**：
+   - `./patterns` 下所有 Builder 共享同一副签名：
+     - 输入：最小业务字段 + 共享 `DiagramChrome`（`title? / sub? / footer? / theme? / maxWidth? / level?`）
+     - 输出：统一的 **`BuiltDiagram<TPlan>`**
+     ```ts
+     type BuiltDiagram<TPlan> = {
+       scene: Scene;           // 完整合法的 Scene 协议对象（含 nodeFit 反算、标注避让、页眉/注记）
+       options: ExportOptions; // 配套的默认 theme / fit / styles，直接对接 svginfo 托管出口
+       plan: TPlan;            // 全部盒/锚点/走廊读数，供调用方二次叠加自定义边、旁注或覆盖表
+     };
+     ```
+   - 普通出图只需写 25–40 行纯业务 Spec（`export const { scene, options } = buildXxxScene(spec)`），零胶水映射、零字段撞车；同时产物仍是标准 `Scene + ExportOptions + plan`，作者随时可增量补线或覆写样式，**不变成黑盒模板**。
+3. **新增子路径准入红线**：往后新建内部模块默认私有，不按 1:1 惯性往 `package.json` `exports` 和 barrel 加条目。
+
+---
+
+## 三、腿一：纯几何视觉模式 + 存量模板收口（全经 `./patterns` 暴露）
+
+全部严守 `shapes/quadrant` 边界：只提供版式轮廓、文字槽与锚点读数，**不改 `routeOrthogonal` 正交内核，不破坏 288 组 `route-pick-equivalence` 基线**。内部保留“底层几何件 + 场景级 Builder”两层分层以利复用，但对外只经 `./patterns` 暴露稳定入口。
+
+### 3.1 新增 3+1 视觉模式
+
+| 期次 | 能力 | 内部私有原语 | `./patterns` 场景级 Builder（吐 `BuiltDiagram`） |
+|---|---|---|---|
+| **M1** | **箭形价值链**（Chevron） | 箭形行几何（`nodeFit` 反算宽） | `buildValueChainScene({ stages, cardsByStage?, ...chrome })`：支持纯箭形链或下方自动挂齐列子卡片 |
+| **M2** | **梯形叠层 / 神庙支柱** | 正反两用等腰梯形叠层 | `buildTrapezoidScene`（逻辑漏斗 + 金字塔 + 右侧标注栈）与 `buildHouseScene({ roof, pillars, base })` |
+| **M3** | **极坐标环与闭环飞轮** | 同心圆 / 弧段飞轮（≥2 消费者再抽内部 `arc` 原语） | `buildConcentricScene({ rings, callouts })` 与 `buildFlywheelScene({ center?, steps })` |
+| **M4** | **阶梯演进** | 复用现有节点/边原语 | `buildStaircaseScene({ steps, ...chrome })`：递增阶梯 + 底座徽章 + 上方卡片 |
+
+### 3.2 存量高频能力的 Builder 收口评估
+
+| 存量能力 | 现状胶水痛点 | 收口方向（不破既有接口） |
+|---|---|---|
+| `panels` + `corridor` | `layoutPanels` 只吐 `plan`，仍要手写 40–60 行 map 成 `SceneNode`/`SceneGroup`/`SceneText` | 补薄封装 `buildPanelsScene` 进 `./patterns`，把 ~180 行脚本压成 ~40 行声明 |
+| `shapes/quadrant` | 只有墨迹与读数，拼一张完整 SWOT/九宫格要写 ~80 行胶水 | 补 `buildQuadrantScene` 进 `./patterns`，直接吐完整四象限/九宫格 `BuiltDiagram` |
+| `templates/{sequence,layered,lifecycle}.ts` | 不在 `exports` 里，仓外需 `svginfo new` 拷 200 行改 | 评估将其核心骨架函数按 `BuiltDiagram` 口径收进 `./patterns`，`templates/` 退回 20 行演示壳 |
+| `blocks/{progress,pictogram}` | 独立子路径、不进 barrel、边界清晰 | 保持原样，不动 |
+
+> **数值语义红线（对齐 `docs/infograph-roadmap.md`）**：M1–M4 全部属于**无比例尺逻辑结构**（层宽 / 弧角均分或由作者显式指定档位）；若未来出现“按真实百分比编码面积/宽度的漏斗或环形图”，一律划入 `blocks/` 或走 echarts `embedAsset`，不混层。
+
+---
+
+## 四、腿二：静态 SVG 插画资产包协议（`illustration-kit`）
+
+冰山、天平、拼图、双翼这类具象隐喻的核心矛盾在于：**用代码硬生成贝塞尔轮廓又丑又脆，而直接贴成品位图/带字 SVG 又无法改文案、易糊、字体不统一**。
+
+本方案复用已有的 `embedAsset` + `scene.embeds` 链路（已自带 fail-closed 过滤、ID 命名空间隔离、`xMidYMid meet` 缩放与字节确定性），只补一层**坐标投影与三件套资产约定**。
+
+### 4.1 单个资产三件套约定
+
+每个隐喻资产由同名三件组成（仓库内精选范本可放 `assets/illustrations/<name>/`，大规模素材库建议外置独立资产目录或独立包，避免膨胀核心 npm 包体积）：
+
+1. **`<name>.svg`（纯净无字底图）**
+   - **硬禁 `<text>` / `<tspan>`**：插画只画图形，零内嵌文字，彻底消除缩放字号失真、中文豆腐字与换文重画问题；
+   - **过 `embedAsset` 全部 fail-closed 守卫**：禁 `<script>` / `<image>` / `<use>` / `<foreignObject>` / `on*` / 外链 `href`；
+   - **硬禁 CSS `var()` 上色**：防止 `rsvg-convert` 静默渲染成黑块（exit 0）；若需主题换色，使用固定占位色配合 `meta.json` 的 `paletteSlots` 在构建期做确定性字面替换。
+2. **`<name>.meta.json`（机器可读坐标与槽位契约）**
+   ```jsonc
+   {
+     "name": "iceberg",
+     "version": 1,
+     "viewBox": [0, 0, 400, 360],
+     "anchors": {
+       "surface_right": { "x": 270, "y": 110, "side": "right" },
+       "waterline_right": { "x": 360, "y": 152, "side": "right" },
+       "submerged_right": { "x": 300, "y": 255, "side": "right" }
+     },
+     "slots": {
+       "top_callout": { "rect": [300, 72, 160, 64], "maxLines": 3, "align": "start" },
+       "bottom_callout": { "rect": [320, 210, 160, 96], "maxLines": 4, "align": "start" }
+     },
+     "paletteSlots": {
+       "primary": "#3b82f6",
+       "accent": "#0ea5e9",
+       "muted": "#cbd5e1"
+     }
+   }
+   ```
+3. **`<name>.guide.md`（人 / Agent 速查手册）**
+   - 20–40 行薄文档：适用命题与反例、各 `anchors`/`slots` 语义与推荐字数上限、一段 ≤15 行可直接粘贴的组合示例代码。
+
+### 4.2 内核配套：`embedIllustration`（经 `./patterns` 暴露，零新依赖）
+
+在 `src/embed/` 新增一个极薄函数（与 `embedAsset` 同层、不读盘、零运行时依赖）：
+
+- **输入**：`svgText` + `meta` + `{ rect: Rect, idPrefix?, palette?: Record<string, string> }`
+- **做的三件事**：
+  1. 校验 `svgText` 通过 `embedAsset` 且不含 `<text>`，校验 `meta.viewBox` 与 SVG `viewBox` 一致；
+  2. 可选按 `paletteSlots` 做确定性颜色字面替换（不碰 CSS 变量）；
+  3. 按 `preserveAspectRatio="xMidYMid meet"`（等比 contain + 居中留白）公式，将 `meta.anchors` 与 `meta.slots` 精确投影到宿主 `Scene` 坐标系，返回 `{ embed, anchor(name), slot(name), inkRect }`。
+- **消费者怎么用**：
+  - 细粒度拼装：`scene.embeds.push(ill.embed)` 落底图，`scene.texts` / `scene.nodes` / `scene.edges` 直接吃 `ill.anchor(...)` 与 `ill.slot(...)`；
+  - 一步直出：同样可包一层薄 Helper `buildIllustrationScene(svgText, meta, { title, callouts, footer })`，与腿一共享同一套 `{ scene, options, plan }` 契约——**全部文字块与引出线照常走 `textFit` / `audit` 门禁**，既拿到插画表现力，又不丢几何追责。
+
+### 4.3 首批落地顺序与边界守卫
+
+1. **先打通协议再扩库**：优先落地 `embedIllustration`（含 `xMidYMid meet` 坐标投影单测 + 禁 `<text>` / `viewBox` 对账守卫）+ **2 张种子资产**（`iceberg` 冰山、`balance-scale` 天平），验证 Agent 照 `guide.md` 能否 1 分钟内直接拼出过门禁的成图；
+2. **随后再按需补资产**：`puzzle-2x2`（四块拼图）、`butterfly-compare`（对称双翼）等按真实使用频次追加，不提前囤素材；
+3. **发包体积红线**：核心 npm 包 `@watert/svg-infovis` 的 `files` 仅保留少量轻矢量示范资产（单张 ≤15KB）；若未来插画库扩充到数十张，独立为外部资产目录或单独包，保持主包精悍。
+
+---
+
+## 五、实施顺序建议（证据驱动）
+
+1. **Phase 1（最快见效）**：搭起 `./patterns` 单聚合入口与 `BuiltDiagram` 契约 + 优先收口 `buildPanelsScene`、`M1` `buildValueChainScene` 与 `embedIllustration` / `buildIllustrationScene` + 2 张种子插画（`iceberg` / `balance-scale`）；
+2. **Phase 2（补齐战略、闭环与象限）**：`M2` 梯形叠层（漏斗 / 金字塔 / 神庙）+ `M3` 同心圆与闭环飞轮 + 存量 `buildQuadrantScene` 收口；
+3. **Phase 3（收尾与生态）**：`M4` 阶梯 + 评估 `sequence`/`layered`/`lifecycle` 模板收口 + 精选插画增补 + `SKILL.md` / `refs/recipes.md` 索引接入。
