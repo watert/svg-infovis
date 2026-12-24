@@ -110,12 +110,21 @@ export const DEMO_PANELS: DemoPanel[] = [
   },
 ];
 
-/** 布局声明: 根宽预算 900 + 版式旋钮(面板走廊 72 给跨栏边的标签留位) */
+/** 布局声明: 根宽预算 900 + 版式旋钮(面板走廊 72 给跨栏边的标签留位) + 声明式页眉 / 页脚 */
 export const DEMO_SPEC: PanelsSpec = {
   panels: DEMO_PANELS,
   maxWidth: 900,
   level: LEVEL,
   panelGap: 72,
+  // 页眉 / 页脚只声明文案: 落位(画布顶留白 / 面板框净空)与尺寸由 layoutPanels 推导, 不写负坐标
+  chrome: {
+    title: '社区面包房的周末出炉链',
+    sub: '生豆到店 → 杯测上架 → 周末取货 → 空罐回流(虚构示例)',
+    footer: [
+      '左面板 = 一、到店与备料(三栏逐行下落) · 右面板 = 二、周末取货与回流(两栏逐行下落)',
+      '连线: 实线 = 同栏常规流转 · 跨栏折线 = 开放预订入口',
+    ],
+  },
 };
 
 // --- 一次布局: 盒 / 框 / 列宽 / 行高 / 走廊全部由 layoutPanels 推导 ---------
@@ -192,6 +201,8 @@ const scene: Scene = {
   nodes,
   edges,
   labels,
+  // 声明式页眉 / 页脚: 定案 SceneText 直接落在 scene.texts(坐标已由布局器按 plan 推导)
+  texts: plan.chrome?.texts ?? [],
   groups,
 };
 

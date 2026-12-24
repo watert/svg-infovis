@@ -15,10 +15,14 @@
 //     (常量从 `cluster.ts` 读, 不抄字面量 24); 侧 / 底内距同样不低于 `BORDER_CLEARANCE`
 //   · **宽度超预算 → 结构化诊断**(`ok:false`, 点名哪张卡 / 面板 / 栏 + 超出多少 px),
 //     不静默截断、不出半成品 —— 诊断时还没写一处 scene
-//   · **多面板底对齐**: 同 top y、frame 高统一取 max —— 并排两栏的底边是齐的
+//   · **多面板底对齐**: 同面板 top y、frame 高统一取 max —— 并排两栏的底边是齐的
+//   · **声明式页眉 / 页脚注记(`spec.chrome`)**: `{ title, sub?, footer? }` → 定案 `SceneText[]`
+//     (`plan.chrome.texts`, 尺寸走 `textFit` / 组装走 `textNote` 同源口径, 字号取 `HEADING_LAYOUT`),
+//     落在面板框上方 / 下方并与框缘保持 ≥ `BORDER_CLEARANCE` 净空; 宽超面板总占宽 → 结构化诊断
+//     `panel_chrome_over_budget`(不折行猜、不截断)。缺省不声明 → 坐标 / 输出 / 字节一字不变
 //
 // 用法(构建期一次算完, 再把 rect 写死进 scene):
-//   const r = layoutPanels({ maxWidth: 900, panels: [{
+//   const r = layoutPanels({ maxWidth: 900, chrome: { title: '总览', sub: '说明', footer: ['图例一', '图例二'] }, panels: [{
 //     id: 'left', label: '一、内容资产', frame: 'declared',
 //     columns: [{ id: 'a' }, { id: 'b', width: 120 }],      // 声明宽是版式下限, 不够会被内容顶开
 //     rows: [{ cards: [{ id: 'n1', col: 'a', label: '录音母带', sub: '按集归档' }, ...] }],
@@ -27,13 +31,17 @@
 //   const rect = r.plan.cards.n1;                             // 每张卡的矩形
 //   const frame = r.plan.frames.left;                         // 面板 frame 矩形(可直接进 SceneGroup)
 //   const corridor = r.plan.corridors.find((c) => c.scope === 'panel');  // 跨栏边的通道位
+//   const texts = r.plan.chrome?.texts ?? [];                 // 页眉/页脚定案 SceneText(直接进 scene.texts)
 // =====================================================================
 
 import { ShapeInputError, assertFiniteNumber, assertOneOf, resolveKnobs } from '../guard.js';
+import { bounds } from '../geometry/box.js';
 import { type Rect, round1 } from '../geometry/vec.js';
 import { groupLabelRect } from '../shapes/group.js';
+import { HEADING_LAYOUT } from '../shapes/heading.js';
+import type { SceneText } from './audit.js';
 import { BORDER_CLEARANCE } from './cluster.js';
-import { nodeFit } from './fit.js';
+import { nodeFit, textFit, textNote } from './fit.js';
 import type { AuditLevel } from './thresholds.js';
 
 // --- 契约(类型进 barrel 与子路径, 见 public-api.md) ----------------------
@@ -83,11 +91,36 @@ export type PanelSpec = {
   rows: readonly PanelRowSpec[];
 };
 
+/**
+ * 声明式页眉 / 页脚注记(`spec.chrome`)。
+ * 文案由作者给全, 尺寸(`textFit`)与落位(画布顶留白 / 面板框净空)全由 `plan` 推导 —— 不写负坐标。
+ */
+export type PanelChromeSpec = {
+  /** 页眉主标题(必填非空; 可含 `\n`, 宽取最宽行) —— 字号 / 字重取 `HEADING_LAYOUT.title` */
+  title: string;
+  /** 页眉副标题(可选非空; 可含 `\n`) —— 字号 / 字重取 `HEADING_LAYOUT.sub` */
+  sub?: string;
+  /** 页脚注记: 单串 = 一条, 数组 = 逐条(每条一个 `SceneText`, 自上而下); 字号走 `SceneText` 缺省 */
+  footer?: string | string[];
+};
+
+/** 页眉 / 页脚定案(可直接进 `scene.texts`): 文本 + 两块包围盒; 不声明 `chrome` 时 `plan.chrome` 整个字段不存在 */
+export type PanelChromePlan = {
+  /** 定案文本(顺序: title → sub → footer 各条; id 以首面板 id 为前缀: `<panel>-chrome-title` / `-sub` / `-footer-<i>`) */
+  texts: SceneText[];
+  /** 页眉文本块的包围盒(与面板框顶缘净空 ≥ `BORDER_CLEARANCE`) */
+  headerRect: Rect;
+  /** 页脚文本块的包围盒(未声明 `footer` → null; 与面板框底缘净空 ≥ `BORDER_CLEARANCE`) */
+  footerRect: Rect | null;
+};
+
 /** 布局入参: 决策(面板/栏/行/卡 + 分组关系) + 根宽预算 + 版式旋钮(缺省见 `PANELS_DEFAULTS`) */
 export type PanelsSpec = {
   panels: readonly PanelSpec[];
   /** 根宽预算(px, 必填): 自然总宽 > 它 → 返回 `ok:false` 结构化诊断(不截断) */
   maxWidth: number;
+  /** 声明式页眉 / 页脚注记(可选): 不声明 = 坐标 / 输出逐字节同旧版, `plan.chrome` 也不出现 */
+  chrome?: PanelChromeSpec;
   /** 审计档位 —— 决定 `nodeFit` 的内边距档(缺省 `showcase`) */
   level?: AuditLevel;
   /** 画布外侧留白(px) */
@@ -203,10 +236,12 @@ export type PanelsPlan = {
   height: number;
   /** 根宽预算(原样回吐, 对账用) */
   maxWidth: number;
+  /** 页眉 / 页脚定案(只在 `spec.chrome` 声明时出现; 未声明时该键不存在, 保证旧输出逐字节不变) */
+  chrome?: PanelChromePlan;
 };
 
-/** 结构化诊断(宽度超预算): 点名卡 / 面板 / 栏 + 超了多少 px + 可動的旋钮 */
-export type PanelsDiagnostic = {
+/** 面板自然宽超 `maxWidth`: 点名最宽的卡 / 面板 / 栏 + 超出 px + 可动旋钮 */
+export type PanelsWidthDiagnostic = {
   code: 'panel_width_over_budget';
   message: string;
   card: string;
@@ -222,6 +257,29 @@ export type PanelsDiagnostic = {
   /** 作者能动的修法(同 core 诊断口径: 报错必须带旋钮) */
   supportedFixes: string[];
 };
+
+/** 页眉 / 页脚文案宽超面板占宽(= `plan.width` − 2×`margin`): 不折行猜、不截断 */
+export type PanelChromeDiagnostic = {
+  code: 'panel_chrome_over_budget';
+  message: string;
+  /** 越宽的是哪一块 */
+  part: 'title' | 'sub' | 'footer';
+  /** `footer` 数组序号(0 起); `title` / `sub` 为 null */
+  index: number | null;
+  /** 越宽文案(原样, 可含 `\n`) */
+  content: string;
+  /** 该文本盒宽(px, `textFit` 口径) */
+  width: number;
+  /** 可用宽预算(px) = `plan.width` − 2×`margin`(即面板总占宽) */
+  budget: number;
+  /** width − budget(px, > 0) */
+  over: number;
+  /** 作者能动的修法 */
+  supportedFixes: string[];
+};
+
+/** 结构化诊断(宽度类): 面板自然宽超预算 / 页眉页脚文案超面板占宽 */
+export type PanelsDiagnostic = PanelsWidthDiagnostic | PanelChromeDiagnostic;
 
 /** 布局结果: `plan` 只在 `ok:true` 时给(坏输入不给半成品) */
 export type PanelsLayoutResult =
@@ -254,12 +312,113 @@ const assertOptDim = (v: number | undefined, field: string): void => {
   if (v < 0) throw new ShapeInputError('layoutPanels', field, `为负(${v})`, '尺寸下限是尺寸不是增量; 传正数或省略');
 };
 
+// --- 声明式页眉 / 页脚: 入参守卫 + 同源字号 --------------------------------
+
+type ChromeSpecRead = { title: string; sub: string | null; footers: string[] };
+
+/** 读了 `spec.chrome` 之后的一条文案: 样式只有 title / sub 两档(取 `HEADING_LAYOUT`), footer 走 SceneText 缺省 */
+type ChromeEntry = {
+  part: 'title' | 'sub' | 'footer';
+  index: number | null;
+  content: string;
+  fontSize: number | undefined;
+  weight: number | undefined;
+};
+
+/** 读 `spec.chrome`: 只认 `{ title, sub?, footer? }`; 坏输入当场抛(与 panels / label 同一口径, 不静默忽略) */
+function readChrome(raw: unknown): ChromeSpecRead | null {
+  if (raw === undefined) return null;
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ShapeInputError(
+      'layoutPanels', 'chrome', `不是对象(${raw === null ? 'null' : Array.isArray(raw) ? 'array' : typeof raw})`,
+      'chrome 是声明式页眉 / 页脚: { title, sub?, footer? }; 不要页眉 / 页脚就别传 chrome',
+    );
+  }
+  const c = raw as Record<string, unknown>;
+  if (typeof c.title !== 'string' || c.title.length === 0) {
+    throw new ShapeInputError(
+      'layoutPanels', 'chrome.title', typeof c.title === 'string' ? '是空串' : `缺失或不是字符串(${typeof c.title})`,
+      '声明 chrome 就要给非空 title; 只想画页脚时把 title 写成图名, 或别传 chrome',
+    );
+  }
+  if (c.sub !== undefined && (typeof c.sub !== 'string' || c.sub.length === 0)) {
+    throw new ShapeInputError(
+      'layoutPanels', 'chrome.sub', typeof c.sub === 'string' ? '是空串' : `不是字符串(${typeof c.sub})`,
+      'sub 是可选的副标题; 不要就别给, 给了就得是非空文案',
+    );
+  }
+  let footers: string[] = [];
+  if (c.footer !== undefined) {
+    if (typeof c.footer === 'string') {
+      if (c.footer.length === 0) {
+        throw new ShapeInputError('layoutPanels', 'chrome.footer', '是空串', 'footer 是可选的注记; 空串没有可上屏的字, 不要就删掉');
+      }
+      footers = [c.footer];
+    } else if (Array.isArray(c.footer)) {
+      if (c.footer.length === 0) {
+        throw new ShapeInputError('layoutPanels', 'chrome.footer', '是空数组', 'footer 数组 = 逐条注记; 至少一条, 不要就删掉 footer');
+      }
+      footers = c.footer.map((f, i) => {
+        if (typeof f !== 'string' || f.length === 0) {
+          throw new ShapeInputError(
+            'layoutPanels', `chrome.footer[${i}]`, typeof f === 'string' ? '是空串' : `不是字符串(${typeof f})`,
+            'footer 数组每一条都是一个 SceneText; 每条都要非空文案',
+          );
+        }
+        return f;
+      });
+    } else {
+      throw new ShapeInputError(
+        'layoutPanels', 'chrome.footer', `不是字符串也不是字符串数组(${typeof c.footer})`,
+        'footer 给单串 = 一条注记, 给 string[] = 逐条自上而下排',
+      );
+    }
+  }
+  return { title: c.title, sub: typeof c.sub === 'string' ? c.sub : null, footers };
+}
+
+/** 文案表(顺序即落位序): title → sub → footer 各条; 字号 / 字重取 `HEADING_LAYOUT` 同源常量 */
+function chromeEntries(chrome: ChromeSpecRead): ChromeEntry[] {
+  const out: ChromeEntry[] = [
+    {
+      part: 'title', index: null, content: chrome.title,
+      fontSize: HEADING_LAYOUT.title.fontSize, weight: HEADING_LAYOUT.title.weight,
+    },
+  ];
+  if (chrome.sub !== null) {
+    out.push({
+      part: 'sub', index: null, content: chrome.sub,
+      fontSize: HEADING_LAYOUT.sub.fontSize, weight: HEADING_LAYOUT.sub.weight,
+    });
+  }
+  chrome.footers.forEach((content, i) => {
+    out.push({ part: 'footer', index: i, content, fontSize: undefined, weight: undefined });
+  });
+  return out;
+}
+
+/** 一条文案的 `textNote` 参数: 锚点一律 `start`(左缘贴面板左缘 `margin`), 未给字号 / 字重就不上屏字段 */
+function chromeNote(
+  id: string, entry: ChromeEntry, x: number, fitH: number, top: number,
+): SceneText {
+  return textNote({
+    id,
+    content: entry.content,
+    anchor: 'start',
+    ...(entry.fontSize !== undefined ? { fontSize: entry.fontSize } : {}),
+    ...(entry.weight !== undefined ? { weight: entry.weight } : {}),
+    at: { x, y: round1(top + fitH / 2) },
+  });
+}
+
 /**
  * 多栏卡片墙布局: 声明式栏 / 面板 / 行卡片 + `maxWidth` → 卡片盒 / 面板 frame / 列宽 / 行高 / 走廊读数。
  *
  * 它**只算不猜**: 盒尺寸走 `nodeFit`(列宽 / 行高取 max), 面板标题顶距走 `groupLabelRect` +
  * `BORDER_CLEARANCE`, 底对齐取面板 max 高; 拓扑(谁在哪栏哪行 / 谁连谁)全由调用方给全。
  * 宽度超预算时返回 `{ ok: false, diagnostics }` —— 点名最宽那张卡 + 超出 px, 不截断。
+ * 声明了 `chrome` 时另在面板框上 / 下方生成页眉 / 页脚 `SceneText`(`plan.chrome.texts`), 与框缘保持
+ * `BORDER_CLEARANCE` 净空; 文案宽超面板占宽 → 结构化诊断 `panel_chrome_over_budget`(不猜折行)。
  */
 export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
   const D = PANELS_DEFAULTS;
@@ -275,6 +434,7 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
   const level: AuditLevel = spec.level ?? 'showcase';
   assertOneOf('layoutPanels', 'level', level, ['standard', 'showcase']);
   const { margin, panelPad, panelGap, colGap, rowGap, minCardW, minCardH } = resolveKnobs('layoutPanels', D, spec);
+  const chromeSpec = readChrome(spec.chrome);
 
   // --- ① 入参守卫 + 卡片尺寸(与 label_fit 同一把 nodeFit, 不另写估宽) ---
   const panelIds = new Set<string>();
@@ -425,8 +585,85 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
     return { ok: false, plan: null, diagnostics: [diag] };
   }
 
-  // --- ③ 落位: 面板横排 + 底对齐(max 高), 栏/行累加, 卡片吃栏宽 × 行高 -----
+  const planWidth = round1(totalNatural);
   const maxFrameH = Math.max(...prepared.map((p) => p.frameH));
+
+  // --- ②.b 声明式页眉 / 页脚: 量宽(超了结构化诊断) → 由 plan 推导落位 ------
+  let chromePlan: PanelChromePlan | undefined;
+  let frameY = margin;
+  let canvasHeight = round1(margin * 2 + maxFrameH);
+  if (chromeSpec) {
+    const entries = chromeEntries(chromeSpec);
+    // 可用宽 = 面板总占宽(plan.width − 2×margin): 页眉 / 页脚与面板左缘同起, 右缘不越出画布留白
+    const spanW = round1(planWidth - 2 * margin);
+    const measured = entries.map((entry) => ({
+      entry,
+      fit: textFit({ content: entry.content, fontSize: entry.fontSize, weight: entry.weight, anchor: 'start' }),
+    }));
+    const over = measured.find((m) => m.fit.w > spanW);
+    if (over) {
+      const e = over.entry;
+      const partLabel = e.part === 'title' ? '页眉主标题' : e.part === 'sub' ? '页眉副标题' : `页脚第 ${(e.index ?? 0) + 1} 条`;
+      const where = `chrome.${e.part}${e.index !== null ? `[${e.index}]` : ''}`;
+      const width = round1(over.fit.w);
+      const excess = round1(over.fit.w - spanW);
+      const diag: PanelChromeDiagnostic = {
+        code: 'panel_chrome_over_budget',
+        part: e.part,
+        index: e.index,
+        content: e.content,
+        width,
+        budget: round1(spanW),
+        over: excess,
+        message: `${where}(${partLabel})文案宽 ${width}px, 超面板占宽 ${round1(spanW)}px(plan.width ${planWidth} − 2×margin ${round1(margin * 2)}) 共 ${excess}px —— 页眉 / 页脚只落在面板占宽内, 未截断、未猜折行`,
+        supportedFixes: [
+          `缩短${partLabel}文案, 或在文案里加 \\n 拆成多行(宽取最宽行)`,
+          e.part === 'footer'
+            ? '页脚多条请改传 string[]: 每条各量各的宽, 自上而下续排'
+            : '副标题太长可删掉 sub 或加 \\n; 页脚多条改传 string[] 逐条排',
+          '加宽面板占宽(栏宽下限 / minCardW / 多栏)让自然总宽容得下它 —— 或删掉这段文字',
+        ],
+      };
+      return { ok: false, plan: null, diagnostics: [diag] };
+    }
+
+    const firstPanelId = prepared[0].spec.id;
+    const texts: SceneText[] = [];
+    const headerRects: Rect[] = [];
+    let cursorY = margin;
+    for (const { entry, fit } of measured) {
+      if (entry.part === 'footer') break; // 文案序: title → sub → footer 各条, 页眉先落位
+      const note = chromeNote(`${firstPanelId}-chrome-${entry.part}`, entry, margin, fit.h, cursorY);
+      texts.push(note);
+      headerRects.push(note.rect);
+      cursorY += fit.h + HEADING_LAYOUT.rowGap;
+    }
+    const headerRect = bounds(headerRects)!;
+    // 面板框顶 = 页眉底 + BORDER_CLEARANCE(与框缘留净空, 不压组标题带)
+    frameY = round1(headerRect.y + headerRect.h + BORDER_CLEARANCE);
+    const footerEntries = measured.filter((m) => m.entry.part === 'footer');
+    const footerRects: Rect[] = [];
+    let footerRect: Rect | null = null;
+    if (footerEntries.length) {
+      // 页脚自面板框底 + BORDER_CLEARANCE 起, 逐条自上而下(缝取 HEADING_LAYOUT.rowGap)
+      const frameBottom = round1(round1(frameY) + round1(maxFrameH));
+      let fy = round1(frameBottom + BORDER_CLEARANCE);
+      for (const { entry, fit } of footerEntries) {
+        const note = chromeNote(`${firstPanelId}-chrome-footer-${entry.index ?? 0}`, entry, margin, fit.h, fy);
+        texts.push(note);
+        footerRects.push(note.rect);
+        fy += fit.h + HEADING_LAYOUT.rowGap;
+      }
+      footerRect = bounds(footerRects);
+      const footerBottom = Math.max(...footerRects.map((r) => r.y + r.h));
+      canvasHeight = round1(footerBottom + margin);
+    } else {
+      canvasHeight = round1(round1(frameY) + round1(maxFrameH) + margin);
+    }
+    chromePlan = { texts, headerRect, footerRect };
+  }
+
+  // --- ③ 落位: 面板横排 + 底对齐(max 高), 栏/行累加, 卡片吃栏宽 × 行高 -----
   const cards: Record<string, Rect> = {};
   const frames: Record<string, Rect> = {};
   const panels: PanelFramePlan[] = [];
@@ -435,12 +672,12 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
   const innerCorridors: PanelCorridor[] = [];
   let cursorX = margin;
 
+  const frameTop = round1(frameY);
   for (const p of prepared) {
     const frameX = cursorX;
-    const frameY = margin;
     const contentX = frameX + p.sidePad;
     const contentY = frameY + p.topPad;
-    const frameRect: Rect = { x: round1(frameX), y: round1(frameY), w: round1(p.frameW), h: round1(maxFrameH) };
+    const frameRect: Rect = { x: round1(frameX), y: frameTop, w: round1(p.frameW), h: round1(maxFrameH) };
     const contentRect: Rect = { x: round1(contentX), y: round1(contentY), w: round1(p.contentW), h: round1(p.contentH) };
     frames[p.spec.id] = frameRect;
 
@@ -505,17 +742,19 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
     const x1 = frames[right].x;
     panelCorridors.push({
       scope: 'panel', panel: null, from: left, to: right,
-      rect: { x: round1(x0), y: round1(margin), w: round1(x1 - x0), h: round1(maxFrameH) },
-      cx: round1((x0 + x1) / 2), cy: round1(margin + maxFrameH / 2),
+      rect: { x: round1(x0), y: frameTop, w: round1(x1 - x0), h: round1(maxFrameH) },
+      cx: round1((x0 + x1) / 2), cy: round1(frameTop + maxFrameH / 2),
     });
   }
 
   const plan: PanelsPlan = {
     cards, frames, panels, columns: columnsOut, rows: rowsOut,
     corridors: [...panelCorridors, ...innerCorridors],
-    width: round1(totalNatural),
-    height: round1(margin * 2 + maxFrameH),
+    width: planWidth,
+    height: canvasHeight,
     maxWidth: spec.maxWidth,
   };
+  // 未声明 chrome 时**不加这个键**: 旧 plan 的 JSON / 坐标 / 字节逐字不变
+  if (chromePlan) plan.chrome = chromePlan;
   return { ok: true, plan, diagnostics: [] };
 }
