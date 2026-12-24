@@ -43,6 +43,16 @@ date: 2026-09-26T21:30:00+08:00
 
 ## 后续方向
 
+- **`package.json` `exports` 公共面瘦身：54 条 → 6 条（261224 审计，建议趁 `0.4.0` 一次性收口）** ——
+  实测扫描本仓（`website`/`examples`/`templates`/`scripts`/`test`）与全部下游仓，现有 54 条逐文件映射的子路径里 **47 条（87%）为 0 次代码 `import`**，95%+ 消费方只走主入口 `.`（且本包已声明 `sideEffects: false` + ESM-only，打包器原生按符号 tree-shake）。继续按 1:1 文件名暴露不但让 `package.json` 膨胀、违背 `public-api.md` 白名单防内部文件泄出的初衷，还把内部模块搬家全锁死成 L3 破坏。
+  - **目标 6 条（按硬技术边界划分，不再按文件名）**：
+    1. `.`（主 barrel，零 `node:fs`、浏览器安全，含 `isMainModule` 可并掉 `./runtime`）
+    2. `./patterns`（新增单聚合出口：高层声明式场景 Builder + 插画组装，**不进 barrel**，预留未来整块迁出伴生包；见 `docs/visual-patterns-roadmap.md`）
+    3. `./blocks`（合并原 `./blocks/progress` + `./blocks/pictogram`，含数值语义，**不进 barrel**）
+    4. `./icons/lucide`（唯一含 `node:fs` + optional 依赖 `lucide-static`，必须与浏览器入口隔离）
+    5. `./geometry`（可选保留，合并原 10 条 `./geometry/*` 对外纯几何原语；若纯靠 tree-shaking 也可进一步压成 5 条）
+    6. `./package.json`（npm 生态惯例）
+  - **关键红利**：撤掉 ~48 条内部文件级子路径后，下面「契约归属三处错位」里 `knives/measure` 搬入 `geometry/`、`Scene` 契约回迁 `scene.ts` 等重构全部降级为 **L0 零破坏**；当前全机下游实际受影响调用点 <10 行（集中于旧 demo `2609-svg-lab` 与文档/测试示例），趁 `0.x` 按 `public-api.md` 的 L3 四步一次切完成本最低。
 - **契约归属三处错位(260926 审计, 动它们全是破坏性变更, 别顺手改)** —— 现状与判据见
   `docs/internals/layering.md`「契约归属」: ① `Scene` / `SceneNode` / `SceneGroup` 契约住在 `knives/audit.ts`,
   `scene.ts` 只做加法扩展, 致 `scene` 运行时依赖 `audit`(正解是契约住 scene、audit 反读; 要同时动

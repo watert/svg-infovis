@@ -49,7 +49,7 @@ date: 2026-12-24T10:50:00+08:00
      };
      ```
    - 普通出图只需写 25–40 行纯业务 Spec（`export const { scene, options } = buildXxxScene(spec)`），零胶水映射、零字段撞车；同时产物仍是标准 `Scene + ExportOptions + plan`，作者随时可增量补线或覆写样式，**不变成黑盒模板**。
-3. **新增子路径准入红线**：往后新建内部模块默认私有，不按 1:1 惯性往 `package.json` `exports` 和 barrel 加条目。
+3. **新增子路径准入红线 & 存量 54 → 6 瘦身计划**：往后新建内部模块默认私有，不按 1:1 惯性往 `package.json` `exports` 和 barrel 加条目；现有 54 条子路径（实测 47 条 / 87% 为 0 次代码 `import`）已同步在 `ROADMAP.md` 立项，计划趁 `0.4.0` 一次性收口为 **6 条按硬边界划分的入口**（`.` / `./patterns` / `./blocks` / `./icons/lucide` / `./geometry` / `./package.json`），同时为内部契约重构解除 L3 锁死。
 
 ---
 
