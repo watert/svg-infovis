@@ -7,6 +7,8 @@ date: 2026-09-26T23:50:00+08:00
 
 # svg-infovis · 何时用 / 怎么用
 
+> ⚠️ 上下文被压缩(compaction)后: 先重读本 skill 的「起手最小阅读包」与 [`QUICKREF.md`](./QUICKREF.md) 的「交付前验收」, 再交图。
+
 README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该拿它画图、画图时守什么**。
 
 **本 skill 自带什么**: 本文件 + `QUICKREF.md` + `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` + `examples/`(八张参考图 + 各自的源码副本) —— 下面就写这些相对路径, 它们与 `SKILL.md` 同装在一个目录里(仓内真身在 `skills/svg-infovis/`)。
