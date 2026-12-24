@@ -37,20 +37,23 @@
 // =====================================================================
 
 import {
-  THEMES, layoutPanels, routeOrthogonal, routeCorridor, edgeLabel,
-  type CorridorEdgeSpec, type ExportOptions, type PanelsPlan, type PanelsSpec, type PanelCardSpec, type PanelSpec,
-  type Pt, type Scene, type SceneEdge, type SceneGroup, type SceneNode, type Side, type Theme, type Tone, type Variant,
+  THEMES,
+  type CorridorEdgeSpec, type PanelCardSpec, type PanelsPlan, type PanelsSpec, type PanelSpec,
+  type Theme, type Tone, type Variant,
 } from '../src/index';
+import { buildPanelsScene, type PanelsSceneSpec } from '../src/patterns/index.js';
 import { runScene } from '../scripts/runner';
 import { isMainModule } from '../src/runtime';
 
 const LEVEL = 'showcase' as const;
 
+/** 主题(虚构)... 暖白纸底 + UI 观感灰阶 */
+const theme: Theme = { ...THEMES.light, canvas: '#faf8f4', groupStroke: '#dcd7cc', groupText: '#6b6558' };
+
 // 演示卡片多带语义槽(tone / variant) —— 布局器只吃几何字段, 这两列是作者给 SceneNode 的决策
 type DemoCard = PanelCardSpec & { tone?: Tone; variant?: Variant };
 type DemoPanel = Omit<PanelSpec, 'rows'> & { rows: Array<{ id?: string; cards: DemoCard[] }> };
 
-/** 面板: 左 3 栏 × 3 行备料链, 右 2 栏 × 3 行周末取货与回流(栏序 / 行序 = 数组序) */
 export const DEMO_PANELS: DemoPanel[] = [
   {
     id: 'prep', label: '一、到店与备料', frame: 'declared',
@@ -117,7 +120,6 @@ export const DEMO_SPEC: PanelsSpec = {
   maxWidth: 900,
   level: LEVEL,
   panelGap: 72,
-  // 页眉 / 页脚只声明文案: 落位(画布顶留白 / 面板框净空)与尺寸由 layoutPanels 推导, 不写负坐标
   chrome: {
     title: '社区面包房的周末出炉链',
     sub: '生豆到店 → 杯测上架 → 周末取货 → 空罐回流(虚构示例)',
@@ -128,112 +130,54 @@ export const DEMO_SPEC: PanelsSpec = {
   },
 };
 
-// --- 一次布局: 盒 / 框 / 列宽 / 行高 / 走廊全部由 layoutPanels 推导 ---------
-const laid = layoutPanels(DEMO_SPEC);
-if (!laid.ok) {
-  // 超预算 = 作者的决策问题(不是运行期兜底): 诊断已经点名最宽卡 + 超出 px, 直接抛
-  throw new Error(laid.diagnostics.map((d) => d.message).join('\n'));
-}
-export const plan: PanelsPlan = laid.plan;
-const rects = plan.cards;
-
-// --- 节点: 卡片矩形直接取 plan.cards, 语义槽来自作者声明 ---------------------
-const nodes: SceneNode[] = DEMO_PANELS.flatMap((p) => p.rows.flatMap((r) => r.cards)).map((c) => ({
-  id: c.id, rect: rects[c.id], label: c.label, sub: c.sub, tone: c.tone, variant: c.variant,
-}));
-
-// --- 面板: frame 矩形直接取 plan.frames, `frame: 'declared'` 保住版式 --------
-const theme: Theme = { ...THEMES.light, canvas: '#faf8f4', groupStroke: '#dcd7cc', groupText: '#6b6558' };
-const groups: SceneGroup[] = plan.panels.map((p) => {
-  const spec = DEMO_PANELS.find((x) => x.id === p.id);
-  return {
-    id: p.id, rect: p.rect, frame: 'declared' as const, label: spec?.label,
-    // ⚠ plan.panels[].labelRect 是**标题盒 Rect**, 不是字符串; SceneGroup.label 要用 specs 里的标题文案,
-    // labelRect 直接喂 SceneGroup.labelRect
-    labelRect: p.labelRect ?? undefined, contains: p.members, tone: 'slate' as const,
-  };
-});
-
-// --- 边: 作者显式声明(布局器不自动路由) ------------------------------------
-// 端口一律给比例 `t`(这里都落在面中点), 不给绝对 `at` —— 盒高被 nodeFit 顶开也不漂
-const edges: SceneEdge[] = [];
-const labels: ReturnType<typeof edgeLabel>[] = [];
-const link = (id: string, from: string, fromSide: Side, to: string, toSide: Side,
-  o: { via?: Pt[]; label?: string; tone?: Tone } = {}) => {
-  const r = routeOrthogonal({
-    from: rects[from], fromPort: { side: fromSide },
-    to: rects[to], toPort: { side: toSide }, via: o.via,
-  });
-  edges.push({ id, from, to, points: r.points, tone: o.tone });
-  if (o.label) labels.push(edgeLabel({ id, points: r.points, tone: o.tone }, o.label));
-};
-
-// 左面板: 三栏各自从上往下一条直下(同栏同 x ⇒ 直线, 行间走廊 32px)
-link('l0a', 'beans', 'bottom', 'rest', 'top');
-link('l0b', 'rest', 'bottom', 'shelf', 'top');
-link('l1a', 'roast', 'bottom', 'pack', 'top');
-link('l1b', 'pack', 'bottom', 'stock', 'top');
-link('l2a', 'cup', 'bottom', 'stick', 'top');
-link('l2b', 'stick', 'bottom', 'hold', 'top');
-
-// 右面板: 两栏各自往下
-link('r0a', 'order', 'bottom', 'delivery', 'top');
-link('r0b', 'delivery', 'bottom', 'return', 'top');
-link('r1a', 'pickup', 'bottom', 'tasting', 'top');
-link('r1b', 'tasting', 'bottom', 'tally', 'top');
-
-// 跨栏边: 作者显式声明 { id, from, to, label?, tone? } + 目标 corridor(来自 plan.corridors),
-// 几何样板交给 core 的 `routeCorridor`(确定性 lane / 端口 t 错开 / 标签落位; 不猜走廊 / 不自动避障):
-//   · 跨行边(杯测排单 / 开放预订)自动分到独立竖向 lane, 共享端行 y 的端口 t 自动错开
-//   · 同行边(空罐回收)自动走 0 折弯直线
-//   · 3 条边都带中文标签: 竖线段标签显式旋转 -90°, 遮罩不压两侧面板竖框线
-// 配方与"为什么"见 skill refs/recipes.md §15; 空间不足时 routeCorridor 返回结构化诊断(调大 panelGap)
-const gap = plan.corridors.find((c) => c.scope === 'panel');
-if (!gap) throw new Error('templates/panels: 找不到面板走廊(plan.corridors 里 scope=panel)');
+// --- 声明式场景 Spec(25~40 行): 盒 / 框 / 页眉页脚 / 内边 / 跨栏边全声明, 胶水归 buildPanelsScene ---
+// 端口一律给面名(面中点, 比例 t=0.5): 盒高被 nodeFit 顶开也不会落到盒外。
 const CROSS: CorridorEdgeSpec[] = [
   { id: 'cup-delivery', from: 'cup', to: 'delivery', label: '杯测排单', tone: 'blue' },
   { id: 'open', from: 'stick', to: 'order', label: '开放预订', tone: 'amber' },
   { id: 'hold-return', from: 'hold', to: 'return', label: '空罐回收', tone: 'violet' },
 ];
-const routed = routeCorridor({ corridor: gap, cards: rects, edges: CROSS, level: LEVEL });
-if (!routed.ok) throw new Error(routed.diagnostics.map((d) => d.message).join('\n'));
-for (const r of routed.plan.routes) {
-  edges.push({ id: r.id, from: r.from, to: r.to, points: r.points, tone: r.tone });
-}
-labels.push(...routed.plan.labels);
 
-const scene: Scene = {
-  width: plan.width,
-  height: plan.height,
-  nodes,
-  edges,
-  labels,
-  // 声明式页眉 / 页脚: 定案 SceneText 直接落在 scene.texts(坐标已由布局器按 plan 推导)
-  texts: plan.chrome?.texts ?? [],
-  groups,
-};
-
-export { scene };
-export default scene;
-
-/** 出口参数: 模板只给缺省观感, 调用方的覆盖表永远优先 */
-// `options` 是仓外单文件场景约定名: `svginfo run/inspect` 的场景探针会读 `export const options`
-// (ExportOptions: level / theme / fit …)交给 runner.runScene 应用; `-o` / `--golden` 仍归 CLI,
-// `inspect --fit` 的 fit 仍取 `export const FIT`(不是 options.fit)。直接 `bun run` 本文件时由下方自调 runScene。
-export const options: ExportOptions = {
+export const DEMO_SCENE_SPEC: PanelsSceneSpec = {
+  panels: DEMO_PANELS,
+  maxWidth: DEMO_SPEC.maxWidth,
   level: LEVEL,
+  panelGap: DEMO_SPEC.panelGap,
+  title: '社区面包房的周末出炉链',
+  sub: '生豆到店 → 杯测上架 → 周末取货 → 空罐回流(虚构示例)',
+  footer: [
+    '左面板 = 一、到店与备料(三栏逐行下落) · 右面板 = 二、周末取货与回流(两栏逐行下落)',
+    '连线: 实线 = 同栏常规流转 · 跨栏折线 = 开放预订入口',
+  ],
   theme,
   fit: { padding: 20, bleed: 1 },
-  title: '社区面包房的周末出炉链',
-  groupStyles: Object.fromEntries(plan.panels.map((p) => [p.id, {
-    stroke: '#dcd7cc', strokeWidth: 1.2, radius: 14, dash: 'none', labelFill: '#4a4438',
-  }])),
-  // ⚠ 不给 groupStyles 覆写 fontSize / labelWeight: plan.panels[].labelRect 的顶距与 title 盒走 groupLabelRect 缺省,
-  // 覆写了字号/字重两边就不同源(标题会压到卡片或留白对不上)
-  nodeStyles: {
-    hold: { dash: '7 5', stroke: '#b9b2a4', fill: '#f2eee6' },
+  // 面板内边: 同栏逐行下落(同栏同 x ⇒ 直线)
+  innerEdges: [
+    { id: 'l0a', from: 'beans', to: 'rest', fromPort: 'bottom', toPort: 'top' },
+    { id: 'l0b', from: 'rest', to: 'shelf', fromPort: 'bottom', toPort: 'top' },
+    { id: 'l1a', from: 'roast', to: 'pack', fromPort: 'bottom', toPort: 'top' },
+    { id: 'l1b', from: 'pack', to: 'stock', fromPort: 'bottom', toPort: 'top' },
+    { id: 'l2a', from: 'cup', to: 'stick', fromPort: 'bottom', toPort: 'top' },
+    { id: 'l2b', from: 'stick', to: 'hold', fromPort: 'bottom', toPort: 'top' },
+    { id: 'r0a', from: 'order', to: 'delivery', fromPort: 'bottom', toPort: 'top' },
+    { id: 'r0b', from: 'delivery', to: 'return', fromPort: 'bottom', toPort: 'top' },
+    { id: 'r1a', from: 'pickup', to: 'tasting', fromPort: 'bottom', toPort: 'top' },
+    { id: 'r1b', from: 'tasting', to: 'tally', fromPort: 'bottom', toPort: 'top' },
+  ],
+  // 跨栏边: 作者显式声明边 + 目标面板走廊 → routeCorridor 分 lane / 错开端口 / 标签旋转落位
+  crossEdges: [{ corridor: { scope: 'panel', from: 'prep', to: 'pickup' }, edges: CROSS }],
+  groupStyles: {
+    prep: { stroke: '#dcd7cc', strokeWidth: 1.2, radius: 14, dash: 'none', labelFill: '#4a4438' },
+    pickup: { stroke: '#dcd7cc', strokeWidth: 1.2, radius: 14, dash: 'none', labelFill: '#4a4438' },
   },
+  nodeStyles: { hold: { dash: '7 5', stroke: '#b9b2a4', fill: '#f2eee6' } },
 };
+
+const built = buildPanelsScene(DEMO_SCENE_SPEC);
+export const scene = built.scene;
+export const options = built.options;
+export const plan: PanelsPlan = built.plan;
+export default scene;
 
 if (isMainModule(import.meta.url)) {
   const outArg = process.argv.find((a) => a.startsWith('--out='));
