@@ -48,8 +48,8 @@
       "png": "skills/svg-infovis/examples/swot.png",
       "pngWidth": 1200,
       "pngHeight": 767,
-      "pngBytes": 36701,
-      "renderSha256": "5f29c4959091c1b38a75236e492599e9bfa4c58819ccc4c13f7432d29bee7db1"
+      "pngBytes": 36498,
+      "renderSha256": "c6062187b12c1e24cbc7be9b8e072f54f3ca1c741b8aacb04b6ceccc88b38c96"
     },
     {
       "key": "dnd-alignment",
@@ -58,8 +58,8 @@
       "png": "skills/svg-infovis/examples/dnd-alignment.png",
       "pngWidth": 1200,
       "pngHeight": 800,
-      "pngBytes": 32754,
-      "renderSha256": "93b970408df6f120ca8d4c1f80214f4607f9e6d0117a161c1b2cd8c15975d4da"
+      "pngBytes": 33034,
+      "renderSha256": "c9a4c0e7f5528d508611243a21fe0f324ccf441f37098c1c3cc4a6e5754d2d56"
     },
     {
       "key": "infographic-panels",
@@ -70,6 +70,16 @@
       "pngHeight": 670,
       "pngBytes": 30973,
       "renderSha256": "0fe67e27876f716cc745850fca03dc1749e84a717bd326b97d8a67740dfb97b8"
+    },
+    {
+      "key": "default-light",
+      "source": "examples/gallery/default-light.ts",
+      "copy": "skills/svg-infovis/examples/default-light.ts",
+      "png": "skills/svg-infovis/examples/default-light.png",
+      "pngWidth": 1200,
+      "pngHeight": 1092,
+      "pngBytes": 22914,
+      "renderSha256": "5caed0b4bb733043494886b12d72c0dcb2c165e4c3bf823a828897ebafd0f6a4"
     }
   ]
 }
