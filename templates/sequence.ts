@@ -38,7 +38,7 @@
 //
 // 用法(库): 模板**不在包的 `exports` 白名单里** —— `import '@watert/svg-infovis/templates/sequence.ts'` 解析不到
 // (模板源码随包发布, 但没进白名单)。先把它拷成你自己项目里的一份, 再 import 本地那份; 要改就改本地:
-//   svginfo new my-seq.ts          # 拷本文件到 ./my-seq.ts, 并把 import 换成包名 / `svg-infovis/runtime`
+//   svginfo new my-seq.ts          # 拷本文件到 ./my-seq.ts, 并把 import 换成根入口 @watert/svg-infovis
 //   import { buildSequence, emitSequence } from './my-seq.ts';
 //   const { scene, opts, plan } = buildSequence({ actors, messages, activations }); // 想接着改停在这
 //   const r = emitSequence({ ..., out: '/tmp/seq.svg' });                          // 一步到产物

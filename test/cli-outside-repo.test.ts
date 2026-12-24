@@ -2,7 +2,7 @@
 // cli-outside-repo · `svginfo` 加载**仓外无 node_modules** 的 `.ts` 场景(260927)
 //
 // 钉住的是 issue 2 的 P0-2: 场景文件放在任意临时目录里, 只写裸包名
-// `@watert/svg-infovis`(含 `/knives/fit`、`/shapes/node` 这类 exports 子路径),
+// `@watert/svg-infovis` 及其聚合子路径(`/geometry`、`/blocks`、`/icons/lucide`),
 // 不装依赖 / 不 bun link 也要能 `svginfo inspect / run / render`:
 //   · bun 路径  → 临时 NODE_PATH 镜像目录(`resolve-map.ts`), 且**真的解析到本仓产物**
 //                 (本机有全局 link / bun 缓存, 只断言"跑通"会被缓存版本蒙混过关 → 看 mark 里的 resolve URL)
@@ -37,23 +37,25 @@ const NO_BUN_PATH = '/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin';
 const HAS_RASTERIZER = spawnSync('bash', ['-c', 'command -v rsvg-convert >/dev/null 2>&1 || command -v qlmanage >/dev/null 2>&1'])
   .status === 0;
 
-/** 只导出 scene + options(0×0 画布 + options.fit → 只有 options 被 runner 应用到才会 exit 0) */
+/**
+ * 只导出 scene + options(0×0 画布 + options.fit → 只有 options 被 runner 应用到才会 exit 0)
+ * 0.4.0 公共面收口后场景只走根入口 `.`; 另记其余聚合入口的 resolve 结果, 证明映射没有漏条。
+ */
 const SCENE_SRC = `
 import { writeFileSync } from 'node:fs';
-import { THEMES, nodeFit, routeOrthogonal } from '@watert/svg-infovis';
-import { NODE_TEXT_LAYOUT } from '@watert/svg-infovis/shapes/node';
-import { nodeFit as fitFromKnife } from '@watert/svg-infovis/knives/fit';
+import { NODE_TEXT_LAYOUT, THEMES, nodeFit, routeOrthogonal } from '@watert/svg-infovis';
 
 const mark = process.env.SVGINFO_RESOLVE_MARK;
 if (mark) {
   writeFileSync(mark, JSON.stringify({
     root: import.meta.resolve('@watert/svg-infovis'),
-    sub: import.meta.resolve('@watert/svg-infovis/knives/fit'),
-    shape: import.meta.resolve('@watert/svg-infovis/shapes/node'),
+    geometry: import.meta.resolve('@watert/svg-infovis/geometry'),
+    blocks: import.meta.resolve('@watert/svg-infovis/blocks'),
+    lucide: import.meta.resolve('@watert/svg-infovis/icons/lucide'),
   }));
 }
-if (!(NODE_TEXT_LAYOUT.fontSize > 0)) throw new Error('子路径导出没拿到真值');
-const f = fitFromKnife({ label: 'A', sub: 'note', level: 'showcase' });
+if (!(NODE_TEXT_LAYOUT.fontSize > 0)) throw new Error('根入口导出没拿到真值');
+const f = nodeFit({ label: 'A', sub: 'note', level: 'showcase' });
 const a = { x: 40, y: 40, w: f.w, h: f.h };
 const b = { x: 40, y: 200, w: f.w, h: f.h };
 const r = routeOrthogonal({ from: a, fromPort: { side: 'bottom' }, to: b, toPort: { side: 'top' } });
@@ -103,13 +105,14 @@ const nodeCli = (args: string[], env: Record<string, string | undefined> = {}): 
 
 const distUrl = (rel: string): string => pathToFileURL(join(ROOT, rel)).href;
 
-/** resolve 三个 specifier 必须都指向**本仓** dist(不是全局 link / bun 缓存里的旧包) */
+/** resolve 四个入口必须都指向**本仓** dist(不是全局 link / bun 缓存里的旧包) */
 function expectResolved(markPath: string): void {
   expect(existsSync(markPath), `场景没写 resolve 标记文件: ${markPath}`).toBe(true);
-  const got = JSON.parse(readFileSync(markPath, 'utf8')) as { root: string; sub: string; shape: string };
+  const got = JSON.parse(readFileSync(markPath, 'utf8')) as { root: string; geometry: string; blocks: string; lucide: string };
   expect(got.root, '裸包名没有解析到本仓 dist').toBe(distUrl('dist/src/index.js'));
-  expect(got.sub, '子路径 /knives/fit 没有解析到本仓 dist').toBe(distUrl('dist/src/knives/fit.js'));
-  expect(got.shape, '子路径 /shapes/node 没有解析到本仓 dist').toBe(distUrl('dist/src/shapes/node.js'));
+  expect(got.geometry, '子路径 /geometry 没有解析到本仓 dist').toBe(distUrl('dist/src/geometry/index.js'));
+  expect(got.blocks, '子路径 /blocks 没有解析到本仓 dist').toBe(distUrl('dist/blocks/index.js'));
+  expect(got.lucide, '子路径 /icons/lucide 没有解析到本仓 dist').toBe(distUrl('dist/src/icons/lucide.js'));
 }
 
 beforeAll(() => {

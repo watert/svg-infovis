@@ -2,7 +2,7 @@
 // resolve-map · 把本包的 `exports` 白名单翻成**运行时解析映射**(260927)
 //
 // 为什么有它: `svginfo run / inspect / render` 会 import **仓外**用户写的 `.ts` 场景 ——
-// 那个目录往往没有 node_modules, 裸包名 `@watert/svg-infovis` 及其子路径(`/knives/fit` …)
+// 那个目录往往没有 node_modules, 裸包名 `@watert/svg-infovis` 及其聚合子路径(`/blocks`、`/geometry` …)
 // 在用户侧解析不到(旧版只能硬写 dist 绝对路径, 或在项目里先 `bun link`)。
 // 本模块从本包 `package.json` 的 `exports` 生成映射, 两条运行时各走各的路:
 //   · bun  → 临时 `NODE_PATH` 镜像目录(legacy 布局 symlink; 不动 `--tsconfig-override`,
@@ -83,7 +83,7 @@ export function buildResolveMap(root: string): Map<string, string> {
  * 为什么不用 `--tsconfig-override`: 它会**整体替换**用户项目的 tsconfig(把用户自己的 paths 抹掉);
  * 为什么不用 Bun 插件: 实测 1.4.4 的 `Bun.plugin` onResolve 不拦运行时 ESM `import`。
  * 镜像里写的是**去掉 exports** 的 package.json(legacy 布局): Bun 经 NODE_PATH 查子路径时
- * 不读 exports, 靠真实 symlink `knives/fit.js` 命中; 子路径集合仍严格等于 `exports` 白名单。
+ * 不读 exports, 靠真实 symlink `geometry.js` 命中; 子路径集合仍严格等于 `exports` 白名单。
  *
  * 返回值是临时根目录(调用方负责 `rmSync(..., { recursive: true, force: true })` 清理)。
  */
