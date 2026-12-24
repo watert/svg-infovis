@@ -177,7 +177,7 @@ buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
   - [x] `exports` 54 → 6：`.` 合并 `./runtime` / `./patterns` 承接 Phase 1 原型 / `./blocks` 合并 / `./icons/lucide` / `./geometry` 合并 10 条为 1 条 / `./package.json`
   - [x] 按 `public-api.md` L3 四步一次性拆净、不留旧子路径别名
   - [x] 迁完仓内代码 / tests / 文档 / website 与 vault 下游（含 `mini-diagram` skill 陈旧路径/计数）
-  - [x] 版本 `0.4.0`（npm 发布待执行，见 `ROADMAP.md`）
+  - [x] 版本 `0.4.0` 已发布 npm（261224；读路径/空缓存安装验收通过，见 `docs/npm-release.md`）
 - [ ] **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径）**：
   - [ ] `M2` 梯形叠层（漏斗 / 金字塔 / 神庙）
   - [ ] `M3` 同心圆与闭环飞轮

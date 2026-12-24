@@ -1,6 +1,6 @@
 ---
 name: npm-release
-description: "把本仓发到 npm 的实况与流程: 0.2.0(260926) / 0.2.1(260927) / 0.3.0(261205) 都已发且逐条验收过 · 读路径滞后只属于新包(0.2.0 约一小时 / 0.2.1 七分钟) · PUT 202 也算成功 · 写操作的 2FA 走浏览器 URL 授权(pty 下已实测, 授权窗口约 26 秒) · ⚠ 默认源是淘宝镜像时 whoami 会误报未登录、publish 会发错地方 —— 必须显式带 --registry · 凭据失效时 PUT 给的是 404 不是 401, 那会绕开授权流程, 先 npm login · CI/OIDC 发布是可选档(附唯一判据)"
+description: "把本仓发到 npm 的实况与流程: 0.2.0(260926) / 0.2.1(260927) / 0.3.0(261205) / 0.4.0(261224) 都已发且逐条验收过 · 读路径滞后只属于新包(0.2.0 约一小时 / 0.2.1 七分钟) · PUT 202 也算成功 · 写操作的 2FA 走浏览器 URL 授权(pty 下已实测, 授权窗口约 26 秒) · ⚠ 默认源是淘宝镜像时 whoami 会误报未登录、publish 会发错地方 —— 必须显式带 --registry · 凭据失效时 PUT 给的是 404 不是 401, 那会绕开授权流程, 先 npm login · CI/OIDC 发布是可选档(附唯一判据)"
 tags: [svg-infovis, npm, release, oidc, auth]
 date: 2026-09-27T10:20:00+08:00
 ---
@@ -9,15 +9,16 @@ date: 2026-09-27T10:20:00+08:00
 
 > 这是**操作清单**, 不是设计文档。发布形态的取舍在 `docs/internals/public-api.md`; 立项依据与已知未覆盖在 `ROADMAP.md`。本页只回答"现在什么状态、下次怎么发、怎么验"。
 
-## 实况(260927-10:11 实测, 261205 补 0.3.0)
+## 实况(260927-10:11 实测, 261205 补 0.3.0, 261224 补 0.4.0)
 
-- 包名 **`@watert/svg-infovis`** —— 260926 从无 scope 的 `svg-infovis` 改成 scoped(理由: 无 scope 名先到先得、不可回收, 第三方注册走它会让用户误以为那是本包); 线上现为 **`0.3.0`**
+- 包名 **`@watert/svg-infovis`** —— 260926 从无 scope 的 `svg-infovis` 改成 scoped(理由: 无 scope 名先到先得、不可回收, 第三方注册走它会让用户误以为那是本包); 线上现为 **`0.4.0`**
 - **三个版本都已发, 且都走上同一条流程** —— 环境 **node v22.23.2 / npm 10.9.8**(⚠ 不是仓内 shell 那份 node 20.17 / npm 10.8.2):
 
   ```text
   0.2.0  260926 22:17 CST   首发占名         PUT 401 → 浏览器授权 → PUT 200   读路径滞后 ~1 小时
   0.2.1  260927 10:10 CST   文档 / skill 面   PUT 401 → 浏览器授权 → PUT 202   读路径滞后 < 7 分钟
   0.3.0  261205 21:02 CST   门禁 ⑳ + a11y    PUT 401 → 浏览器授权 → PUT 202   轮询第 5 次即批准
+  0.4.0  261224 12:11 CST   6 入口 + ./patterns + 美学升级  PUT 401 → 浏览器授权 → PUT 202   packument 3.5min / tarball 6.5min 放行
   ```
 
   0.2.0 那次的四行日志(把成功证死):
@@ -72,7 +73,8 @@ date: 2026-09-27T10:20:00+08:00
 
 ## 待办
 
-- [ ] **发 0.4.0（261224 本地收口，待发布）** —— 公共面 6 入口（exports 54→6）+ `./patterns` Phase 1 + 美学升级（`TonePalette.edge` / 组框槽 / light 400 / 等）+ `routeCorridor` 校验；本地验货已完成：`bun run verify` 1136 pass / `website check + build + prerender` 绿（35 SVG）/ `npm pack --dry-run` 394 文件 1.40 MB / 干净目录装 tarball 后 6 入口与 `./patterns` 函数可用、旧子路径 `ERR_PACKAGE_PATH_NOT_EXPORTED`；下游 `2609-svg-lab` / `2609-diagram-engine-compare` 已迁并 build 绿；待 `push main` + `tag v0.4.0` + `npm publish`（2FA 浏览器授权）+ 读路径复查
+- [x] **发 0.4.0（261224）** —— 公共面 6 入口（exports 54→6）+ `./patterns` Phase 1 + 美学升级 + `routeCorridor` 校验；发布前 `npm whoami --registry=…` 报 401（凭据失效），走 `npm login --auth-type=web` 浏览器授权后 `whoami` = `watert`；`PUT 401 → 浏览器授权 → PUT 202` + `+ @watert/svg-infovis@0.4.0` + `npm info ok` + exit 0；`v0.4.0` tag 已推 origin（指向 `bb2f1ba`）；tarball 1.4 MB / 解包 3.9 MB / 394 文件
+- [x] **复查读路径放行（0.4.0）** —— packument 放行：`npm view @watert/svg-infovis version dist-tags --registry=https://registry.npmjs.org/` → `version = '0.4.0'` · `dist-tags = { latest: '0.4.0' }`（发布后约 3.5 分钟）；tarball 路径 `.../-/svg-infovis-0.4.0.tgz` 放行 **HTTP 200**（约 6.5 分钟，期间 packument 已 0.4.0 但 tarball 404 约 2.3 分钟），假版本 `9.9.9` **404**；全新空缓存 `npm i @watert/svg-infovis@0.4.0` 成功：root 282 / geometry 86 / blocks 7 / patterns 10 导出，`buildPanelsScene` 等 5 函数均为 function，旧子路径 `@watert/svg-infovis/knives/fit` → `ERR_PACKAGE_PATH_NOT_EXPORTED`，`npx svginfo --version` → `0.4.0 · … · resolve=ok`
 - [x] push 本仓 + push my-codes(消费侧那一刀 `2fb01f5`)—— 260926 完成
 - [x] **开 2FA** —— `auth-and-writes`
 - [x] **首次手动发布占名** —— 260926 22:17; ⚠ scoped 包默认 private, 漏掉 `--access public` 直接失败; ⚠ 发布不可逆, 只能 `npm deprecate`, 不能删名删版本
@@ -99,7 +101,7 @@ date: 2026-09-27T10:20:00+08:00
 
 ```bash
 npm view @watert/svg-infovis version            # 发新版之前先看当前线上是哪个版本
-cd ~/www/github/svg-infovis && bun run verify   # exit 0 / 959 pass / 0 fail
+cd ~/www/github/svg-infovis && bun run verify   # exit 0（261224: 1136 pass / 0 fail）
 npm publish --dry-run                           # 300 文件 / ~949 kB / 零 warn(260927: skill 参考图过 pngquant, tarball 由 1.2 MB 降到 949 kB)
 ```
 
