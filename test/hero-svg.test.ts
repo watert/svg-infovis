@@ -30,7 +30,7 @@ describe('assets/hero.svg · README 首图的字节守卫', () => {
 
   it('README 首图引的就是它 —— 别让文档指回已退役的 examples/images/', () => {
     const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
-    expect(readme).toContain('assets/hero.svg');
+    expect(readme).toContain('(assets/hero.svg)');
     expect(readme).not.toContain('examples/images');
   });
 });
