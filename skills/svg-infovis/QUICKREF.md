@@ -173,6 +173,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 **纵横比只是构图提示, 不是几何真理**(不进 `audit`, 不加门禁码, 不影响退出码):
 
 - `aspect ≈ 1.4 ~ 1.85`(宽高比)只对**横向架构全景图**成立 —— 它说的是"一屏能扫完、又不像条带"。序列图 / 泳道图 / 竖向树 / 单列时间线**都不适用**, 拿它卡那些图只会逼你去凑形状
+- **双面板 × 多行纵向主链天然偏近方形**(aspect ≈ 1.1 常见) —— 这不是门禁、也不是版式错误, 别为凑 1.4–1.85 去拉大白边; 真要变横, 先问版式是不是该换(见 `refs/layout.md` 卡片墙节)
 - 自检写法: 上面那行读数直接给了 `aspect=`(两位小数), 不用自己量; 不在这档就问一句"是因为内容真的这么宽, 还是我把一列拆成了三列"
 
 ## 中文排版: 内核只**测量**, 换行是你的事
@@ -357,7 +358,7 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 
 「动手前」问的是**画什么**; 这里问的是**画完了凭什么说它能交**。逐条过, 别跳 —— 前面全是"怎么画", 这一节是"交之前拿什么自证"。
 
-1. **出口是 `exportScene`, 不是 `tryExport`** —— 迭代用 `tryExport` 拿草稿, 交付换 `exportScene`(不带 `force`), 门禁不过它当场抛 `ExportBlockedError`。产物里带 `data-draft="1"` 就等于没交付。
+1. **出口是 `exportScene`, 不是 `tryExport`** —— 迭代用 `tryExport` 拿草稿, 交付换 `exportScene`(不带 `force`), 门禁不过它当场抛 `ExportBlockedError`。产物里带 `data-draft="1"` 就等于没交付。⚠ 仓外场景模块(`export scene + options`)经 `svginfo run` 走的**就是同一个 fail-closed `exportScene` 出口**(`scripts/runner.ts` 的 `runScene`): 过了 stderr 打 `level=… pass=true draft=false` 即判决, 不过退出码 1 且只给草稿图 —— 不必"再手动换一遍"。
 2. **判决落到了退出码** —— `report.pass === false` 或 `draft` 必须 `process.exitCode = 1`(照 `examples/start/full-chain.ts` 的出口)。图走文件或 stdout、**诊断只走 stderr, 绝不 `2>&1`**; 验尸: `head -c 200` 得是 `<svg` 或 `<?xml`。
 3. **读数板看一眼**(不看图也知道哪条门禁在喊) —— `svginfo inspect <scene.ts> --showcase --metrics`(仓内 `bun run scripts/inspect.ts <scene.ts> --showcase --metrics`)。退出码 `0` 通过 / `1` 门禁不过 / `2` 用法错。诊断四段 + `evidence` 里已经是原始数值, 别手算(`refs/diagnostics.md` 有 25 个码的档位与修法)。
 4. **density 警示逐条过** —— 设计期声明过的跳过; 没声明的问一句"是漏写还是没想到"。⚠ 它**警示不拦出口**, 不是命令(见 `refs/diagnostics.md` 第三节)。

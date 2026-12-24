@@ -31,11 +31,14 @@
 // =====================================================================
 
 import { round1 } from '../geometry/vec.js';
+import { bounds } from '../geometry/box.js';
 import { deriveGroupRect } from '../scene.js';
 import { type AuditLevel, type AuditReport, type Diagnostic, type Scene, audit, labelRect } from './audit.js';
 // `GROUP_FIT_PAD` = 派生框的缺省内边距(与 `cluster_border_clearance` 的门槛同源): 读板上报出这个数,
 // 是为了让"派生框凭什么这么大"在读数里可见 —— 不复制这个数字, 直接用那份常量
-import { GROUP_FIT_PAD } from './cluster.js';
+// `membersBBox` = 声明成员(`contains`)的 rect 并集(与 cluster 门禁同一份口径):
+// 声明框的 `deriveGroupRect` 会短路返回 frame 自身, 不能再拿它当"成员并集"
+import { GROUP_FIT_PAD, membersBBox } from './cluster.js';
 import { textUnits } from './measure.js';
 
 /** 段落开关。缺省除了 `metrics` 全开(metrics 有 47 项, 默认只报条数, 要看再开) */
@@ -210,35 +213,47 @@ export function describeScene(scene: Scene, opts: DescribeOptions = {}): string 
     const groups = scene.groups ?? [];
     out.push('');
     out.push(`## groups (${groups.length})`);
-    out.push('  [frame 未声明 / members ⇒ 框是派生量(成员并集 + pad); declared ⇒ 作者声明, 派生跳过]');
+    out.push('  [frame 未声明 / members ⇒ 框是派生量(成员并集 + pad); declared ⇒ 作者声明, 派生跳过;');
+    out.push('   declared 的成员并集按 contains 成员的 rect 取(不是 frame 自身: deriveGroupRect 对声明框短路返回 frame)]');
     out.push('  [「实际内边距」= 框减成员并集, 正数=框比成员大; 它量的是作者给的留白, 不是判决]');
     if (!groups.length) out.push('  (无)');
     const idW = Math.max(0, ...groups.map((g) => cells(g.id)));
     for (const g of groups.slice(0, maxRows)) {
       const frame = g.frame ?? 'members';
       out.push(`  ${padEndCells(g.id, idW)}  frame=${g.frame ?? '未声明'}  rect ${rect4(g.rect)}${g.label !== undefined ? `  "${oneLine(g.label)}"` : ''}`);
-      // 成员并集 = `deriveGroupRect` 取 `pad: 0`(同一个派生函数, 不另写一份并集算法)
-      const union = deriveGroupRect(scene, g.id, { pad: 0 });
+      // 成员并集:
+      // · 派生框: `deriveGroupRect` 取 `pad: 0`(同一个派生函数, 不另写一份并集算法)
+      // · 声明框: `deriveGroupRect` 会直接返回 frame 自身(声明框不被成员并集覆盖) —— 拿它当
+      //   成员并集正是「成员并集 = frame、实际内边距恒 0」那处失真; 改用 `membersBBox` 按
+      //   `contains` 成员的 rect 取并集(与 cluster 门禁同源, 不另写一份并集算法)
+      const union = frame === 'declared' ? membersBBox(scene, g) : deriveGroupRect(scene, g.id, { pad: 0 });
       if (union) {
         const padL = round1(union.x - g.rect.x);
         const padT = round1(union.y - g.rect.y);
         const padR = round1(g.rect.x + g.rect.w - union.x - union.w);
         const padB = round1(g.rect.y + g.rect.h - union.y - union.h);
-        out.push(`          成员并集(pad 0) ${rect4(union)}  → 实际内边距 左 ${n1(padL)} 上 ${n1(padT)} 右 ${n1(padR)} 下 ${n1(padB)}`);
+        out.push(`          成员并集(pad 0)${frame === 'declared' ? '(声明框: contains 成员 rect 并集)' : ''} ${rect4(union)}  → 实际内边距 左 ${n1(padL)} 上 ${n1(padT)} 右 ${n1(padR)} 下 ${n1(padB)}`);
       } else {
-        out.push('          成员并集(pad 0) 无成员可算(未声明 contains 且几何上没装住任何节点)');
+        out.push(frame === 'declared'
+          ? '          成员并集(pad 0) 无成员可算(声明框须声明 contains; 不从几何反推)'
+          : '          成员并集(pad 0) 无成员可算(未声明 contains 且几何上没装住任何节点)');
       }
-      // 派生框: 与门禁同源(`deriveGroupRect`, 缺省 pad = `GROUP_FIT_PAD`)
-      const derived = deriveGroupRect(scene, g.id);
       if (frame === 'declared') {
-        out.push(`          frame=declared: 派生跳过(作者声明的框不许被成员并集覆盖)${derived ? `; 若强行派生会算成 ${rect4(derived)}` : ''}`);
-      } else if (derived) {
-        // `frame` 是派生口径而 rect 不等于派生值 ⇒ 这个框是手写的(实测里绝大多数场景如此)。
-        // 只标事实 "(≠ 上一行)", 不说它错 —— 框该不该等于派生值是可讨论的, 归 `frameBudget` 那一项
-        const handWritten = rect4(derived) !== rect4(g.rect);
-        out.push(`          derived(pad ${n1(GROUP_FIT_PAD)}) ${rect4(derived)}${handWritten ? '   (≠ 上一行: 手写的 rect 未走派生)' : ''}`);
+        // 「若强行派生」也得按 contains 成员并集 + `GROUP_FIT_PAD` 算 —— `deriveGroupRect` 对声明框
+        // 一律返回 frame 自身, 直接印它会印成"强行派生 = frame 自己"的假读数
+        const forced = union ? bounds([union], { pad: GROUP_FIT_PAD }) : null;
+        out.push(`          frame=declared: 派生跳过(作者声明的框不许被成员并集覆盖)${forced ? `; 若强行派生会算成 ${rect4(forced)}` : ''}`);
       } else {
-        out.push(`          derived(pad ${n1(GROUP_FIT_PAD)}) 无成员可派生`);
+        // 派生框: 与门禁同源(`deriveGroupRect`, 缺省 pad = `GROUP_FIT_PAD`)
+        const derived = deriveGroupRect(scene, g.id);
+        if (derived) {
+          // `frame` 是派生口径而 rect 不等于派生值 ⇒ 这个框是手写的(实测里绝大多数场景如此)。
+          // 只标事实 "(≠ 上一行)", 不说它错 —— 框该不该等于派生值是可讨论的, 归 `frameBudget` 那一项
+          const handWritten = rect4(derived) !== rect4(g.rect);
+          out.push(`          derived(pad ${n1(GROUP_FIT_PAD)}) ${rect4(derived)}${handWritten ? '   (≠ 上一行: 手写的 rect 未走派生)' : ''}`);
+        } else {
+          out.push(`          derived(pad ${n1(GROUP_FIT_PAD)}) 无成员可派生`);
+        }
       }
       if (g.labelRect) out.push(`          labelRect ${rect4(g.labelRect)}`);
       if (g.contains) out.push(`          成员声明 ${g.contains.length}: ${g.contains.join(' ')}`);

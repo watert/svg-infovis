@@ -61,7 +61,9 @@ date: 2026-12-01T18:40:00+08:00
 | `maxWidth` | ✅ | 根宽预算(正数); 自然总宽 > 它 → `ok:false` 结构化诊断, 不截断 |
 | `chrome` | | 声明式页眉 / 页脚 `{ title, sub?, footer?: string \| string[] }`(见下节); 不声明 = 坐标 / 输出 / 字节同旧版 |
 | `level` | | 审计档位(决定 `nodeFit` 内边距档), 缺省 `'showcase'` |
-| `margin` / `panelPad` / `panelGap` / `colGap` / `rowGap` / `minCardW` / `minCardH` | | 版式旋钮, 缺省全在 `PANELS_DEFAULTS`(数值见 `QUICKREF.md` 缺省值表) |
+| `margin` / `panelPad` / `panelGap` / `colGap` / `rowGap` / `minCardW` / `minCardH` | | 版式旋钮, 缺省全在 `PANELS_DEFAULTS`(数值见下) |
+
+- **缺省值**(`PANELS_DEFAULTS`, 与 `QUICKREF.md` 缺省值表同名行同源): 画布留白 **24** · 面板内距 **24**(= `BORDER_CLEARANCE`) · 面板走廊 **28** · 栏缝 **14** · 行缝 **32** · 卡宽下限 **96** · 卡高下限 **76**(px)。
 
 面板 / 栏 / 行 / 卡四层:
 
@@ -105,6 +107,16 @@ date: 2026-12-01T18:40:00+08:00
 
 - **`plan.panels[].labelRect` 是标题盒 `Rect | null`, 不是字符串**; `SceneGroup.label` 用 `PanelSpec.label` 文案, `labelRect` 直接喂 `SceneGroup.labelRect`, `members` 喂 `SceneGroup.contains`。
 - **`corridors` 只是坐标读数**: 布局器不自动路由边 / 不选端口; 跨栏边由作者用 `routeOrthogonal` 显式 `via` —— 单条取 `corridor.cx` / `cy`; 同一走廊多条边交给 `routeCorridor`(见下节)按 `corridor.rect` 自动分 lane, 配方见 `recipes.md` §15。
+
+### 卡片墙交付自检(读本节 + `templates/panels.ts` 就够)
+
+`layoutPanels` 排完只是**几何**; 交付前过一遍这几条(与 `QUICKREF.md`「交付前验收」同一条底线, 这里只列卡片墙特有的是非):
+
+1. **先看读数再出图**: `svginfo inspect <scene.ts> --fit --showcase --metrics`(仓内 `bun run scripts/inspect.ts <scene.ts> --fit --showcase --metrics`)。超预算由 `layoutPanels` 返回 `{ ok:false }` 结构化诊断(`panel_width_over_budget` / `panel_chrome_over_budget`, 点名卡 / 面板 / 栏 + 超出 px) —— 直接 throw 或按 `supportedFixes` 收文案, 别截断、别手算。交付出口是 `svginfo run <scene.ts>`(仓外场景 `export scene + options` 走 fail-closed `exportScene`; 过了 stderr 打 `level=… pass=true draft=false`, 不过 exit 1 只给草稿图)。
+2. **声明框接线**: `frame:'declared'` 的面板 → `SceneGroup { frame:'declared', rect: plan.frames[id], label: 文案, labelRect: plan.panels[i].labelRect, contains: plan.panels[i].members }`; ⚠ `labelRect` 是 `Rect | null`(不是标题字符串, 别传给 `SceneGroup.label`)。读数板里声明框的「成员并集」按 `contains` 成员的 rect 取, 不是 frame 自身。
+3. **双面板 × N 行 = N 条 `mixed_cluster_row` warning**: 左右两面板**并排**跨同样几层, density 会在**每个水平层**报 1 条(3 行 = 3 条)。它是 **warning, 不进 fail-closed**(不改退出码); 设计确认后当**版式白名单**写进文件头即可 —— 先例 `templates/panels.ts` 与 `examples/gallery/infographic-panels.ts`(判据 `test/panels-layout.test.ts` / `test/route-corridor.test.ts` 钉死只剩这几条)。别为消 warning 拆版式。
+4. **短水平走廊的标签是观感权衡**: `colGap` 窄(如 70px)时 4 字中文标签遮罩(~60px)会吃掉横线大半 —— 门禁全绿也不管(标签遮罩不进净空门禁)。可把标签缩到 2–3 字, 或把走廊余量让给 `colGap` / `panelGap`。
+5. **纵横比不是门禁**: `QUICKREF.md` 的 1.4–1.85 建议面向横向全景图; 双面板 × 多行纵向主链天然偏近方形(~1.1), 别为凑比例拉白边。
 
 ## 多边跨栏走廊 `routeCorridor`(契约与读数)
 

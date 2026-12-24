@@ -24,7 +24,7 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 
 | 要画什么 | 只读这 1–2 份 |
 |---|---|
-| 卡片墙 / 双栏架构图(`layoutPanels`) | 仓内 `templates/panels.ts` + [`refs/layout.md`](./refs/layout.md) 的「多栏卡片墙 `layoutPanels`」节 |
+| 卡片墙 / 双栏架构图(`layoutPanels`) | 仓内 `templates/panels.ts` + [`refs/layout.md`](./refs/layout.md) 的「多栏卡片墙 `layoutPanels`」节(**含 `PANELS_DEFAULTS` 缺省值与卡片墙交付自检, 2 份即可交付**); 通用底线另见 [`QUICKREF.md`](./QUICKREF.md) 的「缺省值表」`PANELS_DEFAULTS` 行与「交付前验收」 |
 | 流程 / 时序 | 仓内 `templates/sequence.ts` + [`QUICKREF.md`](./QUICKREF.md)(缺省值表) |
 | 分层带 / 泳道 | 仓内 `templates/layered.ts` + [`QUICKREF.md`](./QUICKREF.md) |
 | 状态机 / 阶段带 | 仓内 `templates/lifecycle.ts` + [`QUICKREF.md`](./QUICKREF.md) |
@@ -114,7 +114,7 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 - 读者看到的大小是根 `<svg>` 的 `width`。经验档 ≤900, 细则在 QUICKREF「交付尺寸」。
 - 读数板退出码 0 通过 / 1 门禁不过 / 2 用法错。别自己 dump rect。
 
-交付前把 `tryExport` 换成 `exportScene`(不带 `force`)。迭代用 `tryExport`: 不过也给草稿, `draft === true` 就不能当交付。诊断日志带上 `evidence`, 不要只打 `code` 和 `message`。
+交付前把 `tryExport` 换成 `exportScene`(不带 `force`)。迭代用 `tryExport`: 不过也给草稿, `draft === true` 就不能当交付。⚠ 仓外场景模块(`export scene + options`)交给 `svginfo run` 时**不必换** —— `runner.runScene` 走的就是同一个 fail-closed `exportScene`: 过了 stderr 的 `level=… pass=true draft=false` 即判决, 不过 exit 1 且只给带 `data-draft="1"` 的草稿。诊断日志带上 `evidence`, 不要只打 `code` 和 `message`。
 
 **交之前逐条过 [`QUICKREF.md`](./QUICKREF.md) 的「交付前验收」** —— 那份清单是"拿什么自证"的地方(退出码 / 读数板 / density 警示 / 栅格化 / 尺寸 / 门禁审不到的)。骨架只有一句: **三种"完成"互不蕴含** —— `audit` 全绿只管几何, 栅格化看一眼不等于评审过, 好不好看只有人能判。别把"门禁全绿"说成"图没问题"。
 
@@ -125,7 +125,7 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 1. **先锁纯拓扑与文案宽预算** —— 谁在图上 / 谁连谁 / 每块文案多宽, 用 `measureText` / `nodeFit` **探一次收口**(1 次探针, 不碰坐标), 先不写任何 x/y。**用 `layoutPanels` 时不必另写 `bun -e` 探针脚本** —— 直接写纯场景模块, 跑 `svginfo inspect <file> --fit --showcase`: 盒宽由 `nodeFit` 反算, 超预算由 `layoutPanels` 结构化诊断点名, 尺寸读数与诊断一步回来。
 2. **套模板 / 相对布局速出首版骨架** —— 有现成骨架就用 `templates/*`; 没有就用 `pack` / `rightOf` / `below` / `routeOrthogonal` 等相对摆放落位。**严禁在思考里手算完整像素表** —— 那是代码的活, 手算必然返工。
 3. **用读数板按 `evidence` 修几何** —— `svginfo inspect <scene.ts> --fit --showcase --metrics` 吐出精确坐标与诊断原始数值, 照着逐条改; 迭代出图用 `tryExport`。
-4. **栅格化视觉验收后切出口** —— 先 `svg2png` 看一眼(几何过了 ≠ 好看 / 读得懂), 确认后才把 `tryExport` 换成 `exportScene`(不带 `force`)交付。
+4. **栅格化视觉验收后切出口** —— 先 `svg2png` 看一眼(几何过了 ≠ 好看 / 读得懂), 确认后才把 `tryExport` 换成 `exportScene`(不带 `force`)交付。⚠ 仓外场景模块(`export scene + options`)经 `svginfo run` 本来就是 fail-closed `exportScene`(`runner.runScene`), 不用切 —— stderr 的 `level=… pass=true draft=false` 与退出码就是判决。
 
 ## 出口
 

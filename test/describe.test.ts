@@ -127,6 +127,41 @@ describe('describeScene · 几何可见(本刀存在的理由)', () => {
     expect(text).toContain('若强行派生会算成');
   });
 
+  it('frame=declared 含内缩成员: 成员并集按 contains 成员 rect 取(不是 frame 自身), 内边距=真实留白', () => {
+    // 复现 issue 5 的失真读数: 双面板 declared frame(x=17 w=315), 卡片内缩 24 但旧输出是
+    // 「成员并集 = frame 自身 / 实际内边距 左0 上0 右0 下0」—— 根因是 deriveGroupRect 对声明框短路
+    const scene: Scene = {
+      width: 360, height: 300,
+      nodes: [
+        { id: 'a', rect: rect(41, 65, 120, 60), label: 'A' },
+        { id: 'b', rect: rect(190, 65, 118, 60), label: 'B' },
+      ],
+      edges: [],
+      groups: [{ id: 'g', rect: rect(17, 41, 315, 108), frame: 'declared', label: '面板', contains: ['a', 'b'] }],
+    };
+    const text = describeScene(scene);
+    // 成员并集 = a ∪ b: x 41..308, y 65..125
+    expect(text).toContain('成员并集(pad 0)(声明框: contains 成员 rect 并集) x     41 y     65 w    267 h     60');
+    expect(text).toContain('实际内边距 左 24 上 24 右 24 下 24');
+    // 反例锚点: 旧输出把 frame 自身印成成员并集(并配四边 0)
+    expect(text).not.toContain('成员并集(pad 0)(声明框: contains 成员 rect 并集) x     17 y     41 w    315 h    108');
+    expect(text).not.toContain('实际内边距 左 0 上 0 右 0 下 0');
+    // 「若强行派生」按成员并集 + GROUP_FIT_PAD(28) 算, 不是 frame 自身(41-28=13 / 267+56=323 / 60+56=116)
+    expect(text).toContain('若强行派生会算成 x     13 y     37 w    323 h    116');
+  });
+
+  it('frame=declared 但没声明 contains: 不把 frame 自身冒充成员并集(无成员可算)', () => {
+    const scene: Scene = {
+      width: 600, height: 400,
+      nodes: [{ id: 'a', rect: rect(60, 60, 100, 40), label: 'A' }],
+      edges: [],
+      groups: [{ id: 'g', rect: rect(0, 0, 600, 400), frame: 'declared' }],
+    };
+    const text = describeScene(scene);
+    expect(text).toContain('无成员可算(声明框须声明 contains; 不从几何反推)');
+    expect(text).not.toContain('实际内边距 左 0 上 0 右 0 下 0');
+  });
+
   it('labels / texts: 没 text 的占位必须自己说出来(不上屏的事不许静默)', () => {
     const scene: Scene = {
       width: 600, height: 400,

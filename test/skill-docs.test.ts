@@ -41,6 +41,7 @@ const ROOT = join(import.meta.dir, '..');
 const DOC = join(ROOT, 'skills/svg-infovis/refs/diagnostics.md');
 const QUICKREF = join(ROOT, 'skills/svg-infovis/QUICKREF.md');
 const SKILL = join(ROOT, 'skills/svg-infovis/SKILL.md');
+const LAYOUT = join(ROOT, 'skills/svg-infovis/refs/layout.md');
 const REFS_DIR = join(ROOT, 'skills/svg-infovis/refs');
 
 /**
@@ -207,6 +208,15 @@ describe('skill 正文 · 与源码对账', () => {
     expect(parseValueCell(cell), '真表那一格没抽出 STUB_MIN').toEqual([STUB_MIN]);
     // 模拟作者手滑改错表里的数 —— 这条判据必须能抓住它, 否则它只是绿的摆设
     expect(parseValueCell(cell.replace('10', '12'))).not.toEqual([STUB_MIN]);
+  });
+
+  it('layout.md 的 PANELS_DEFAULTS 缺省值(最小阅读包内联那份)也与源码同源', () => {
+    // issue 5: 卡片墙最小阅读包(模板 + layout.md)要 2 份自足, layout.md 因此内联一份
+    // PANELS_DEFAULTS —— 但它仍是第二处会漂的数字, 逐值对账钉死
+    const line = readFileSync(LAYOUT, 'utf8').split('\n').find((l) => l.includes('PANELS_DEFAULTS') && l.includes('画布留白'));
+    expect(line, 'layout.md 的 layoutPanels 节里找不到 PANELS_DEFAULTS 缺省值行').toBeDefined();
+    const values = [...line!.matchAll(/\*\*([\d.]+)\*\*/g)].map((m) => Number(m[1]));
+    expect(values, 'layout.md 内联的 PANELS_DEFAULTS 值与 src/knives/panels.ts 对不上').toEqual(Object.values(PANELS_DEFAULTS));
   });
 
   // ── 第三组: QUICKREF「主题色速查」与 THEMES 逐色对账(260201) ──────────────
