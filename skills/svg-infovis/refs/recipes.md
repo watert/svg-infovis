@@ -518,34 +518,43 @@ quadrantShape({ rect: plot, cols: 2, rows: 2, rules: { arrows: true },
 **门禁档**: 不过门禁(描述符层直出, 与 `infograph/*` 同档: 分区框架与格里卡片都是压在版式上的墨迹,
 没有可审计的拓扑)。标题块若改走 scene, 那部分照常过门禁。
 
-### 15. 多条跨栏边: 用 `plan.corridors` 分 lane(多栏卡片墙配套)
+### 15. 多条跨栏边: 用 `routeCorridor` 分 lane(多栏卡片墙配套)
 
 **适用**: 用 `layoutPanels` 排多栏卡片墙, 同一条面板走廊(`plan.corridors` 里 `scope:'panel'`)要走 **N 条**跨栏边。
 只给 1 条边时取 `corridor.cx` 即可; 多条边**不能全用 `cx`** —— 竖段共线会报 `edge_overlap`(error), 各自贴同一条 y 的横段也会共线。
+**多条边直接交给 core 的 `routeCorridor`**(`@watert/svg-infovis/knives/corridor`): 作者仍显式声明每条边与目标 corridor, 函数只算确定性几何(lane / 端口 `t` / 标签落位), 不猜走廊 / 不猜拓扑。
 
-**可抄配方**(`CROSS` 是作者声明的跨栏边表, 每条给 `from` / `to` 节点 id 与可选标签):
+**可抄配方**(`CROSS` 是作者声明的跨栏边表, 每条给 `{ id, from, to, label?, tone?, dash? }`):
 
 ```ts
+import { routeCorridor } from '@watert/svg-infovis/knives/corridor';
+
 const gap = plan.corridors.find((c) => c.scope === 'panel' && c.from === 'left' && c.to === 'right')!;
-const N = CROSS.length;
-// ① 两侧留安全边距: 竖段离面板框线要 > BORDER_RUN_GAP(cluster 的沿框线门禁), 这里取 12 留余量;
-//    走廊不够宽时调大 spec.panelGap, 别把 lane 挤进框线 6px 内
-const inset = 12;
-const usable = gap.rect.w - 2 * inset;
-// ② 均分 lane: N=1 走走廊中轴; N>1 时首尾贴两侧安全线、其余等距; 间距小于 PARALLEL_GAP_MAX 会报近平行 warning
-const laneX = (i: number) => gap.rect.x + inset + (N === 1 ? usable / 2 : (i * usable) / (N - 1));
-// ③ 每条边的横段 y 取自己两端盒的 cy(不同行的边自然错层); 同源同目标的 y 重合时给不同端口 t 错开
-CROSS.forEach((e, i) => {
-  const lx = laneX(i);
-  link(e.id, e.from, 'right', e.to, 'left', {
-    via: [{ x: lx, y: cy(e.from) }, { x: lx, y: cy(e.to) }],
-    label: e.label,
-  });
-});
+const CROSS = [
+  { id: 'cup-delivery', from: 'cup', to: 'delivery', label: '杯测排单', tone: 'blue' as const },
+  { id: 'open', from: 'stick', to: 'order', label: '开放预订', tone: 'amber' as const },
+  { id: 'hold-return', from: 'hold', to: 'return', label: '空罐回收', tone: 'violet' as const },
+];
+const routed = routeCorridor({ corridor: gap, cards: plan.cards, edges: CROSS, level: 'showcase' });
+if (!routed.ok) throw new Error(routed.diagnostics.map((d) => d.message).join('\n'));   // 空间不足 → 调大 panelGap
+for (const r of routed.plan.routes) {
+  edges.push({ id: r.id, from: r.from, to: r.to, points: r.points, tone: r.tone });
+}
+labels.push(...routed.plan.labels);   // 已按 edgeLabel / labelBoxSize 口径落位, 可直接进 scene.labels
 ```
 
-**要点**
+**它替你算掉的**(都是手算容易翻车的):
 
-- **`inset` 不能太小**: `cluster.ts` 有"边沿组框线跑"的门禁(`BORDER_RUN_GAP` = 6px, 垂距 `< 6px` 且投影重叠够长就报 `cluster_border_clearance`); 走廊窄时先把 `panelGap` 调大(面板走廊缺省 28 只够 1 条中轴或 2 条窄 lane), 再算 lane。
-- **横段也要错层**: 两条边的竖段在不同 lane 的 x, 但横段都落在 `cy(from)` / `cy(to)`; 若两条边从**同一张源卡**出或进**同一个目标卡**, 它们的横段 y 相同且 x 区间重叠 → 还是 `edge_overlap`(共线)。修法: 给这两条边不同端口的 `t` 让横段错开, 或让它们从不同的卡出。
-- **十字交叉不进门禁, 共线重叠才拦**: 竖 lane 与另一条边的横段只是交叉(不同轴)不算重叠; `edge_overlap` 抓的是同轴重叠(共线重叠 ≥ `OVERLAP_MIN` 是 error, 近平行垂距 < `PARALLEL_GAP_MAX` 是 warning)。
+- **同行直连**: 两端端口 y 对齐 → 0 折弯直线, 不占 lane。
+- **跨行分 lane**: 按 `LANE_STEP_MIN`(15px)在 `corridor.rect` 内分配独立竖向 lane; 按 `(from 端口 y, to 端口 y, id)` 升序从左到右排布, 减少交叉; 两侧留安全边距(≥ `LANE_STEP_MIN / 2`, 且 ≥ 标签遮罩半高)。
+- **共享端行错开 `t`**: 同一端行 y(含不同卡片)的端口居中摊开, 相邻偏移差 `LANE_STEP_MIN`; 同一条边两端在同一行时共用偏移(保持直线)。横段不再共线 → 消除 `edge_overlap`。
+- **标签落位**: 复用 `edgeLabel` / `labelBoxSize` 同一份口径。竖线段上的标签**显式旋转 -90°**(`labelAngle` 对竖线的归一化口径), 遮罩横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压两侧面板竖框线; 直线边标签横排落走廊中轴。⚠ `edgeLabel` 缺省落位是折线中点 + 横排, 竖线段上直接用它会让遮罩横跨走廊、压断框线。
+- **空间不足 fail-closed**: 返回 `{ ok:false, plan:null, diagnostics }`(诊断码 `corridor_lane_overflow` / `corridor_label_overflow` / `corridor_port_overflow` / `corridor_route_infeasible`), 提示调大 `panelGap`(或栏间 `colGap`), 不静默硬塞。
+
+**为什么**(手写配方时代踩出来的三条, 现在由 `routeCorridor` 守住):
+
+- **`inset` 不能太小**: `cluster.ts` 有"边沿组框线跑"的门禁(`BORDER_RUN_GAP` = 6px, 垂距 `< 6px` 且投影重叠够长就报 `cluster_border_clearance`); 走廊窄时先把 `panelGap` 调大(面板走廊缺省 28 只够 1 条中轴, 2 条 lane 至少要 30px), 再算 lane。
+- **横段也要错层**: 两条边的竖段在不同 lane 的 x, 但横段都落在 `cy(from)` / `cy(to)`; 若两条边从**同一张源卡**出、进**同一个目标卡**, 或只是共享同一端行 y(哪怕卡片不同), 它们的横段 y 相同且 x 区间重叠 → 还是 `edge_overlap`(共线)。`routeCorridor` 按端行 y 分组错开端口 `t` 就是为了彻底消掉这一档。
+- **十字交叉不进门禁, 共线重叠才拦**: 竖 lane 与另一条边的横段只是交叉(不同轴)不算重叠; `edge_overlap` 抓的是同轴重叠(共线重叠 ≥ `OVERLAP_MIN` 是 error, 近平行垂距 < `PARALLEL_GAP_MAX` 是 warning)。所以 lane 排布只需保证同轴段不共线, 不必为了"看起来交叉"去绕路。
+
+**手工兜底**(只在 `routeCorridor` 覆盖不到的非标准走廊 / 横向走廊时用): 单条边取 `corridor.cx` 喂 `routeOrthogonal` 的 `via`; 多条边按 `corridor.rect` 均分 lane(两侧留安全边距, 横段错层), 并自己处理共享端行 `t` 错开。标准多栏卡片墙不要手算 —— 用 `routeCorridor`。

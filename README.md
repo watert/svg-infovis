@@ -45,7 +45,7 @@ import { nodeFit } from '@watert/svg-infovis/knives/fit';       // 子路径即 
 - `geometry/` —— 纯函数几何: 向量 · 圆角路径逐角解算 · 几何谓词 · 端口与盒 · 均匀格子 · 行 / 列摆放
 - `shapes/` —— props → descriptor: 节点三形态 · 边与标签 · 组框 · 行内标记上屏 · 图标槽 · 大数字块 · 徽章 · 标题梯级 · 象限分区(四象限 / 九宫格)
 - `descriptor/` `serialize/` —— 纯数据描述符 → SVG 字符串(唯一字符串出口, 字节确定的地基); 含声明式动效 `animate()` / `style()`(SMIL 与内嵌 `<style>`, 零 JS, 产物仍是静态字节 —— 缓动词表 `EASING_SPLINES`)
-- `knives/` —— 构建期推导与判决: 正交路由 · 成对连线 · 分叉/汇合的共干走线(脊柱) · 门禁审计(二十项 / 两档阈值) · 盒宽反算 · 多栏卡片墙布局(`layoutPanels(PanelsSpec) → { ok, plan|diagnostics }`; plan 读 `cards / frames / panels / columns / rows / corridors`, 面板 `panels[].labelRect` 是标题盒 Rect) · 约束账本
+- `knives/` —— 构建期推导与判决: 正交路由 · 成对连线 · 分叉/汇合的共干走线(脊柱) · 门禁审计(二十项 / 两档阈值) · 盒宽反算 · 多栏卡片墙布局(`layoutPanels(PanelsSpec) → { ok, plan|diagnostics }`; plan 读 `cards / frames / panels / columns / rows / corridors`, 面板 `panels[].labelRect` 是标题盒 Rect) · 多边跨栏走廊路由(`routeCorridor(CorridorRouteSpec) → { ok, plan|diagnostics }`: 显式边 + 目标 corridor → lane / 端口 t / 标签落位) · 约束账本
 - `blocks/` —— 带数值语义的组合块(单值进度条 / 图标阵列); 独立子路径, 刻意不进 barrel
 - `scene/` `export/` —— scene 构造与出口: `tryExport`(迭代回路, 永不抛) · `exportScene`(fail-closed 交付)
 - `theme/` `guard/` `runtime/` `icons/` `embed/` —— 主题 · 入参守卫 · 入口判定 · 窄图标解析 · 外来 SVG 嵌入
