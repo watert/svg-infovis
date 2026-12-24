@@ -1,6 +1,6 @@
 ---
 name: svg-infovis
-description: "何时用 / 怎么用 svg-infovis 画结构图: 写一段 TS 调 core 的 shape / route / audit, bun 直跑出 SVG, scripts/svg2png.sh 本地栅格化验证(毫秒级, 不用开浏览器)。当用户要画或改流程 / 时序 / 架构图、要在文档或 deck 里嵌 SVG 配图、要检查图的几何质量(正交 / 净空 / 标签压线 / 节点重叠)、要画图标 + 说明卡片的本体图 / 关系图(图标走 lucide-static)、要画四象限 / SWOT / 九宫格这类分区图、或要改内核本身时使用。画图先读 QUICKREF(起手 / 缺省值 / 选型 / 验收); 踩过的坑 refs/pitfalls.md; 样式字段与签名 refs/styling.md; 摆位机械 refs/layout.md; 要动才读 refs/motion.md; 图型骨架 refs/recipes.md; 三层入口与 Scene 契约 refs/contract.md; 七张参考图(图 + 代码)在 examples/; API 一览 README.md。"
+description: "何时用 / 怎么用 svg-infovis 画结构图: 写一段 TS 调 core 的 shape / route / audit, bun 直跑出 SVG, scripts/svg2png.sh 本地栅格化验证(毫秒级, 不用开浏览器)。当用户要画或改流程 / 时序 / 架构图、要在文档或 deck 里嵌 SVG 配图、要检查图的几何质量(正交 / 净空 / 标签压线 / 节点重叠)、要画图标 + 说明卡片的本体图 / 关系图(图标走 lucide-static)、要画四象限 / SWOT / 九宫格这类分区图、或要改内核本身时使用。画图先读 QUICKREF(起手 / 缺省值 / 选型 / 验收); 踩过的坑 refs/pitfalls.md; 样式字段与签名 refs/styling.md; 摆位机械 refs/layout.md; 要动才读 refs/motion.md; 图型骨架 refs/recipes.md; 三层入口与 Scene 契约 refs/contract.md; 八张参考图(图 + 代码)在 examples/; API 一览 README.md。"
 tags: [svg-infovis, svg, diagram, geometry, layout, bun]
 date: 2026-09-26T23:50:00+08:00
 ---
@@ -9,7 +9,7 @@ date: 2026-09-26T23:50:00+08:00
 
 README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该拿它画图、画图时守什么**。
 
-**本 skill 自带什么**: 本文件 + `QUICKREF.md` + `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` + `examples/`(七张参考图 + 各自的源码副本) —— 下面就写这些相对路径, 它们与 `SKILL.md` 同装在一个目录里(仓内真身在 `skills/svg-infovis/`)。
+**本 skill 自带什么**: 本文件 + `QUICKREF.md` + `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` + `examples/`(八张参考图 + 各自的源码副本) —— 下面就写这些相对路径, 它们与 `SKILL.md` 同装在一个目录里(仓内真身在 `skills/svg-infovis/`)。
 **每层的受众分得开**: 本 skill 只装"画图现场用得上"的; 分层契约 / **内核**设计意图 / 公共面(改内核与发布才用)在**仓内 `docs/internals/`**, 不随 skill 也不进 npm 包 —— 下表凡标"仓内"的都属后者。
 **运行时优先 bun**: 场景文件是 `.ts`, `bun run scene.ts` 直跑零配置; 没有 bun 时 `svginfo` 退回 node ≥22.6 的类型剥离, 产物逐字节相同。
 
@@ -42,7 +42,7 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 | **第一张图 / 拿不准怎么起手** | [`QUICKREF.md`](./QUICKREF.md) — 起手代码、缺省值、误用、动手前的问题。**数字只在那张缺省值表** |
 | **想知道 API 的协议与意图**(三层入口怎么选、`Scene` 逐字段、出口三件套、为什么这么切) | [`refs/contract.md`](./refs/contract.md) —— 作者契约。签名的单一来源仍是源码 / 包内 `.d.ts` |
 | **报出一条诊断, 不知这个码什么意思 / 要不要紧 / 往哪修** | [`refs/diagnostics.md`](./refs/diagnostics.md) —— **24 个门禁码全表**(按档位 / 含义 / 修法), 外加不进门禁的四族 |
-| **想先看一张真图长什么样** | [`examples/`](./examples/README.md) —— 七张参考图 + 源码副本(序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图), 配上读 |
+| **想先看一张真图长什么样** | [`examples/`](./examples/README.md) —— 八张参考图 + 源码副本(序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图 / 纯缺省观感), 配上读 |
 | **图看着不对劲(门禁全绿但丑 / 门禁报了个看不懂的 code / 想少返工一次)** | [`refs/pitfalls.md`](./refs/pitfalls.md) —— 56 条实测翻车: 症状在左、正解在中、代价在右。**它不是风格建议, 是账单** |
 | **要写单点例外(这一格换个色 / 这条边虚线)** | [`refs/styling.md`](./refs/styling.md) —— `nodeStyles` / `edgeStyles` / `groupStyles` 三张独立字段表 + `headingShape` / `textNote` / `edgeLabel` / `groupShape` 四个入口 |
 | **要摆盒子 / 差了几像素说不清哪个边距写反 / 多栏卡片墙 `layoutPanels` 字段契约** | [`refs/layout.md`](./refs/layout.md) —— `grid` 还是 `pack`、九点锚名、`offset` / `pad` / `expandRect` 三套方向、`bounds()` 声明 vs `fitGroupFrames` 派生, 以及 `layoutPanels` 的 `PanelsSpec` / `PanelsPlan` / `PanelCorridor` 字段契约 |
@@ -95,7 +95,7 @@ if (draft || !report.pass) process.exitCode = 1;                          // 判
 | ③ **只装了本 skill** | 这十一份(`SKILL.md` / `QUICKREF.md` / `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` / `examples/`) | **什么都没有** —— skill 里没有可跑的代码 | 先按②装包拿到 API, 再照 QUICKREF 起手 |
 
 - ②③ 手上**没有** `examples/` 与 `test/`(不在包内), 所以文档里凡是 `bun run examples/…` 的示例命令都别照打 —— 它们是①的路径。
-- ③ 想看"一张真图长什么样"就看 [`examples/`](./examples/README.md): 七张 PNG + 各自的源码副本(读本, 不可直接跑; 换算见那份 README)。
+- ③ 想看"一张真图长什么样"就看 [`examples/`](./examples/README.md): 八张 PNG + 各自的源码副本(读本, 不可直接跑; 换算见那份 README)。
 - `templates/` 比较特殊: 源码**随包发**(能读), 但**没有包名子路径** —— 起手走 `svginfo new <name>`。
 
 **一条链跑到底**(每个示例都是这个形状; ② 把那两条 `bun run` 换成 `svginfo run` / `svginfo inspect`):
@@ -209,7 +209,7 @@ svginfo inspect my-scene.ts --showcase --metrics
 
 ## 目录
 
-**本 skill = 这七项**(仓内 `skills/svg-infovis/`; 也可 `npx skills add watert/svg-infovis` 装进任何认 skill 的 agent):
+**本 skill = 这八项**(仓内 `skills/svg-infovis/`; 也可 `npx skills add watert/svg-infovis` 装进任何认 skill 的 agent):
 
 ```
 SKILL.md          本文件 —— 何时用 / 怎么用 / 操作禁令
@@ -222,7 +222,7 @@ refs/styling.md         样式字段与高频签名 —— nodeStyles/edgeStyles
 refs/layout.md          摆位机械 —— grid/pack 判据 / 九点锚 / 三套边距 / 框从哪来 / layoutPanels 契约
 refs/motion.md          声明式动效 —— 要动才读, 静态出图用不上
 refs/aesthetics.md      美学评估草案(含目标函数选边), 不是操作手册
-examples/               七张参考图 + 各自的源码副本(序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图)
+examples/               八张参考图 + 各自的源码副本(序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图 / 纯缺省观感)
 ```
 
 **改内核 / 发布用得上的**(仓内 `docs/internals/`, 不随 skill 也不进 npm 包): `policies.md` 纪律全表 13 条 · `layering.md` 分层契约 · `principles.md` 意图与事故出处 · `public-api.md` 公共面与破坏性改动 SOP · `architecture.md` 演进史存档。

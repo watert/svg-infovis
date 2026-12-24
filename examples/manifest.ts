@@ -90,6 +90,9 @@ export const EXAMPLES: ExampleEntry[] = [
     what: '四象限: 内容反算格位 → 密铺四格 + 带轴十字(四端箭头) + 逐行/逐列极标签, 全程一个手写坐标都没有(quadrantShape 的 2×2 形态)' },
   { key: 'dnd-alignment', group: 'gallery', file: 'examples/gallery/dnd-alignment.ts',
     what: '九宫格: 同一件 quadrantShape 的 3×3 形态 —— 井字 + 外框 + 逐格行列头; 箭头在这里打不开(3×3 没有中轴线, 开了当场抛), 方向感靠行列头说' },
+  // 261224 issue 4: 纯缺省观感参考图(零样式覆盖 = 用户默认拿到的那张; 同时是 skill 参考图基线)
+  { key: 'default-light', group: 'gallery', file: 'examples/gallery/default-light.ts',
+    what: '纯缺省观感: THEMES.light 缺省 + showcase + fit, 3 节点 + 带组标题的派生组框 + 2 条边(一条中文标签)+ 一条旁注, 全图零样式覆盖' },
   // v0.2 排版层(260925): 三件 shapes 排版件 + 两件 blocks —— 五张都是描述符层直出
   // (拼 `svg()` 出图, 不过门禁: 它们画的是压在版式上的墨迹, 没有可审计的拓扑)
   { key: 'stat', group: 'gallery', file: 'examples/infograph/stat.ts',

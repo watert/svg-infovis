@@ -15,6 +15,7 @@
 //
 // 走**描述符层**(直出 descriptor, 不经 scene / 不过门禁), 与 `infograph/*` 五件同档:
 // 象限框架与格里卡片都是"压在版式上的墨迹", 没有可审计的拓扑(轴线不是关系边, 不与谁相连)。
+// 画布底层走 `canvasLayer`(主题画布色, 排在 content 第一位) —— 缺它会导出透明底。
 // 要看走门禁的主路径读 `start/full-chain.ts`。
 // =====================================================================
 
@@ -27,7 +28,7 @@ import { nodeShape } from '../../src/shapes/node';
 import { QUADRANT_LAYOUT, quadrantGeometry, quadrantShape } from '../../src/shapes/quadrant';
 import { nodeFit } from '../../src/knives/fit';
 import { measureText } from '../../src/knives/measure';
-import { type Tone, THEMES } from '../../src/theme';
+import { type Tone, canvasLayer, THEMES } from '../../src/theme';
 import { isMainModule } from '../../src/runtime';
 
 // --- 作者决策: 内容 + 几个版式常量 ------------------------------------------
@@ -116,7 +117,11 @@ const at = (r: Rect): Rect => ({ ...r, x: round1(r.x + O.x), y: round1(r.y + O.y
 // --- ④ 生成: 格底 → 轴(线 + 箭头 + 极标签) → 标题 ----------------------------
 
 const plot = at(g.bounds);
+const W = round1(box.w);
+const H = round1(box.h);
 const content: Descriptor[] = [
+  // 画布底层先落(`canvasLayer` 口径 = 主题画布色; 缺它会导出透明底, 深色宿主上标题消失)
+  canvasLayer(THEMES.light, W, H),
   // 密铺的格底(无描边)先落, 轴线后压 —— 倒过来轴会被格底盖掉
   ...CELLS.map((c, i) => nodeShape({
     ...at(g.cell(i % COLS, Math.floor(i / COLS))),
@@ -132,9 +137,6 @@ const content: Descriptor[] = [
   }),
   headingShape({ ...HEAD, x: round1(HEAD.x + O.x), y: round1(HEAD.y + O.y) }),
 ];
-
-const W = round1(box.w);
-const H = round1(box.h);
 
 if (isMainModule(import.meta.url)) {
   // 自检走 stderr(诊断不污染图): 格 / 区域 / 画布三笔账
