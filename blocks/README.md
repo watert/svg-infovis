@@ -56,7 +56,7 @@ type Block = { shape: DGroup; bounds: Rect };   // 主出口恒返回这两位
   私有**; 等第二个块也要它、且口径一致, 再提进 `src/geometry/`(那里只收纯几何原语: arc 极坐标、
   polygon 堆叠)。一个消费者的通用件不进 core。
 - **目录形状**: 一个块一个文件 + 隔壁 `.test.ts`(`bun test`, 一个 describe 块); 主出口**一个**
-  (别开 `xShape` / `xFit` / `xBlock` 五件套); 集成时在 `package.json` 补一条 `./blocks/<name>` exports。
+  (别开 `xShape` / `xFit` / `xBlock` 五件套); 集成时把新块从 `./blocks` 聚合入口导出(`package.json` 的 `exports` 只保留 6 个硬边界入口, 不再逐块开子路径)。
 
 ## 现役成员
 

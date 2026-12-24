@@ -53,7 +53,7 @@ date: 2026-12-01T18:40:00+08:00
 
 ## 多栏卡片墙 `layoutPanels`(契约与读数)
 
-布局器在 `@watert/svg-infovis/knives/panels`(barrel 同导出): **只排盒与框, 不路由边**。入参 `PanelsSpec`:
+布局器在根入口 `@watert/svg-infovis` 导出(barrel 同导出): **只排盒与框, 不路由边**。入参 `PanelsSpec`:
 
 | 字段 | 必填 | 语义 |
 |---|---|---|
@@ -120,7 +120,7 @@ date: 2026-12-01T18:40:00+08:00
 
 ## 多边跨栏走廊 `routeCorridor`(契约与读数)
 
-`routeCorridor` 在 `@watert/svg-infovis/knives/corridor`(barrel 同导出): **只下沉确定性几何样板, 不猜拓扑; ⚠ 只用于紧邻走廊的内侧列卡片互联** —— 外侧列卡片出线会穿透内侧列卡片, 按实际端口 y 做前置校验命中即返回 `corridor_edge_blocked`(点名 edge / card / blockers); 外侧列跨栏需显式走顶部 / 底部外绕(`routeOrthogonal` 的 `via`)或调整卡片列位。作者仍显式声明每条跨栏边与目标走廊(来自 `plan.corridors`), 函数不自动选走廊 / 不猜谁连谁 / 不自动避障。
+`routeCorridor` 从根入口 `@watert/svg-infovis` 导出(barrel 同导出): **只下沉确定性几何样板, 不猜拓扑; ⚠ 只用于紧邻走廊的内侧列卡片互联** —— 外侧列卡片出线会穿透内侧列卡片, 按实际端口 y 做前置校验命中即返回 `corridor_edge_blocked`(点名 edge / card / blockers); 外侧列跨栏需显式走顶部 / 底部外绕(`routeOrthogonal` 的 `via`)或调整卡片列位。作者仍显式声明每条跨栏边与目标走廊(来自 `plan.corridors`), 函数不自动选走廊 / 不猜谁连谁 / 不自动避障。
 
 ```ts
 const gap = plan.corridors.find((c) => c.scope === 'panel' && c.from === 'left' && c.to === 'right')!;

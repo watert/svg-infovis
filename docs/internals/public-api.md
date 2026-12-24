@@ -1,8 +1,8 @@
 ---
 name: svg-infovis-public-api
-description: "svg-infovis 的公共承诺面: exports 子路径即 API · symlink 直连下游与 npm 发布两条链下的变更分级与破坏性变更 SOP · 诊断码的兼容面"
+description: "svg-infovis 的公共承诺面: 6 个硬边界 exports 入口 · symlink 直连下游与 npm 发布两条链下的变更分级与破坏性变更 SOP · 诊断码的兼容面"
 tags: [svg-infovis, public-api, semver, migration, contract]
-date: 2026-09-26T01:20:00+08:00
+date: 2026-12-24T12:00:00+08:00
 ---
 
 # 公共承诺面与破坏性变更 SOP
@@ -10,18 +10,43 @@ date: 2026-09-26T01:20:00+08:00
 > 这篇只服务一件事: **改坏了会炸谁, 以及怎么改才炸不到人**。
 > 分层与准入 → `docs/internals/layering.md` · 为什么这么切 → `docs/internals/principles.md` · 验证纪律 → `../AGENTS.md`。
 
-## 公共面就是 `package.json` 的 `exports` 子路径
+## 公共面就是 `package.json` 的 `exports` 入口
 
 **清单不在文档里抄一份 —— 以 `package.json` 为唯一权威, 数它别数人脑。**
 
-- `exports` 指向 **`dist/`**(编译产物): 每条子路径是 `types` / `import` / `default` 三条件映射,
-  **逐条列举、不用通配**(通配会让内部文件自动变成公共面 —— 白名单纪律); **ESM-only**, 不给 CJS。
-  裸 import(`from '@watert/svg-infovis/knives/fit'`)在仓内走 `bun link` 的 symlink, 对外走 npm 装的包 ——
-  两条链解析到的都是**构建产物**, 所以改完源码不构建 = 下游跑的仍是上一版(`../AGENTS.md`「铁律」)。
-  全局 CLI `svginfo` 走 `bin` → `dist/scripts/cli.js`(shebang 是 `node`), 只要 PATH 命中就能用。
-- **不在公共面里**: `templates/*`(仓内按路径引)、`examples/*`、`scripts/*`、`refs/*`、`test/*`。
-  这几个目录**改起来不用守兼容**, 该改就改。
-- 改一个子路径名 = 搬家 = 破坏(见分级 L3)。
+`exports` 指向 **`dist/`**(编译产物): 每个入口是 `types` / `import` / `default` 三条件映射,
+**逐条显式列举、不用通配**(通配会让内部文件自动变成公共面 —— 白名单纪律); **ESM-only**, 不给 CJS。
+现行公共面收口为 **6 个硬边界入口**:
+
+| 入口 | 放什么 | 边界 |
+|---|---|---|
+| `.` | 主 barrel: 描述符与序列化 / 主题 / 守卫 / 几何 / 形状 / 刀刃 / `scene` 与 `export` / `isMainModule` | 浏览器安全、零 `node:fs`; 绝大多数消费方只走它 |
+| `./patterns` | 高层声明式场景 Builder / 插画组装(**Phase 1 / 0.4.0 落地中**) | 不进 barrel, 预留未来整块迁出伴生包 |
+| `./blocks` | 带数值语义的组合块(进度条 / 堆叠条 / 图标阵列) | 不进 barrel; 合并原 `blocks/progress` 与 `blocks/pictogram` |
+| `./icons/lucide` | 图标素材读盘 | **唯一含 `node:fs`** + optional 依赖 `lucide-static`; 与浏览器入口隔离 |
+| `./geometry` | 纯几何原语聚合(原 10 条 `geometry/*`) | 只要纯几何、不要形状与审计侧时用 |
+| `./package.json` | 包元信息 | npm 惯例 |
+
+- 裸 import(`from '@watert/svg-infovis'` 或 `from '@watert/svg-infovis/blocks'`)在仓内走 `bun link` 的 symlink,
+  对外走 npm 装的包 —— 两条链解析到的都是**构建产物**, 所以改完源码不构建 = 下游跑的仍是上一版
+  (`../AGENTS.md`「铁律」)。全局 CLI `svginfo` 走 `bin` → `dist/scripts/cli.js`(shebang 是 `node`), 只要 PATH 命中就能用。
+- **原 53 条业务子路径已收口**(0.4.0): `shapes/*` · `knives/*` · `descriptor` · `serialize` · `scene` · `export` ·
+  `theme` · `guard` · `embed/*` · `icons/svg-parse` / `icons/path-data` · `geometry/*` 逐条 · `blocks/*` 逐条 · `runtime`
+  全部归入上述 6 个入口, 不再逐个承诺。归属对照:
+
+| 旧子路径 | 新入口 |
+|---|---|
+| `./runtime` · `./descriptor` · `./serialize` · `./scene` · `./export` · `./theme` · `./guard` · `./shapes/*` · `./knives/*` · `./embed/svg-asset` · `./icons/svg-parse` · `./icons/path-data` | `.` |
+| `./geometry/*`(10 条) | `./geometry`(主 barrel 也导出其中大部分) |
+| `./blocks/progress` · `./blocks/pictogram` | `./blocks` |
+| `./icons/lucide` | `./icons/lucide`(语义不变) |
+| 新增 | `./patterns`(Phase 1 / 0.4.0 落地中) |
+| 不变 | `./package.json` |
+
+- **不在公共面里**: `src/` 内部文件(除经 6 入口导出者)、`templates/*`(仓内按路径引)、`examples/*`、`scripts/*`、
+  `refs/*`、`test/*`。这几个目录**改起来不用守兼容**, 该改就改; `templates/` 随包发但**没有包名入口**。
+- 改一个入口名 / 合并入口 / 把内部件从某入口挪到另一入口 = 破坏(见分级 L3)。
+- 新增内部件默认私有, 不按 1:1 惯性往 `exports` 和 barrel 加条目; 真要进公共面, 先过准入门槛与变更分级。
 
 ## 本地这条链没有版本号兜底(对外那条有)
 
@@ -47,6 +72,11 @@ date: 2026-09-26T01:20:00+08:00
 
 `exportScene` / `audit` 的**门禁码**是跨仓契约: 报告高亮、agent 的按码分流都认它。
 
+**54 → 6 之后的下游清单更新**: 0.4.0 是一次性 L3 破坏 —— 不再保留旧子路径别名。收口后须逐条扫下游
+(vault 画图 skill / vite 看板 / htmls 脚本 / deck 生成器 / 复现存档)把旧 import 改到 6 入口
+(`.` 或确需的 `./blocks` / `./geometry` / `./icons/lucide`); 验证绿了不等于下游没问题, 每处消费侧
+要么实跑主路径, 要么在汇报里明写"下游未验证"。路线图与示例的 import 同批迁移。
+
 ## 变更分级
 
 | 级 | 是什么 | 判定 | 要求 |
@@ -54,7 +84,10 @@ date: 2026-09-26T01:20:00+08:00
 | **L0 纯增量** | 新增导出 / 新增可选旋钮(带缺省) / 新增诊断码 | 旧代码不改一行仍编译仍过 | `bun run verify` 绿; 新码在注册表登记 |
 | **L1 口径修正** | 同一旋钮的口径收窄, 但作者用法不变(例: 墨心补偿删掉改纯公式) | 调用点不用改, **产物字节会变** | 绿 + **重出产物**并在 commit 里点名哪些 SVG 变了; 顺手扫下游有没有依赖旧产物的断言 |
 | **L2 签名破坏** | 改参数 / 改返回结构 / 删导出 | 调用点必须改 | 见下面"破坏性改动四步" |
-| **L3 搬家 / 改名** | 子路径改名、层间搬家(如 `shapes/x` → `blocks/x`) | import 路径 + 归属层都变 | 同 L2, 外加**改 `package.json` 的 `exports`** 与 barrel 注释里的排序说明 |
+| **L3 入口 / 归属变更** | 入口改名、子路径合并/收口(例: 54→6)、层间搬家(如 `shapes/x` → `blocks/x`) | import 路径 + 归属入口都变 | 同 L2, 外加**改 `package.json` 的 `exports`** 与 barrel 注释里的排序说明 |
+
+> **0.4.0 的 54 → 6 收口 = L3**(迁移期一次性做完): 删除原 53 条逐文件子路径、按硬边界聚合为 6 入口。
+> 不留旧子路径的 re-export / 兼容壳(违反 P4: 第二权威), 下游一次性改 import; 汇报按下面四步点名。
 
 ⚠ **边界情况**: 往"轴一"靠(见 `docs/internals/layering.md`)的改动 —— 从 shapes 搬到 blocks、从"kernel 推"
 改成"作者声明" —— **算 L2, 不算 L1**。哪怕签名一个字没变, 语义已经变了: `ratio` 从自动归一化变成
@@ -62,11 +95,11 @@ date: 2026-09-26T01:20:00+08:00
 
 ## 破坏性改动四步(L2 / L3)
 
-1. **一次性做完, 不留半兼容**。过渡函数/旧名 re-export 一律不留(违反 P4: 第二权威)。
-2. **同仓迁移**:`examples/`(全量, 包括示例里的期望坐标)、`templates/`、`scripts/`、`docs/internals/build-arch*.ts`
-   全改; `bun run verify` 绿。示例字节若变了, 按 L1 的要求在 commit 里交代。
-3. **点名下游**: 汇报里写清"改了什么签名 / 谁在用 / 需不需要动"。vault 的画图 skill 与 htmls 看板
-   不会被自动验证 —— **你要么自己跑一遍它的主路径, 要么明确说"下游未验证"**。
+1. **一次性做完, 不留半兼容**。过渡函数 / 旧名 re-export / 旧子路径别名一律不留(违反 P4: 第二权威)。
+2. **同仓迁移**:`examples/`(全量, 包括示例里的期望坐标)、`templates/`、`scripts/`、`docs/internals/build-arch*.ts`、
+   `tests/` 的 import 全改到新入口; `bun run verify` 绿。示例字节若变了, 按 L1 的要求在 commit 里交代。
+3. **点名下游**: 汇报里写清"改了什么签名 / 改了哪个入口 / 谁在用 / 需不需要动"; 给出旧→新入口映射表。
+   vault 的画图 skill 与 htmls 看板不会被自动验证 —— **你要么自己跑一遍它的主路径, 要么明确说"下游未验证"**。
    拿"verify 绿了"当"下游没事"是本仓最容易犯的自欺。
 4. **拆 commit**: 行为改动与文档/产物重出分开, 便于回滚与 diff 审阅(同文件内可合)。
 
@@ -81,7 +114,7 @@ date: 2026-09-26T01:20:00+08:00
 
 ## 给 `Descriptor` 联合加一个新 kind
 
-与加诊断码同族, 但**后果更阴**, 单独立一节。`./descriptor` 是公共面的一条子路径, `exports` 里 `types` 与
+与加诊断码同族, 但**后果更阴**, 单独立一节。`Descriptor` 及构造器经根入口 `.` 对外承诺, `exports` 的 `types` 与
 `import` 并列 —— **类型本身也是承诺面**; 而 `Descriptor` 是判别联合(`kind` 字段), 消费方几乎必然写 `switch (d.kind)`。
 
 - **分级: 名义 L0(纯增量), 对下游是破坏** —— 旧代码若带 exhaustiveness 检查会**编译失败**(那反而是好事,
@@ -112,5 +145,5 @@ date: 2026-09-26T01:20:00+08:00
 
 ## 相关
 
-- 分层与准入 → `docs/internals/layering.md` · 原则 → `docs/internals/principles.md` · API 索引(什么在哪个子路径)→ `../docs/api-index.md`(一览在 `../README.md`)
+- 分层与准入 → `docs/internals/layering.md` · 原则 → `docs/internals/principles.md` · API 索引(6 入口 → 函数地图)→ `docs/api-index.md`(一眼版在 `../README.md`)
 - 纪律与验证 → `SKILL.md` / `AGENTS.md`(仓内) · 未做项 → `ROADMAP.md`(仓内)

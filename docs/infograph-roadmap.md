@@ -44,7 +44,7 @@ date: 2026-09-26T00:03:04+08:00
 
 - `src/geometry/` —— 只收纯几何原语(arc 极坐标路径、polygon 堆叠); 准入门槛: **≥2 个消费者才上提**(一处事实一处), 第一次需要时在 blocks 内私有
 - `src/shapes/` —— 无数值语义的排版组件(stat / badge / heading / divider)
-- `blocks/`(新, 仓内顶层, 独立 exports 子路径) —— 组合 block, 满足块契约, 可被 `pack`/`place` 嵌套摆放; 数值语义全关在这层(作者声明 ratio / N / k, kernel 不推)
+- `blocks/`(新, 仓内顶层, 公共入口 `./blocks`) —— 组合 block, 满足块契约, 可被 `pack`/`place` 嵌套摆放; 数值语义全关在这层(作者声明 ratio / N / k, kernel 不推)
 - `templates/` —— 场景骨架, 槽位吃 block
 
 按此归位: pictogram 与进度条都是 block(各编码一个数), v0.2 顺手把 blocks/ 层立起来; 金字塔 / 漏斗 / donut 将来全落 blocks/。

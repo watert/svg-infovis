@@ -20,7 +20,7 @@ date: 2026-09-26T01:10:00+08:00
 | 作者声明 | 仓外(你的 `.ts` / agent 写的 `.ts`) | 坐标 / 比例 / 计数 / 折点 / 间距 | scene + 块参数 |
 | `templates/` | 仓内顶层 | 场景骨架, 槽位吃 block | 填参后的 scene |
 | `shapes/` | `src/shapes/` | **无数值语义**的排版件(props → descriptor) | `DGroup` + 盒 |
-| `blocks/` | 顶层, 独立子路径 | **带数值语义**的组合块(一个数 → 一段几何) | `{ shape, bounds }` |
+| `blocks/` | 顶层, 公共入口 `./blocks` | **带数值语义**的组合块(一个数 → 一段几何) | `{ shape, bounds }` |
 | `geometry/` | `src/geometry/` | 纯几何原语(vec / 谓词 / 行块 / pack / place / grid) | 坐标、盒、并集 |
 | `knives/` | `src/knives/` | 构建期**推导**与**判决** | 折点列、盒反算、诊断、读数 |
 | `serialize` / `export` | `src/` | descriptor → 字符串; 门禁 + 画布算出血 | SVG 字符串 |
@@ -84,8 +84,10 @@ barrel **不要**再 `export *` 这两个文件。route / audit 的 `export *` �
   stat 的大数字是**字**(几何不编码数值), 所以它在 shapes; 进度条的 `ratio` 是几何, 所以它在 blocks。
 - `blocks/` —— 必须满足**块契约**(下节); 不满足的先用 shapes 垫, 别硬塞。
 - barrel(`src/index.ts`) —— 默认进 barrel; 两类刻意**不进**: `icons/lucide`(有 `node:fs`, 挂上 barrel
-  就炸浏览器消费方)与 `blocks/*`(数值语义关在这一层, 走独立子路径)。barrel 的**书写顺序只是阅读导航**,
+  就炸浏览器消费方)与 `blocks/*`(数值语义关在这一层, 走独立入口 `./blocks`)。barrel 的**书写顺序只是阅读导航**,
   不构成纪律(见下"机器判决")。
+- 公共面只有 6 个硬边界入口(`package.json#exports`): `.` · `./patterns`(Phase 1 / 0.4.0 落地中) ·
+  `./blocks` · `./icons/lucide` · `./geometry` · `./package.json`; 内部文件不再逐条暴露。
 - `templates/` —— **不在 `exports` 里**, 仓内按路径引。它是骨架不是库件, 出公共面要付版本债。
 - 一个文件**一个主出口**。别开 `xShape` / `xFit` / `xBlock` 五件套 —— 读数盒可以多吐, 主出口只许一个。
 - **测试住哪**: 判据写进 `.test.ts`, **新件与源旁**(一个 describe 块)—— 这是 v0.2 起的规矩,
@@ -113,8 +115,8 @@ type Block = { shape: DGroup; bounds: Rect };   // 主出口恒返回这两位
   或独立契约模块, 由 audit 反过来读它。现在 `scene` 因此运行时依赖 `audit`。
 - **`knives/measure` 位置可疑**: 纯函数、零依赖、被 6 个形状/块件消费(`badge` / `edge` / `group` /
   `heading` / `stat` / `progress`)—— 按"≥2 消费者 + 无数值语义 + 纯函数"的判据, 它更像 `geometry/`
-  的原语, 住在 `knives/` 是历史位置。搬家要改 `exports` 子路径 = **L3 破坏**(见 `public-api.md`),
-  收益中等, 别顺手改。
+  的原语, 住在 `knives/` 是历史位置。若因此换了公共入口归属 = **L3 破坏**(见 `public-api.md`); 6 入口收口后
+  内部模块搬家不再逐个改 `exports`, 只剩跨入口归属变更才碰公共面。收益中等, 别顺手改。
 - **`guard` 是零依赖根层横切**, 但异常名 `ShapeInputError` 暗示 shapes 层, 实际 `geometry/pack` 与
   `geometry/place` 也抛它。命名债, 不影响分层。
 
@@ -127,7 +129,7 @@ type Block = { shape: DGroup; bounds: Rect };   // 主出口恒返回这两位
 2. **`geometry/` 不依赖 `shapes/` / `blocks/` / `knives/`** —— 连纯类型依赖也判红(底座知道外壳或刀就是层裂)。
    端口公式下沉之后, 这条不再有备案名单。
 3. **`blocks/` 只组合 `../src/<刀>`** —— 禁第三方、禁 `node:`、**禁走 barrel**(barrel 带 `node:fs`)。
-4. **`package.json#exports` 的子路径都落在真实文件上** —— 子路径是公共面, 指向不存在的文件要说得清。
+4. **`package.json#exports` 的 6 个入口都落在真实产物上** —— 入口是公共面, 指向不存在的文件要说得清。
 
 ⚠ **曾经被写成纪律、现已作废的一条**: "读 barrel 的顺序即依赖顺序, 被依赖的先出"。260926 一次探测就在
 `src/index.ts` 里抓出 11 处违反, 而它对运行时零影响(ESM 按模块图拓扑求值)—— 没人守的纪律等于没纪律,
@@ -163,7 +165,7 @@ core 没有任何 API 能改"谁在前、谁在后、谁是成员"这类决策; 
 
 ## 横切纪律
 
-- **零运行时依赖**: 库本体与 barrel 0 dependency; 唯一例外是 `./icons/lucide`(运行时读 optional 依赖 `lucide-static`), 其余子路径一个第三方 import 都没有。
+- **零运行时依赖**: 库本体与 barrel 0 dependency; 唯一例外是 `./icons/lucide`(运行时读 optional 依赖 `lucide-static`), 其余公共入口一个第三方 import 都没有。
 - **字节确定**: 禁 `Date.now` / `Math.random`; 几何数过 `round1`; 集合按 codepoint 序; 同输入逐字节同输出。
 - **一处事实一处**: 字号字重取 `NODE_TEXT_LAYOUT`, 取色取 `toneStyle` + 语义槽, 度量走 `measureText`,
   盒并集走 `geometry/box` 的 `bounds`, 圆角走 `geometry/rounded-path` —— 新代码不另立第二份权威。

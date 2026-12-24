@@ -11,7 +11,7 @@
 > archify 是"声明式 JSON → 确定性 renderer", 本仓是"命令式 TS 直调几何内核",
 > 两边范式正交, 正确借鉴是**把自家的配方知识升级成薄封装**, 不是搬它的 HTML 那套。
 
-> ⚠ **模板层不在 `exports` 里**: 没有 `svg-infovis/templates/*` 这种子路径 —— 仓内按路径引
+> ⚠ **模板层不在 `exports` 里**: 没有 `@watert/svg-infovis/templates/*` 这种包名入口(公共面只有 6 个硬边界入口 —— `.` / `./patterns` / `./blocks` / `./icons/lucide` / `./geometry` / `./package.json`) —— 仓内按路径引
 > (`import { emitSequence } from '../templates/sequence.js'`)。npm 包里带 `templates/` 源文件(照抄得走),
 > 但它**不占公共承诺面**: 签名该改就改, 见 [`docs/internals/public-api.md`](../docs/internals/public-api.md)。
 
@@ -223,8 +223,8 @@ bun run templates/lifecycle.ts --out=/tmp/life.svg [--dark]
 
 ### `panels.ts` · 契约
 
-> 这一套的**布局数学住在 core**(`src/knives/panels.ts`, 子路径 `@watert/svg-infovis/knives/panels`), 多边跨栏
-> 路由住在 core(`src/knives/corridor.ts`, 子路径 `@watert/svg-infovis/knives/corridor`), 不在
+> 这一套的**布局数学住在 core**(`src/knives/panels.ts`, 从根入口 `@watert/svg-infovis` 导出), 多边跨栏
+> 路由住在 core(`src/knives/corridor.ts`, 同样从根入口 `@watert/svg-infovis` 导出), 不在
 > 模板层 —— 栏宽 / 行高 / 面板框 / 走廊 / lane 都是"一处事实一处"的通用推导, 作者不套模板也能直接调; `templates/panels.ts`
 > 是可跑示例(多栏卡片墙的起手写法 + 显式连线 + 出口), 复用 `scripts/runner.ts` 与 `isMainModule` 惯例。
 

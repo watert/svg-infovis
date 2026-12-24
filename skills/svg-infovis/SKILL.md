@@ -48,11 +48,11 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 | **要摆盒子 / 差了几像素说不清哪个边距写反 / 多栏卡片墙 `layoutPanels` 字段契约** | [`refs/layout.md`](./refs/layout.md) —— `grid` 还是 `pack`、九点锚名、`offset` / `pad` / `expandRect` 三套方向、`bounds()` 声明 vs `fitGroupFrames` 派生, 以及 `layoutPanels` 的 `PanelsSpec` / `PanelsPlan` / `PanelCorridor` 字段契约 |
 | **这张图要动** | [`refs/motion.md`](./refs/motion.md) —— 声明式 SMIL / 内嵌 `<style>`, 零 JS。静态出图不用读 |
 | 选图型、抄骨架 | [`refs/recipes.md`](./refs/recipes.md)。序列 / 分层 / 阶段带别手写, 用 `templates/{sequence,layered,lifecycle}.ts`(仓内; 也可 `svginfo new <name>` 拷一份起手) |
-| 查函数 / 门禁判据 / 模块在哪 | 子路径一览在 `README.md`, 逐条在 `docs/api-index.md`(仓内; 包内只有 `README.md` 那份一览) |
+| 查函数 / 门禁判据 / 模块在哪 | 公共入口地图在 `README.md`(6 个硬边界入口), 函数级索引在 `docs/api-index.md`(仓内; 包内只有 `README.md` 那份地图) |
 | 改内核 | 仓内 `docs/internals/policies.md`(纪律全表 13 条)+ 源码。美学草案 [`refs/aesthetics.md`](./refs/aesthetics.md) **不许写成门禁** |
 | 拿不准某件东西该放哪层 / 哪条边界规则管它 | 仓内 `docs/internals/layering.md` —— 七层 / 依赖方向 / 准入门槛 / 三条边界轴(配图 `docs/internals/architecture-v3.svg`) |
 | 要知道**内核**为什么这么切(代价 / 退出条件 / 实跑事故) | 仓内 `docs/internals/principles.md` —— 作者视角那份短的在 [`refs/contract.md`](./refs/contract.md) §四 |
-| 要动公共面(exports 子路径 / 门禁码 / 发布形态) | 仓内 `docs/internals/public-api.md` —— 变更分级与破坏性改动四步 |
+| 要动公共面(exports 6 入口 / 门禁码 / 发布形态) | 仓内 `docs/internals/public-api.md` —— 变更分级与破坏性改动四步 |
 | 看未做项 | `ROADMAP.md`(仓内) |
 
 ## 三步
@@ -96,7 +96,7 @@ if (draft || !report.pass) process.exitCode = 1;                          // 判
 
 - ②③ 手上**没有** `examples/` 与 `test/`(不在包内), 所以文档里凡是 `bun run examples/…` 的示例命令都别照打 —— 它们是①的路径。
 - ③ 想看"一张真图长什么样"就看 [`examples/`](./examples/README.md): 八张 PNG + 各自的源码副本(读本, 不可直接跑; 换算见那份 README)。
-- `templates/` 比较特殊: 源码**随包发**(能读), 但**没有包名子路径** —— 起手走 `svginfo new <name>`。
+- `templates/` 比较特殊: 源码**随包发**(能读), 但**没有包名入口** —— 起手走 `svginfo new <name>`。
 
 **一条链跑到底**(每个示例都是这个形状; ② 把那两条 `bun run` 换成 `svginfo run` / `svginfo inspect`):
 
@@ -129,7 +129,7 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 
 ## 出口
 
-机制只活在 `scripts/runner.ts` 的 `runScene`。新图照 `examples/start/full-chain.ts` 抄: 顶层纯几何, `isMainModule(import.meta.url)` 里调用一次(`src/runtime.ts` 的 `./runtime` 子路径)。⚠ 别再用 `import.meta.main` —— bun 认它、node 下它是 `undefined`, 会让 CLI 静默不出图。
+机制只活在 `scripts/runner.ts` 的 `runScene`。新图照 `examples/start/full-chain.ts` 抄: 顶层纯几何, `isMainModule(import.meta.url)` 里调用一次(`isMainModule` 从根入口 `@watert/svg-infovis` 引, barrel 已导出; 原 `./runtime` 子路径已并掉)。⚠ 别再用 `import.meta.main` —— bun 认它、node 下它是 `undefined`, 会让 CLI 静默不出图。
 
 - 不手写 `catch` + `process.exitCode` —— 出口纪律收在一处, 别每份示例各守一遍。
 - `docs/internals/build-arch*.ts` 走 `audit()` 直调, **不是**抄写范本。
@@ -138,7 +138,7 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 ## 仓外单文件场景: 最小导出骨架
 
 放在**没有 `node_modules` 的目录**里的 `.ts` 场景也能交给 `svginfo run/inspect/render` ——
-CLI 自动把 `@watert/svg-infovis` 及其 `exports` 子路径(如 `/knives/fit`)解析到本包,
+CLI 自动把 `@watert/svg-infovis` 及其 6 个公共入口(`.` / `./patterns` / `./blocks` / `./icons/lucide` / `./geometry` / `./package.json`)解析到本包,
 单文件场景只需导出 `scene`(可选 `options`), 不必写 `isMainModule` 或捕获 `ExportBlockedError`:
 
 ```ts
@@ -184,11 +184,11 @@ svginfo inspect my-scene.ts --showcase --metrics
 | 边标签 | `edgeLabel`(`content` 里的 `\n` 拆多行; `tone` 跟边色走字, 遮罩缺省同画布色 = 隐形)。要宽度只认 `labelBoxSize` |
 | 一行字里**加粗 / 斜体 / 删除线 / 着色** | 内容串里直接写标记: `**粗**` `*斜*` `~~删~~` `[字]{rose}`(或 `[字]{#b91c1c}`) —— 三处文字面(节点标签 / 边标签 / 旁注)同一份解析与发射器。规矩与落单退字面量见 `QUICKREF.md` 的「行内标记」 |
 | 旁注 / 自由文本块 | `textFit` + `placeText`, 一步到位用 `textNote`; 声明归属加 `owner`(只声明归属, 不做落位) |
-| 图标 | `iconAsset` 从 `svg-infovis/icons/lucide` 引 (不进 barrel)。边对着 `iconInkRect` |
+| 图标 | `iconAsset` 从 `@watert/svg-infovis/icons/lucide` 引 (唯一含 `node:fs` 的入口, 不进 barrel)。边对着 `iconInkRect` |
 | 整幅外来 SVG | `embedAsset` → `scene.embeds`。不进净空门禁 |
 | 出图 | `tryExport` 改图, `exportScene` 交付。渲染只用 `sceneChildren`, 别手拼 children |
 
-`icons/lucide.ts` 走子路径。`jointVariants` / `diamondPoints` / `derivedPatch` / `viaRoute` / `buildViaRoute` 是内部符号, 不要 import。
+`icons/lucide` 走 `./icons/lucide` 公共入口(唯一含 `node:fs` 的入口)。`jointVariants` / `diamondPoints` / `derivedPatch` / `viaRoute` / `buildViaRoute` 是内部符号, 不要 import。
 
 ## 纪律 (全表在仓内, 不在这里)
 

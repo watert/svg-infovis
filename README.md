@@ -2,7 +2,7 @@
 
 **Diagramming 几何内核** —— 把"几何"从"渲染"里拆出来的那一层: 盒宽反算、正交折点、几何谓词、门禁审计, 以及 descriptor → 字节确定的 SVG 字符串。
 
-ESM-only · 纯 TypeScript · 零运行时依赖(唯一例外: 图标子路径读 optional 依赖 `lucide-static`)
+ESM-only · 纯 TypeScript · 零运行时依赖(唯一例外: `./icons/lucide` 入口读 optional 依赖 `lucide-static`)
 
 [![npm](https://img.shields.io/npm/v/@watert/svg-infovis.svg)](https://www.npmjs.com/package/@watert/svg-infovis)
 [![pages](https://github.com/watert/svg-infovis/actions/workflows/pages.yml/badge.svg)](https://watert.github.io/svg-infovis/)
@@ -24,9 +24,10 @@ npm i @watert/svg-infovis          # 或 pnpm add / yarn add
 ```
 
 ```ts
-import { THEMES, tryExport } from '@watert/svg-infovis';        // barrel 聚合出口(纯函数侧)
-import { nodeFit } from '@watert/svg-infovis/knives/fit';       // 子路径即 API
+import { THEMES, nodeFit, tryExport } from '@watert/svg-infovis';   // 主 barrel: 绝大多数消费方只用这一条
 ```
+
+- 公共面收口为 **6 个硬边界入口**(见下节), 原 53 条业务子路径(逐文件映射)不再逐个承诺。
 
 - **运行时优先 bun**: 场景文件是 `.ts` —— `bun run scene.ts` / `svginfo run scene.ts` 直跑, 零配置零 flag, 产物即 SVG。没有 bun 时 `svginfo` 退到 node ≥22.6 的类型剥离跑同一个文件(实测产物逐字节相同)。
 - **ESM-only**(不发 CJS); `moduleResolution` 用 `bundler` 或 `nodenext`, 老式的 `node`(node10 档)不支持。
@@ -39,18 +40,21 @@ import { nodeFit } from '@watert/svg-infovis/knives/fit';       // 子路径即 
 - **字节确定性** —— 禁 `Date.now` / `Math.random`, 同输入 → 逐字节相同输出; 于是回归对账走 SVG **文本** diff(比 PNG 像素准), 仓库里也不囤图片快照。
 - **一处事实一处** —— 每个数字只有一个权威出处, 文档不互相抄一份。
 
-## 子路径一览
+## 6 个公共入口(`package.json` `exports` 为最终权威)
 
-- `.` —— barrel 聚合出口(纯函数侧)
-- `geometry/` —— 纯函数几何: 向量 · 圆角路径逐角解算 · 几何谓词 · 端口与盒 · 均匀格子 · 行 / 列摆放
-- `shapes/` —— props → descriptor: 节点三形态 · 边与标签 · 组框 · 行内标记上屏 · 图标槽 · 大数字块 · 徽章 · 标题梯级 · 象限分区(四象限 / 九宫格)
-- `descriptor/` `serialize/` —— 纯数据描述符 → SVG 字符串(唯一字符串出口, 字节确定的地基); 含声明式动效 `animate()` / `style()`(SMIL 与内嵌 `<style>`, 零 JS, 产物仍是静态字节 —— 缓动词表 `EASING_SPLINES`)
-- `knives/` —— 构建期推导与判决: 正交路由 · 成对连线 · 分叉/汇合的共干走线(脊柱) · 门禁审计(二十项 / 两档阈值) · 盒宽反算 · 多栏卡片墙布局(`layoutPanels(PanelsSpec) → { ok, plan|diagnostics }`; 可选 `chrome` 声明式页眉 / 页脚 → `plan.chrome.texts`; plan 读 `cards / frames / panels / columns / rows / corridors`, 面板 `panels[].labelRect` 是标题盒 Rect) · 多边跨栏走廊路由(`routeCorridor(CorridorRouteSpec) → { ok, plan|diagnostics }`: 显式边 + 目标 corridor → lane / 端口 t / 标签落位) · 约束账本
-- `blocks/` —— 带数值语义的组合块(单值进度条 / 图标阵列); 独立子路径, 刻意不进 barrel
-- `scene/` `export/` —— scene 构造与出口: `tryExport`(迭代回路, 永不抛) · `exportScene`(fail-closed 交付)
-- `theme/` `guard/` `runtime/` `icons/` `embed/` —— 主题(7 tone × light / dark / paper; 线专用可选槽 `TonePalette.edge`, 带 tone 的边 / 分隔线 / 分区线取它) · 入参守卫 · 入口判定 · 窄图标解析 · 外来 SVG 嵌入
+| 入口 | 放什么 | 何时用 |
+|---|---|---|
+| `.` | **主 barrel**: 浏览器安全、零 `node:fs`; 含几何原语 / 描述符与序列化 / 主题 / 守卫 / 形状与排版件 / 路由·布局·审计等刀刃 / `scene` 与 `export` / `isMainModule`(原 `./runtime` 已并掉) | 绝大多数消费方 `import { ... } from '@watert/svg-infovis'` 即可 |
+| `./patterns` | **高层声明式场景 Builder / 插画组装**; **Phase 1 / 0.4.0 落地中**; 不进 barrel, 预留未来整块迁出伴生包(路线见 [`docs/visual-patterns-roadmap.md`](./docs/visual-patterns-roadmap.md)) | 要用声明式 Builder 组装整图时(落地进度以源码与 `package.json` 为准) |
+| `./blocks` | **带数值语义的组合块**: 单值进度条 / 100% 堆叠条 / 图标阵列(合并原 `blocks/progress` 与 `blocks/pictogram`); 契约 `{ shape, bounds }`, 不进 barrel | 需要按作者声明的比例 / 计数出块时 |
+| `./icons/lucide` | **唯一含 `node:fs` 的入口**: 图标素材读盘(optional 依赖 `lucide-static`), 与浏览器入口隔离 | 需要图标素材 `iconAsset` / 图标名查询时 |
+| `./geometry` | **纯几何原语**聚合(合并原 10 条 `geometry/*`: 向量 · 圆角路径 · 几何谓词 · 行块 / 行内标记 · 端口与盒 · 均匀格子 · 行列摆放 · 锚点摆放) | 只想拿纯几何、不要形状 / 审计侧时 |
+| `./package.json` | npm 惯例 | 读版本 / 元信息 |
 
-逐个符号的索引(哪个函数在哪个子路径)→ [`docs/api-index.md`](./docs/api-index.md)
+- 原 53 条业务子路径(`shapes/*` · `knives/*` · `descriptor` · `serialize` · `scene` · `export` · `theme` · `guard` · `embed/*` · `icons/svg-parse` / `icons/path-data` · `geometry/*` 逐条 · `blocks/*` 逐条 · `runtime`)全部收口进上述入口, 不再逐个承诺; 旧路径不再解析(0.4.0 一次性迁移, 不留过渡层)。
+- 零运行时依赖 —— 库本体与主 barrel 不引任何第三方包; 唯一第三方 `lucide-static`(图标素材)声明为 optional, 只在 `./icons/lucide` 与 CLI 的 `icons` 档被读到。
+
+函数级索引(哪个符号在哪个入口 / 哪个领域)→ [`docs/api-index.md`](./docs/api-index.md)
 
 ## 给 coding agent 装 skill
 

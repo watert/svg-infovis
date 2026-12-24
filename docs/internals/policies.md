@@ -25,7 +25,7 @@ date: 2026-09-27T00:40:00+08:00
 「为什么」分两处, 本表都不重述: **作者视角的 why**(七条短句, 出图够用)在 `skills/svg-infovis/refs/contract.md` §四;
 **内核视角的 why**(每条原则的代价 / 退出条件 / 逼它出来的实跑事故)在 `principles.md`。
 
-1. `[换]` **零运行时依赖**。依赖方向单向 `core ← 薄壳 ← 上层`(薄壳当前由 `website/` 担任, 将来可移到仓外), 反向即破。**唯一例外**: `./icons/lucide` 读 **optional 依赖** `lucide-static`(不装也能用库本体与 barrel), 其余子路径零依赖。对外发布形态(`dist/` · `files` · `engines`)见 `public-api.md`; 代价与退出条件 → `../ROADMAP.md` 立项依据 · `principles.md` 的三条口吻
+1. `[换]` **零运行时依赖**。依赖方向单向 `core ← 薄壳 ← 上层`(薄壳当前由 `website/` 担任, 将来可移到仓外), 反向即破。**唯一例外**: `./icons/lucide` 读 **optional 依赖** `lucide-static`(不装也能用库本体与 barrel), 其余公共入口零依赖。对外发布形态(`dist/` · `files` · `engines`)见 `public-api.md`; 代价与退出条件 → `../ROADMAP.md` 立项依据 · `principles.md` 的三条口吻
 2. `[硬]` **descriptor 双态**。shape 吐纯数据, 字符串化归 `serialize`(唯一字符串出口)。守卫 `test/serialize.test.ts`
 3. `[硬]` **字节确定性**。禁 `Date.now` / `Math.random`; 数值 `round1`; 集合按 codepoint 序。守卫 `test/hero-svg.test.ts`(字节等式) + `test/determinism.test.ts`(源码扫描: `src/` `blocks/` `templates/` 逐文件剥注释后零时间源/随机源) + `test/anim-examples.test.ts`(动画示例的产物字节)。**边界**: 它约束的是 core 产物 —— 出图工具要时间戳 / 随机抖动属另一层
 4. `[换]` **不搞第二权威**。决策在作者的数据里, core 只算几何; 文档同样, 一个事实一处。**可判的那半点式同源**有守卫(`box` 与 `rectFace` / `portPoint` 一类, 见 `test/box.test.ts`); **"文档别互相抄"这半无守卫**, 靠 review —— 出口纪律被抄成 8 份, 就是栽在这上面
