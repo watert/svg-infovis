@@ -65,6 +65,7 @@ date: 2026-09-26T23:05:00+08:00
 - `./knives/audit` — 门禁审计(二十项 + 两档阈值) → `{ pass, metrics, diagnostics }`
 - `./knives/measure` — 无浏览器文本估宽
 - `./knives/fit` — `nodeFit` / `cardFit` / `textFit` 盒反算(与 `label_fit` 同源) + `wrapToWidth` / `fitCardText` 显式 opt-in 折行与逐行余量诊断(同 `measureText` / `NODE_TEXT_LAYOUT` 口径)
+- `./knives/panels` — 多栏卡片墙布局器(`layoutPanels`: 声明式栏 / 面板 / 行卡片 + `maxWidth` → 卡片盒 / 面板 frame / 列宽 / 行高 / 走廊读数; 面板 `frame:'declared'` 预留 `groupLabelRect` 顶距 + `BORDER_CLEARANCE`; 宽度超预算返回结构化诊断; 不猜边)
 - `./knives/codes` — 诊断码注册表(单一来源)
 - `./knives/density` — 密度 / 长边 / 混组层警示(全 warning, 不 fail-closed)
 - `./knives/describe` — 场景读数板(几何 × 判决 join, 不新增判据)
@@ -86,7 +87,7 @@ date: 2026-09-26T23:05:00+08:00
 - `./guard` — shape 入参守卫(`ShapeInputError` / `resolveKnobs`, 把 NaN 拦在源头)
 - `./runtime` — `isMainModule(import.meta.url)`: 可移植的"这个模块是入口吗"判定(bun 的 `import.meta.main` 在 node 下是 `undefined`)
 
-模板层(`templates/{sequence,layered,lifecycle}.ts`)**不在 `exports` 里** —— 仓内按路径引入, 边界宪章与字段表见 `../templates/README.md`。
+模板层(`templates/{sequence,layered,lifecycle,panels}.ts`)**不在 `exports` 里** —— 仓内按路径引入, 边界宪章与字段表见 `../templates/README.md`。
 
 ## 相关
 

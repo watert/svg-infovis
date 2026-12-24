@@ -83,6 +83,7 @@ svginfo inspect my-scene.ts --showcase --metrics  # 读数板(不出图); --fit 
 | 你要讲的是 | 用哪种图型 | 关系怎么画 |
 |---|---|---|
 | 分层 / 泳道里的归属 | 三层带(分组框) —— **分层带 ✅ 有骨架, 别手写: `templates/layered.ts`** | 框 = 归属 |
+| **并排几栏的卡片墙 / 架构总览(多栏 × 行卡片)** | **多栏卡片墙 —— 布局走 core `layoutPanels`(`@watert/svg-infovis/knives/panels`), 可跑示例 `templates/panels.ts`** | **边仍由作者显式 `routeOrthogonal`(布局器不自动路由; 跨栏边从 `plan.corridors` 读通道位)** |
 | 版本演进 / 事件序列 | 时间线(单列同轴, 盒居中对齐) —— 若这条链带**段落 / 岔路 / 回流**, 那是阶段带: ✅ 有骨架, 别手写 `templates/lifecycle.ts` | 边 = 下一步 |
 | 模块依赖 / 调用关系 | 依赖图(hub 居中 + 叶在外圈) | 边 = 调用 |
 | 一源多目标 | fan-out(**先选画法**: 共享端点为**默认** —— 端口无语义就什么都不写; 端口有语义才 `assignLanes`, 骨架见 `refs/recipes.md` §4) | 边 = 分叉(共享端点长出主干 + 总线) |

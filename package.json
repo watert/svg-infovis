@@ -239,6 +239,11 @@
       "import": "./dist/src/knives/fit.js",
       "default": "./dist/src/knives/fit.js"
     },
+    "./knives/panels": {
+      "types": "./dist/src/knives/panels.d.ts",
+      "import": "./dist/src/knives/panels.js",
+      "default": "./dist/src/knives/panels.js"
+    },
     "./knives/codes": {
       "types": "./dist/src/knives/codes.d.ts",
       "import": "./dist/src/knives/codes.js",

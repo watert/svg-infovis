@@ -127,6 +127,8 @@ export const EXAMPLES: ExampleEntry[] = [
     what: '模板层示范: 层框 + 整层锚点的跨层注入 → 15 节点装配链路排成三段分层图' },
   { key: 'lifecycle-demo', group: 'templates', file: 'templates/lifecycle.ts',
     what: '模板层示范: 三段带 × 10 状态 + 分岔/合流/回流, 图例由调用方经 `decorate` 补' },
+  { key: 'panels-demo', group: 'templates', file: 'templates/panels.ts',
+    what: '模板层示范: 多栏卡片墙 —— 声明式栏/面板/行卡片经 core `layoutPanels` 算盒 + 面板 `frame:declared` + 跨栏边显式 `via` 走廊(虚构主题, 布局器不自动路由)' },
 ];
 
 /** 清单的规范形状: `key<TAB>file<TAB>arg` —— 制表符分隔, 供 shell 直接 `read` */
