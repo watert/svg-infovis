@@ -441,10 +441,10 @@ function cmdNew(args: string[]): number {
   if (existsSync(target) && !force) fail(`${target} 已存在 —— 要覆盖请加 --force`, 1);
 
   // 模板在仓内用相对路径 import 内核, 起手文件可能落在仓外 ⇒ 一律改认包名(仓内也解析得到自己)。
-  // 两处都要换: `../src/index` → 包出口, `../src/runtime` → 同名的 `./runtime` 子路径
+  // 两处都收到根入口 `.`(0.4.0 起 `./runtime` 子路径已撤销, `isMainModule` 由 barrel 导出)
   const body = readFileSync(join(ROOT, 'templates/sequence.ts'), 'utf8')
     .replaceAll("'../src/index'", "'@watert/svg-infovis'")
-    .replaceAll("'../src/runtime'", "'@watert/svg-infovis/runtime'");
+    .replaceAll("'../src/runtime'", "'@watert/svg-infovis'");
   try {
     writeFileSync(target, body, 'utf8');
   } catch (e) {

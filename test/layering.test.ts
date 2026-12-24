@@ -116,7 +116,11 @@ const findGeometryViolations = (files: Mod[]): string[] => {
   return bad;
 };
 
-/** ③ blocks/ 只能组合 src/ 的刀: 禁第三方、禁 node:、禁走 barrel */
+/**
+ * ③ blocks/ 只能组合 src/ 的刀: 禁第三方、禁 node:、禁走 barrel。
+ * 0.4.0 起 `blocks/index.ts` 是聚合出口, 允许再导出 blocks/ 内的同层文件(`./x.js`),
+ * 但不得借相对路径跳出 blocks/(判据看解析后的仓内模块路径, 不看 specifier 字样)。
+ */
 const findBlocksViolations = (files: Mod[]): string[] => {
   const bad: string[] = [];
   for (const f of files.filter((p) => p.startsWith('blocks/'))) {
@@ -125,7 +129,13 @@ const findBlocksViolations = (files: Mod[]): string[] => {
         // 走 barrel 会把 `icons/lucide` 的 `node:fs` 一并拖进来 —— 块层的"零 node:"当场破功,
         // 而它自己看不见(报错发生在 bundler 那头)。所以指名禁掉, 不靠"注意别 import index"。
         bad.push(`${f} → ${spec}  (禁走 barrel: 它带 node:fs)`);
-      } else if (!spec.startsWith('../src/')) {
+      } else if (spec.startsWith('../src/')) {
+        continue;
+      } else if (spec.startsWith('./')) {
+        const to = resolve(f, spec);
+        if (to && to.startsWith('blocks/')) continue;
+        bad.push(`${f} → ${spec}  (只许 ../src/<刀> 或 blocks/ 内同层, 禁越出 blocks/)`);
+      } else {
         bad.push(`${f} → ${spec}  (只许 ../src/<刀>, 禁第三方 / node:)`);
       }
     }

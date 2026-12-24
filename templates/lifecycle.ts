@@ -48,8 +48,8 @@
 //     跨带下行 / 回流的折点走**段带分隔线上方的走廊**, 那是唯一一条不压盒子的横向通道。
 //   · **`via` 永远赢**: spec 显式给折点时按声明原样走, 不静默改写; `plan` 里标 `declarative: true`。
 //
-// 用法一(库):
-//   import { buildLifecycle, emitLifecycle } from '@watert/svg-infovis/templates/lifecycle.ts';
+// 用法一(库; 先拷成本地文件 —— 模板不在 exports 白名单里, 内核对走根入口 `@watert/svg-infovis`):
+//   import { buildLifecycle, emitLifecycle } from './my-lifecycle.ts';
 //   const { scene, opts, plan } = buildLifecycle(spec);  // 想接着改停在这
 //   emitLifecycle({ ...spec, out: '/tmp/life.svg' });    // 一步到产物
 //

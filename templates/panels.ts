@@ -3,7 +3,7 @@
 //
 // 由来(issue 2 P1-4): 双栏 / 多栏卡片墙是架构总览图最常用的构图, 但手算列宽 / 同行统一高 /
 // 面板标题顶距 / 底对齐 / 走廊位占了 agent 推理的大头。几何排布已下沉到 core 的
-// `layoutPanels`(src/knives/panels.ts, 子路径 `@watert/svg-infovis/knives/panels`), 本文件是
+// `layoutPanels`(src/knives/panels.ts, 从根入口 `@watert/svg-infovis` 导出), 本文件是
 // **可跑的完整示例**: 声明六条决策 → 布局器算盒 → 作者显式连线 → runner 出图。
 //
 // 决策全在这里(布局器一个不替它猜):
@@ -30,7 +30,7 @@
 // 用法(直跑出图):
 //   bun run templates/panels.ts --out=/tmp/panels.svg [--dark]
 // 用法(只想拿几何接着改):
-//   import { layoutPanels, PANELS_DEFAULTS } from '@watert/svg-infovis/knives/panels';
+//   import { layoutPanels, PANELS_DEFAULTS } from '@watert/svg-infovis';
 //   const r = layoutPanels({ maxWidth: 900, panels: [...] });
 //   if (!r.ok) throw new Error(r.diagnostics[0].message);   // 点名卡 + 超了多少 px
 //   const rect = r.plan.cards['card-id'];                    // 接着自己拼 SceneNode / 边
