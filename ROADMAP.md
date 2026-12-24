@@ -7,7 +7,7 @@ date: 2026-09-26T21:30:00+08:00
 
 # ROADMAP
 
-> 🕒 更新 261224: 后续方向改为 GFM checklist 风格(已落地勾 `[x]`) · 记 0.4.0 收口(exports 54→6 / `./patterns` Phase 1 / 美学升级 / issue #2–#8)
+> 🕒 更新 261224: `./patterns` Phase 3(M2 梯形/神庙 · M3 同心圆/飞轮 · M4 阶梯 · quadrant Builder · 2 张新插画资产)与 README/主图焕新落地 main(版本 0.4.1 待发 npm) · 早前: 0.4.0 收口(exports 54→6 / `./patterns` Phase 1 / 美学升级 / issue #2–#8)
 > 261205: 补记 10–12 月增量(此前只活在 git log 里) · 门禁 ⑳ `loose_end` 落地(issue #1) ·
 > 无障碍语义层收进内核 · 修掉三处过期口径(「发布还没发生」/ skill refs 只列四项 / 动画 ⓪ 的文档欠账其实早已补齐)
 
@@ -99,12 +99,12 @@ date: 2026-09-26T21:30:00+08:00
   - [x] 公共面 `./patterns` 单聚合入口（随 0.4.0 exports 6 入口公开；实现文件仍仓内私有）
   - [x] Phase 1 · #7：`BuiltDiagram` / `DiagramChrome` 契约 + `buildPanelsScene`（`templates/panels.ts` 已迁移）+ M1 `buildValueChainScene` / `chevronRowGeometry`（`examples/gallery/value-chain.ts`）
   - [x] Phase 1 · #8：`embedIllustration` / `buildIllustrationScene` 协议 + `iceberg` / `balance-scale` 三件套种子资产（`assets/illustrations/`）+ `examples/gallery/illustration-kit.ts`
-  - [ ] M2 梯形叠层（正反两用等腰梯形：逻辑漏斗 / 金字塔 / 神庙屋顶）
-  - [ ] M3 极坐标同心圆 / 闭环飞轮
-  - [ ] M4 阶梯演进
-  - [ ] 存量 `buildQuadrantScene` 收口（只需纯几何 + 读数，不新增数值语义）
+  - [x] M2 梯形叠层（`buildTrapezoidScene` 正反两用等腰梯形逻辑漏斗 / 金字塔 + `buildHouseScene` 神庙屋顶支柱底座，261224 Phase 3）
+  - [x] M3 极坐标同心圆 / 闭环飞轮（`buildConcentricScene` / `buildFlywheelScene`，261224 Phase 3）
+  - [x] M4 阶梯演进（`buildStaircaseScene`，261224 Phase 3）
+  - [x] 存量 `buildQuadrantScene` 收口（261224 Phase 3；只收口纯几何与读数，不新增数值语义）
   - [ ] `templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）
-  - [ ] 插画资产按真实频次增补（`puzzle-2x2` / `butterfly-compare` 等）+ `SKILL.md` / `refs/recipes.md` 索引接入
+  - [x] 插画资产按真实频次增补（`puzzle-2x2` / `butterfly-compare` 已落地）+ `SKILL.md` / `refs/recipes.md` 索引接入
 - [ ] **几何谓词层的坏中间量没有出口（260926 对账记下，不立项）** —— `guard` 守的是**传入**的坏值（shape 入参的 rect / points / 旋钮 / 词表），守不到**推导出来的**：`orthogonalDeviation` 的偏差 / `measureText` 的估宽 / 凸包遇退化点列 / 半剖面 profile 遇自交。按"启发式一律 warning、攒够 ≥3 个真实样本才谈升级为判据"的既有纪律，现在**只记不动**；先等一个"agent 手写 scene 推出一个坏中间量、且没有一道门喊"的真实例。对账详见 `docs/avatar-lab-parity.md`
 
 ## 不做

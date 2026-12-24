@@ -555,3 +555,56 @@ labels.push(...routed.plan.labels);   // 已按 edgeLabel / labelBoxSize 口径�
 - **十字交叉不进门禁, 共线重叠才拦**: 竖 lane 与另一条边的横段只是交叉(不同轴)不算重叠; `edge_overlap` 抓的是同轴重叠(共线重叠 ≥ `OVERLAP_MIN` 是 error, 近平行垂距 < `PARALLEL_GAP_MAX` 是 warning)。所以 lane 排布只需保证同轴段不共线, 不必为了"看起来交叉"去绕路。
 
 **手工兜底**(只在 `routeCorridor` 覆盖不到的非标准走廊 / 横向走廊时用): 单条边取 `corridor.cx` 喂 `routeOrthogonal` 的 `via`; 多条边按 `corridor.rect` 均分 lane(两侧留安全边距, 横段错层), 并自己处理共享端行 `t` 错开。标准多栏卡片墙不要手算 —— 用 `routeCorridor`。
+
+---
+
+### 16. 声明式视觉模式 Builder 与插画组装（`@watert/svg-infovis/patterns`）
+
+什么时候走这里：要画**非数据比例尺的商业 / 战略 / 逻辑结构图**（价值链、金字塔/漏斗、神庙、同心圆/飞轮、阶梯、SWOT/九宫格、面板卡片墙），或把**具象隐喻插画**（冰山、天平、拼图、双翼）贴上画布并配文字 —— 不想手写 40–80 行 `SceneNode`/`SceneText`/`embeds` 映射胶水。产物仍是标准 `Scene` + `ExportOptions` + `plan`，**不是黑盒模板**：可以拿 `plan` 里的 `rect` / `points` / 锚点继续加自定义边或覆写 `nodeStyles` / `edgeStyles`。
+
+公共契约（0.4.0 起公开；**不进主 barrel**，统一从 `'@watert/svg-infovis/patterns'` 引）：
+
+- 每个 Builder 返回 `BuiltDiagram<TPlan> = { scene, options, plan }`。最省事的出图姿势：场景文件里写 `export const scene = built.scene; export const options = built.options; export default scene;`，交给 `svginfo run scene.ts -o out.svg`（或代码里 `exportScene(scene, options)`，`draft === false` 才算交付）。
+- 共享 `DiagramChrome` 槽：`title?` / `sub?` / `footer?`（`string | string[]`）/ `theme?` / `maxWidth?`（画布宽预算，超了当场抛并点名需要多少 px）/ `level?`（缺省 `'showcase'`）。声明了 `sub` / `footer` 就必须给非空 `title`。
+- **缺省值别在文档里背**：各模块导出 `*_DEFAULTS` 常量（`PATTERNS_DEFAULTS` · `TRAPEZOID_DEFAULTS` · `HOUSE_DEFAULTS` · `CONCENTRIC_DEFAULTS` · `FLYWHEEL_DEFAULTS` · `STAIRCASE_DEFAULTS` · `QUADRANT_SCENE_DEFAULTS`），以源码与 `.d.ts` 为准。
+- **无比例尺红线**：M1–M4 的层宽 / 台阶高 / 弧角是版式均分或作者显式版式旋钮，**不编码转化率或真实百分比**。按数值编码宽度的漏斗 / 环形图走 `blocks/` 或 ECharts 底板 embed。
+
+| 要画的结构 | Builder（入参核心字段，外加 `DiagramChrome` 与版式旋钮） | 关键边界 / 易错点 |
+|---|---|---|
+| 多栏卡片墙 / 双栏信息图 | `buildPanelsScene({ panels, innerEdges?, crossEdges?, ... })` | `layoutPanels` 声明式薄封装；跨栏边仍显式给 corridor 分组（契约与 `PANELS_DEFAULTS` 见 [`layout.md`](./layout.md)） |
+| 箭形价值链（阶段带 + 下方卡片列） | `buildValueChainScene({ stages, cardsByStage? })` | `stages` 给 `{ id, label, sub?, tone?, variant? }`；`cardsByStage` 按阶段 id 挂列卡，同列宽 = max(阶段格宽, 卡片宽) |
+| 金字塔 / 逻辑漏斗 | `buildTrapezoidScene({ mode?: 'pyramid' \| 'funnel', layers, callouts? })` | `layers[0]` 是最顶层（`pyramid` 上窄下宽，`funnel` 反用）；文字自动留在最窄截面内缩区；`callouts` 是 `layerId → 文案` 映射（不是数组），右侧自动折行 + 同色正交引线 |
+| 神庙模型（屋顶 + 支柱 + 底座） | `buildHouseScene({ roof, pillars, base? })` | `roof: { label, sub? }`（`roofShape?: 'triangle' \| 'trapezoid'`）；`pillars` 给 `{ id, label, sub?, items?: string[], tone?, variant? }`（柱宽统一 `nodeFit` max）；`base: { label, sub? }` |
+| 同心圆层级 | `buildConcentricScene({ rings, callouts? })` | `rings[0]` 是**最内核心圆**，后续依次向外扩环；窄环内不塞字，外圈环文字经左右中径引线栈落位（`labelSide?: 'both' \| 'right'`） |
+| 闭环飞轮 | `buildFlywheelScene({ center?, steps })` | `steps` **3..10** 段顺时针一体箭头弧段，文字按中角分左右两列（无单侧开关）；`center` 太长超 hub 内切安全区会抛错，改大 `innerRadius` 或缩短文案 |
+| 阶梯演进 | `buildStaircaseScene({ steps, direction? })` | `steps` 给 `{ id, label, sub?, badge?, card?, tone?, variant? }`；台阶无缝共基线抬升，`card` 在台阶上方折行成卡；`direction: 'up-right'`（缺省）或 `'up-left'` |
+| 四象限 SWOT / 九宫格 | `buildQuadrantScene({ cols?, rows?, cells, poles?, arrows? })` | `cells` 支持二维数组或扁平 **row-major**（`cells[r*cols+c]`），格内标题给 `label`（或 `title`），条目给 `items`；2×2 可开 `arrows: true`，3×3 开中轴箭头会像 core 一样抛错；比手写 `quadrantShape` 省掉 descriptor 胶水 |
+
+直接可跑的场景模块骨架（写进 `funnel.ts` 跑 `svginfo run funnel.ts -o funnel.svg`）：
+
+```ts
+import { buildTrapezoidScene } from '@watert/svg-infovis/patterns';
+
+export const built = buildTrapezoidScene({
+  mode: 'funnel',
+  title: '选题收敛路径',
+  layers: [
+    { id: 'pool', label: '候选池', sub: '社区真实问题' },
+    { id: 'val', label: '价值初筛', sub: '读者有具体收益' },
+    { id: 'proof', label: '证据复核', sub: '素材可核查' },
+  ],
+  callouts: { pool: '先广撒网', proof: '宁缺毋滥' },
+});
+export const scene = built.scene;
+export const options = built.options;
+export default scene;
+```
+
+#### 插画资产包（`embedIllustration` / `buildIllustrationScene`）
+
+把**无字静态 SVG + `meta.json`（anchors / slots / paletteSlots）+ `guide.md`** 三件套拼进宿主 `Scene`：插画只画图形，文案、换行、引出线全由内核托管并进 `showcase` 审计。
+
+- 入口函数：`buildIllustrationScene(svgText, meta, { title?, callouts?, footer?, palette?, idPrefix?, level? })` 一步出 `BuiltDiagram`（`callouts` 元素形如 `{ slot: '槽名', text: '...' }` 或 `{ anchor: '锚点名', text: '...', leader?: true }`）；细粒度拼装用 `embedIllustration(svgText, meta, { rect, idPrefix?, palette? })` 拿投影后的 `anchor(name)` / `slot(name)` 自己摆。
+- **四张内置种子资产**：`iceberg`（冰山：显性 vs 水下隐性）、`balance-scale`（天平：两方博弈）、`puzzle-2x2`（四块拼图：四要素咬合，左右四槽位）、`butterfly-compare`（对称双翼：左右对比 / 一体两面）。
+- **资产在哪（别扑空）**：三件套随 **npm 包**发布，在包内 `assets/illustrations/<name>/`（仓内开发即仓根 `assets/illustrations/<name>/`；消费方可用包根路径解析后读盘）。它们**不在 `npx skills add` 拷出的 11 项 skill 目录里** —— 只装了 skill、没装 npm 包的环境要先装包才能读到底图。动手拼某张资产前先读它的 `<name>.guide.md`（里面有各 slot 建议行数/字数与锚点语义）。
+- 硬约束：`palette` 只替换 `meta.paletteSlots` 里声明的精确 hex 占位色（换主题色方便）；SVG 禁 `<text>`/`tspan`/`textPath` 与 CSS `var()`。anchor 型标注默认带引线（落在引线两端、文字 `owner` 归属自家边，所以 metrics 里 `unresolved_port_ends` 计数非 0 是读数不是告警，看 `errors` 与 `pass`）。

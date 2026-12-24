@@ -30,7 +30,8 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 | 流程 / 时序 | 仓内 `templates/sequence.ts` + [`QUICKREF.md`](./QUICKREF.md)(缺省值表) |
 | 分层带 / 泳道 | 仓内 `templates/layered.ts` + [`QUICKREF.md`](./QUICKREF.md) |
 | 状态机 / 阶段带 | 仓内 `templates/lifecycle.ts` + [`QUICKREF.md`](./QUICKREF.md) |
-| 四象限 / 九宫格 | [`QUICKREF.md`](./QUICKREF.md) 的「四象限 / 九宫格」节 + [`refs/recipes.md`](./refs/recipes.md) |
+| 四象限 / 九宫格 | [`QUICKREF.md`](./QUICKREF.md) 的「四象限 / 九宫格」节 + [`refs/recipes.md`](./refs/recipes.md)(§14 原生框架 / §16 `buildQuadrantScene` 声明式收口) |
+| 逻辑视觉模式 / 隐喻插画(`./patterns` Builder / 冰山·天平·拼图·双翼) | [`QUICKREF.md`](./QUICKREF.md)(起手与「交付前验收」底线) + [`refs/recipes.md`](./refs/recipes.md) 的「§16 声明式视觉模式 Builder 与插画组装」(各 Builder 核心字段表 + 资产读取位置 + 可跑骨架) |
 | 其他 / 拿不准 | [`QUICKREF.md`](./QUICKREF.md) + [`refs/recipes.md`](./refs/recipes.md)(图型骨架) |
 
 **禁止开局通读 [`refs/pitfalls.md`](./refs/pitfalls.md) / [`refs/diagnostics.md`](./refs/diagnostics.md) / [`examples/`](./examples/README.md)** —— 那几份是**出事才翻**: 只有 `inspect` / `audit` 报出具体错误码时, 才按码去 `refs/diagnostics.md` 查对应行(或 `refs/pitfalls.md` 查同症状条目)。样式 / 契约 / 布局细节同样是碰到再查(下表「读哪一份」是索引)。**`QUICKREF.md` 的「交付前验收」仍是交付底线** —— 交之前逐条过。
@@ -43,7 +44,7 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 |---|---|
 | **第一张图 / 拿不准怎么起手** | [`QUICKREF.md`](./QUICKREF.md) — 起手代码、缺省值、误用、动手前的问题。**数字只在那张缺省值表** |
 | **想知道 API 的协议与意图**(三层入口怎么选、`Scene` 逐字段、出口三件套、为什么这么切) | [`refs/contract.md`](./refs/contract.md) —— 作者契约。签名的单一来源仍是源码 / 包内 `.d.ts` |
-| **报出一条诊断, 不知这个码什么意思 / 要不要紧 / 往哪修** | [`refs/diagnostics.md`](./refs/diagnostics.md) —— **24 个门禁码全表**(按档位 / 含义 / 修法), 外加不进门禁的四族 |
+| **报出一条诊断, 不知这个码什么意思 / 要不要紧 / 往哪修** | [`refs/diagnostics.md`](./refs/diagnostics.md) —— **25 个门禁码全表**(按档位 / 含义 / 修法), 外加不进门禁的四族 |
 | **想先看一张真图长什么样** | [`examples/`](./examples/README.md) —— 八张参考图 + 源码副本(序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图 / 纯缺省观感), 配上读 |
 | **图看着不对劲(门禁全绿但丑 / 门禁报了个看不懂的 code / 想少返工一次)** | [`refs/pitfalls.md`](./refs/pitfalls.md) —— 56 条实测翻车: 症状在左、正解在中、代价在右。**它不是风格建议, 是账单** |
 | **要写单点例外(这一格换个色 / 这条边虚线)** | [`refs/styling.md`](./refs/styling.md) —— `nodeStyles` / `edgeStyles` / `groupStyles` 三张独立字段表 + `headingShape` / `textNote` / `edgeLabel` / `groupShape` 四个入口; 末尾「默认观感与何时覆盖」(宿主底色 / padding / solid 配额 / 图标尺寸 / 边标签 `bg`) |
@@ -216,9 +217,9 @@ svginfo inspect my-scene.ts --showcase --metrics
 ```
 SKILL.md          本文件 —— 何时用 / 怎么用 / 操作禁令
 QUICKREF.md       画图时只读这份 —— 起手代码与缺省值表在它手里
-refs/recipes.md         十四条图型 / 风格配方
+refs/recipes.md         十六条图型 / 风格配方 + §16 ./patterns 声明式 Builder 与插画速查
 refs/contract.md        作者契约: 三层入口 / Scene 逐字段 / 出口三件套 / 作者视角的 why
-refs/diagnostics.md     24 个门禁码全表 —— 每个码的档位 / 含义 / 往哪修
+refs/diagnostics.md     25 个门禁码全表 —— 每个码的档位 / 含义 / 往哪修
 refs/pitfalls.md        实测误用表 —— 56 条「症状 / 正解 / 代价」, 图不对劲时翻它
 refs/styling.md         样式字段与高频签名 —— nodeStyles/edgeStyles/groupStyles 三张表
 refs/layout.md          摆位机械 —— grid/pack 判据 / 九点锚 / 三套边距 / 框从哪来 / layoutPanels 契约

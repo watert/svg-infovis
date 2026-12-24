@@ -22,7 +22,7 @@ const built = buildValueChainScene({
   sub: '采摘 → 萎凋 → 揉捻 → 焙火 → 出样(虚构题材示例)',
   footer: [
     '箭形阶段带 + 每阶段下方自动挂齐列子卡片 · 列宽 = max(阶段格宽, 该列卡片 nodeFit 宽)',
-    '链由 ./patterns 私有 Builder 生成(Phase 1 原型)',
+    '链由 ./patterns 公开 Builder 生成',
   ],
   level: 'showcase',
   stages: [

@@ -1,0 +1,25 @@
+{
+  "name": "puzzle-2x2",
+  "version": 1,
+  "viewBox": [0, 0, 800, 460],
+  "anchors": {
+    "top_seam": { "x": 400, "y": 80, "side": "top" },
+    "bottom_seam": { "x": 400, "y": 380, "side": "bottom" },
+    "left_tl_edge": { "x": 250, "y": 155, "side": "left" },
+    "left_bl_edge": { "x": 250, "y": 305, "side": "left" },
+    "right_tr_edge": { "x": 550, "y": 155, "side": "right" },
+    "right_br_edge": { "x": 550, "y": 305, "side": "right" }
+  },
+  "slots": {
+    "left_top": { "rect": [24, 101, 188, 108], "maxLines": 3, "align": "end" },
+    "left_bottom": { "rect": [24, 251, 188, 108], "maxLines": 3, "align": "end" },
+    "right_top": { "rect": [588, 101, 188, 108], "maxLines": 3, "align": "start" },
+    "right_bottom": { "rect": [588, 251, 188, 108], "maxLines": 3, "align": "start" }
+  },
+  "paletteSlots": {
+    "primary": "#3b82f6",
+    "secondary": "#2ab7a9",
+    "tertiary": "#7c6ff0",
+    "accent": "#f2a93b"
+  }
+}

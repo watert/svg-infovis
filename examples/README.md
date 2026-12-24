@@ -49,6 +49,16 @@
 | `dnd-alignment` | `gallery/dnd-alignment.ts` | **九宫格(3×3)**: 同一件 `quadrantShape` 只换分区数 —— 井字 + 外框 + 逐格行列头; 箭头在这里打不开(3×3 没有中轴线, 开了当场抛), 方向感靠行列头说 |
 | `default-light` | `gallery/default-light.ts` | **纯缺省观感参考图**: `THEMES.light` 缺省 + showcase + `fit`, 3 节点 + 带组标题的派生组框 + 2 条边(一条中文边标签)+ 一条旁注 —— 全图零样式覆盖, 就是用户默认拿到的那张(也是 skill 参考图的基线) |
 | `value-chain` | `gallery/value-chain.ts` | **箭形价值链(M1 · `./patterns` 的 `buildValueChainScene`)**: 纯几何箭形阶段带 + 下方自动挂齐列子卡片 —— 阶段格 / 卡片宽高均走 `nodeFit` 反算, 几何走 embed / 文字走 `SceneText` / 卡片走 `SceneNode`, showcase 0 error |
+| `trapezoid-pyramid` | `gallery/trapezoid-pyramid.ts` | 梯形金字塔(M2 · ./patterns 的 buildTrapezoidScene mode=pyramid): 连续斜率梯形叠层 + 最窄截面内缩文字槽 + 右侧自动折行 callout 与正交同色引线, 层宽纯版式均分无比例尺 |
+| `trapezoid-funnel` | `gallery/trapezoid-funnel.ts` | 逻辑筛选漏斗(M2 · buildTrapezoidScene mode=funnel): 同一梯形原语反用, 宽度只按版式旋钮插值(无转化率数值), 右侧标注自动折行过 showcase 门禁 |
+| `house` | `gallery/house.ts` | 神庙支柱(M2 · buildHouseScene): 三角屋顶内接安全文字槽 + 4 根 nodeFit 反算等宽柱(每柱 3 条 items) + 贯穿柱列的实色底座, 不猜拓扑连接线 |
+| `staircase` | `gallery/staircase.ts` | 阶梯演进(M4 · buildStaircaseScene): 无缝相接的台阶方块共基线逐级抬升 + 台阶面 badge/label/sub 与上方双行折行卡 + 独立留白走廊斜向引导箭头 |
+| `concentric-rings` | `gallery/concentric-rings.ts` | 同心圆层级(M3 · buildConcentricScene): 核心圆内接字 + 外圈环带两侧中径引出标注栈, 引线角度与文字顺序单调避免交叉 |
+| `flywheel` | `gallery/flywheel.ts` | 闭环飞轮(M3 · buildFlywheelScene): 顺时针弧段箭头块 + 中心 hub 圆 + 左右不交叉引出标注, 段角由步数均分(无比例尺) |
+| `quadrant-builder` | `gallery/quadrant-builder.ts` | 四象限声明式收口(buildQuadrantScene): 内容 nodeFit 反算统一格尺寸 + quadrantShape 轴线极标签铺底 + 格内卡片走 SceneNode 门禁, 一份 Spec 替代手写胶水 |
+| `illustration-puzzle` | `gallery/illustration-puzzle.ts` | 四块真咬合拼图资产成图: 无字拼图 SVG + meta 四槽投影, 用户/技术/商业/体验四要素分居左右留白槽, 零引线过 showcase |
+| `illustration-butterfly` | `gallery/illustration-butterfly.ts` | 对称双翼对比资产成图: 镜像燕尾翼经 palette 换主题色, 左右 A/B 槽位 + 上下中轴 anchor 引出标注过 showcase |
+| `readme-hero` | `gallery/readme-hero.ts` | README 首图拼版生成器(assets/hero.svg): buildValueChainScene + buildTrapezoidScene + buildFlywheelScene + buildIllustrationScene 四份产物经 embedAsset 隔离 ID 拼成 2×2 卡片墙 |
 | `stat` | `infograph/stat.ts` | **大数字块 4 块排成 2×2**: 块宽高走 `statFit` 反算 + 格位走 `grid`(统一格取最大那块), 生成图里一个手写坐标都没有; delta 标记是路径小三角(mono 字体栈下 `▲` 实测出 tofu) |
 | `badge-list` | `infograph/badge-list.ts` | **编号徽章 + 列表行 5 行**: `listRowFit` 的返回面**直接喂** `packCol` 堆成一列; 徽章一图摆出 tone × variant 三档(颜色是语义槽, 哪步算"走完"归作者) |
 | `heading` | `infograph/heading.ts` | **标题梯级 + 分隔线**: kicker / 标题 / 副标题三档字号只在 `HEADING_LAYOUT` 写一次(量宽与画字同一份), 每块位置从上一块底边加缝推(`below`), 一个 y 都不手拍 |

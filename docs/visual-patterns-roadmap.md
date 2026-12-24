@@ -7,7 +7,7 @@ date: 2026-12-24T10:50:00+08:00
 
 # 逻辑视觉模式扩展路线图（纯几何框架 × 静态插画资产包）
 
-> 🕒 261224 立项规划: 承接 `ROADMAP.md` 与 `docs/infograph-roadmap.md` 的划界红线（不做数据图表、不做自动排布、不把具象插画硬塞进几何内核），将常见非数据驱动的商业 / 战略 / 架构视觉模式拆成**两条互补路径**：
+> 🕒 261224 立项规划 · 同日晚些 Phase 3 全部落地 main(M2 / M3 / M4 / `buildQuadrantScene` / `puzzle-2x2`+`butterfly-compare`, L0 纯增量全塞 `./patterns`, 随 0.4.1 待发 npm); Phase 0–2 已随 0.4.0 发布: 承接 `ROADMAP.md` 与 `docs/infograph-roadmap.md` 的划界红线（不做数据图表、不做自动排布、不把具象插画硬塞进几何内核），将常见非数据驱动的商业 / 战略 / 架构视觉模式拆成**两条互补路径**：
 > ① **规则几何框架**走内核薄原语（与 `shapes/quadrant` 同族）；
 > ② **具象拟物隐喻**（冰山 / 天平 / 拼图 / 双翼）走**静态 SVG + `meta.json` + `guide.md` 资产包**，复用现有 `embedAsset` 链路贴图、由内核托管全部文字与引出标注。
 
@@ -62,16 +62,16 @@ date: 2026-12-24T10:50:00+08:00
 | 状态 | 期次 | 能力 | 内部私有原语 | `./patterns` 场景级 Builder（吐 `BuiltDiagram`） |
 |---|---|---|---|---|
 | [x] | **M1** | **箭形价值链**（Chevron） | 箭形行几何（`nodeFit` 反算宽） | `buildValueChainScene({ stages, cardsByStage?, ...chrome })`：支持纯箭形链或下方自动挂齐列子卡片 |
-| [ ] | **M2** | **梯形叠层 / 神庙支柱** | 正反两用等腰梯形叠层 | `buildTrapezoidScene`（逻辑漏斗 + 金字塔 + 右侧标注栈）与 `buildHouseScene({ roof, pillars, base })` |
-| [ ] | **M3** | **极坐标环与闭环飞轮** | 同心圆 / 弧段飞轮（≥2 消费者再抽内部 `arc` 原语） | `buildConcentricScene({ rings, callouts })` 与 `buildFlywheelScene({ center?, steps })` |
-| [ ] | **M4** | **阶梯演进** | 复用现有节点/边原语 | `buildStaircaseScene({ steps, ...chrome })`：递增阶梯 + 底座徽章 + 上方卡片 |
+| [x] | **M2** | **梯形叠层 / 神庙支柱** | 正反两用等腰梯形叠层 | `buildTrapezoidScene`（逻辑漏斗 + 金字塔 + 右侧标注栈）与 `buildHouseScene({ roof, pillars, base })` |
+| [x] | **M3** | **极坐标环与闭环飞轮** | 同心圆 / 弧段飞轮（≥2 消费者再抽内部 `arc` 原语） | `buildConcentricScene({ rings, callouts })` 与 `buildFlywheelScene({ center?, steps })` |
+| [x] | **M4** | **阶梯演进** | 复用现有节点/边原语 | `buildStaircaseScene({ steps, ...chrome })`：递增阶梯 + 底座徽章 + 上方卡片 |
 
 ### 3.2 存量高频能力的 Builder 收口评估
 
 | 状态 | 存量能力 | 现状胶水痛点 | 收口方向（不破既有接口） |
 |---|---|---|---|
 | [x] | `panels` + `corridor` | `layoutPanels` 只吐 `plan`，仍要手写 40–60 行 map 成 `SceneNode`/`SceneGroup`/`SceneText` | 补薄封装 `buildPanelsScene` 进 `./patterns`，把 ~180 行脚本压成 ~40 行声明 |
-| [ ] | `shapes/quadrant` | 只有墨迹与读数，拼一张完整 SWOT/九宫格要写 ~80 行胶水 | 补 `buildQuadrantScene` 进 `./patterns`，直接吐完整四象限/九宫格 `BuiltDiagram` |
+| [x] | `shapes/quadrant` | 只有墨迹与读数，拼一张完整 SWOT/九宫格要写 ~80 行胶水 | 补 `buildQuadrantScene` 进 `./patterns`，直接吐完整四象限/九宫格 `BuiltDiagram` |
 | [ ] | `templates/{sequence,layered,lifecycle}.ts` | 不在 `exports` 里，仓外需 `svginfo new` 拷 200 行改 | 评估将其核心骨架函数按 `BuiltDiagram` 口径收进 `./patterns`，`templates/` 退回 20 行演示壳 |
 | — | `blocks/{progress,pictogram}` | 独立子路径、不进 barrel、边界清晰 | 保持原样，不动 |
 
@@ -160,7 +160,7 @@ buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
 ### 4.3 首批落地顺序与边界守卫
 
 - [x] **先打通协议再扩库**：优先落地 `embedIllustration`（含 `xMidYMid meet` 坐标投影单测 + 禁 `<text>` / `viewBox` 对账守卫）+ **2 张种子资产**（`iceberg` 冰山、`balance-scale` 天平），验证 Agent 照 `guide.md` 能否 1 分钟内直接拼出过门禁的成图（261224 #8 已落地）；
-- [ ] **随后再按需补资产**：`puzzle-2x2`（四块拼图）、`butterfly-compare`（对称双翼）等按真实使用频次追加，不提前囤素材；
+- [x] **随后再按需补资产**：`puzzle-2x2`（四块拼图）、`butterfly-compare`（对称双翼）已随 Phase 3 于 261224 落地(三件套 + 单测 + 成图示例), 后续资产仍按真实使用频次追加, 不提前囤素材；
 - [x] **发包体积红线**：核心 npm 包 `@watert/svg-infovis` 的 `files` 仅保留少量轻矢量示范资产（单张 ≤15KB；两张种子 SVG 1.2–1.3KB）；若未来插画库扩充到数十张，独立为外部资产目录或单独包，保持主包精悍。
 
 > **261224 Phase 1 落地进度（issue #8，已随 0.4.0 经 `./patterns` 公开；实现住在 `src/embed/illustration.ts`，不进 barrel）**：`embedIllustration` 与薄 helper `buildIllustrationScene`（吐 `{ scene, options, plan }`，`options.level` 缺省 `showcase`）。校验顺序：meta 结构 → `embedAsset` 全守卫 → 硬禁 `<text>` / `<tspan>` / `<textPath>` 与 CSS `var()` → `meta.viewBox` 与根 `<svg viewBox>` 对账（容差 `1e-3`，按 `x/y/w/h` 顺序）。投影公式：`scale = min(rect.w / vbW, rect.h / vbH)`、`ox = rect.x + (rect.w - vbW * scale) / 2`、`oy = rect.y + (rect.h - vbH * scale) / 2`；点 `(x, y) → (ox + (x - vbX) * scale, oy + (y - vbY) * scale)`，`inkRect = { ox, oy, vbW * scale, vbH * scale }`（输出一律 `round1`）。`palette` 只对 `meta.paletteSlots` 声明的占位色在颜色属性（`fill` / `stroke` / `stop-color` / `color` / `flood-color` / `lighting-color` / `style`）值里做精确 hex 字面替换并跳过 `url(#…)`；`palette` 未给时 `markup` 逐字节不变。种子资产 `assets/illustrations/{iceberg,balance-scale}/` 三件套 + 验收示例 `examples/gallery/illustration-kit.ts`；`buildIllustrationScene` 的 anchor 型标注引出线用 2 点 `SceneEdge`（`free: 'both'`，文字 `owner` 指回该边），文字块统一走 `textNote` / `textFit` / `wrapToWidth`。
@@ -178,10 +178,10 @@ buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
   - [x] 按 `public-api.md` L3 四步一次性拆净、不留旧子路径别名
   - [x] 迁完仓内代码 / tests / 文档 / website 与 vault 下游（含 `mini-diagram` skill 陈旧路径/计数）
   - [x] 版本 `0.4.0` 已发布 npm（261224；读路径/空缓存安装验收通过，见 `docs/npm-release.md`）
-- [ ] **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径）**：
-  - [ ] `M2` 梯形叠层（漏斗 / 金字塔 / 神庙）
-  - [ ] `M3` 同心圆与闭环飞轮
-  - [ ] `M4` 阶梯
-  - [ ] 存量 `buildQuadrantScene` 收口
-  - [ ] `templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）
-  - [ ] 插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入
+- [x] **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径；261224 落地 main，随 `0.4.1` 待发 npm）**：
+  - [x] `M2` 梯形叠层（`buildTrapezoidScene` 漏斗 / 金字塔）与神庙 `buildHouseScene`（`src/patterns/trapezoid.ts` · `house.ts`）
+  - [x] `M3` 同心圆与闭环飞轮（`buildConcentricScene` / `buildFlywheelScene`，`src/patterns/radial.ts`；几何辅助 `annulusPath` / `arcSegmentPath` 同入口暴露）
+  - [x] `M4` 阶梯（`buildStaircaseScene`，`src/patterns/staircase.ts`）
+  - [x] 存量 `buildQuadrantScene` 收口（`src/patterns/quadrant.ts`，`Scene` + `SceneNode` 卡进门禁，不碰 `swot` / `dnd-alignment` 既有描述符出口）
+  - [ ] `templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动；本期未动 templates 公共形态）
+  - [x] 插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入

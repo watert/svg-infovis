@@ -35,3 +35,33 @@ export {
   type IllustrationResult, type IllustrationCallout, type IllustrationSceneSpec, type IllustrationPlan,
   type BuiltIllustrationScene,
 } from '../embed/illustration.js';
+// 腿一 Phase 3 (L0 增量): M2 梯形叠层 / 神庙支柱 · M4 阶梯演进
+export {
+  TRAPEZOID_DEFAULTS, buildTrapezoidScene, trapezoidPoints,
+  type TrapezoidMode, type TrapezoidLayerSpec, type TrapezoidSceneSpec,
+  type TrapezoidCalloutPlan, type TrapezoidLayerPlan, type TrapezoidChromePlan, type TrapezoidPlan,
+} from './trapezoid.js';
+export {
+  HOUSE_DEFAULTS, buildHouseScene,
+  type HouseSectionSpec, type HousePillarSpec, type HouseSceneSpec,
+  type HouseRoofPlan, type HousePillarPlan, type HouseBasePlan, type HouseChromePlan, type HousePlan,
+} from './house.js';
+export {
+  STAIRCASE_DEFAULTS, buildStaircaseScene,
+  type StaircaseDirection, type StaircaseStepSpec, type StaircaseSceneSpec,
+  type StaircaseStepPlan, type StaircaseChromePlan, type StaircasePlan,
+} from './staircase.js';
+// 腿一 Phase 3 (L0 增量): M3 同心圆 / 闭环飞轮 · 存量 quadrant Builder 收口
+export {
+  CONCENTRIC_DEFAULTS, FLYWHEEL_DEFAULTS,
+  buildConcentricScene, buildFlywheelScene,
+  polarPoint, annulusPath, arcSegmentPath,
+  type RadialLabelSide, type ConcentricRingSpec, type ConcentricSceneSpec,
+  type FlywheelStepSpec, type FlywheelSceneSpec, type RadialChromePlan,
+  type ConcentricRingPlan, type ConcentricCalloutPlan, type ConcentricPlan,
+  type FlywheelStepPlan, type FlywheelPlan,
+} from './radial.js';
+export {
+  QUADRANT_SCENE_DEFAULTS, buildQuadrantScene,
+  type QuadrantCellSpec, type QuadrantSceneSpec, type QuadrantCellPlan, type QuadrantChromePlan, type QuadrantPlan,
+} from './quadrant.js';

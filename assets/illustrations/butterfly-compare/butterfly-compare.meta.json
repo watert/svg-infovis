@@ -1,0 +1,22 @@
+{
+  "name": "butterfly-compare",
+  "version": 1,
+  "viewBox": [0, 0, 800, 460],
+  "anchors": {
+    "axis_top": { "x": 400, "y": 108, "side": "top" },
+    "axis_bottom": { "x": 400, "y": 338, "side": "bottom" },
+    "left_fore_outer": { "x": 216, "y": 105, "side": "left" },
+    "left_hind_outer": { "x": 252, "y": 270, "side": "left" },
+    "right_fore_outer": { "x": 584, "y": 105, "side": "right" },
+    "right_hind_outer": { "x": 548, "y": 270, "side": "right" }
+  },
+  "slots": {
+    "left_caption": { "rect": [20, 124, 178, 116], "maxLines": 3, "align": "end" },
+    "right_caption": { "rect": [602, 124, 178, 116], "maxLines": 3, "align": "start" }
+  },
+  "paletteSlots": {
+    "primary": "#5b6ee1",
+    "accent": "#e07a5f",
+    "muted": "#ffffff"
+  }
+}
