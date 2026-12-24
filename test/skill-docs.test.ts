@@ -27,6 +27,7 @@ import { PIERCE_MIN, STUB_MIN, THRESHOLDS } from '../src/knives/thresholds';
 import { BASELINE_FACTORS } from '../src/descriptor';
 import { LABEL_BOX_DEFAULTS, MASK_ROW_INK_EM } from '../src/shapes/edge';
 import { GRID_ID } from '../src/shapes/grid-pattern';
+import { GROUP_DEFAULTS } from '../src/shapes/group';
 import { ICON_DEFAULTS } from '../src/shapes/icon';
 import { CYLINDER_CAP_RATIO, NODE_TEXT_LAYOUT } from '../src/shapes/node';
 import { QUADRANT_LAYOUT } from '../src/shapes/quadrant';
@@ -88,7 +89,7 @@ describe('skill 正文 · 与源码对账', () => {
     expect(leftover).not.toEqual([...DIAGNOSTIC_CODES].sort());
   });
 
-  // ── 第二组: QUICKREF「缺省值表」33 行逐值对账(260927) ──────────────────────
+  // ── 第二组: QUICKREF「缺省值表」逐行逐值对账(260927) ──────────────────────
   // 那张表的表头自称"全部核自源码; 文档没写时不必去翻", 但在此之前**没有任何守卫**对着源码
   // 核过它 —— 内核改了常量而文档没跟上, 只有靠人恰好翻到才会发现。规矩是:
   // **能 import 到的常量逐值对账; import 不到的必须显式登记进 SKIPPED 并写明原因**,
@@ -120,6 +121,7 @@ describe('skill 正文 · 与源码对账', () => {
     { label: '`LAYERED_DEFAULTS`', read: () => Object.values(LAYERED_DEFAULTS) },
     { label: '`LIFECYCLE_DEFAULTS`', read: () => Object.values(LIFECYCLE_DEFAULTS) },
     { label: '`PANELS_DEFAULTS`', read: () => Object.values(PANELS_DEFAULTS) },
+    { label: '`GROUP_DEFAULTS`', read: () => Object.values(GROUP_DEFAULTS) },
     { label: '`QUADRANT_LAYOUT`', read: () => Object.values(QUADRANT_LAYOUT) },
   ];
 
@@ -132,7 +134,7 @@ describe('skill 正文 · 与源码对账', () => {
     { label: '`BORDER_RUN_GAP`', why: 'cluster.ts 的模块内部 `const`(未导出)' },
     { label: '`END_BAND`', why: 'audit.ts 的模块内部 `const`(未导出)' },
     { label: '`PORT_SHARED_ATTACH`', why: 'audit.ts 的模块内部 `const`(未导出)' },
-    { label: '`fit` 缺省', why: 'export.ts 里是 `opts.bleed ?? 1` / `opts.padding ?? 16` 字面量' },
+    { label: '`fit` 缺省', why: 'export.ts 里是 `opts.bleed ?? 1` / `opts.padding ?? 24` 字面量' },
     { label: '端口缺省', why: '散在 port.ts 的行内字面量, 只能行为探测(取面中点)' },
     { label: '自重叠 `eps`', why: 'predicates.ts 里是函数默认参数 `eps = 0.5`, 没有绑定' },
     { label: '`measureText` 常量', why: '四个数跨两个文件(measure.ts 三个 + inline-text.ts 的 advanceGain), 值列也不带粗体' },
@@ -173,6 +175,8 @@ describe('skill 正文 · 与源码对账', () => {
         const p = part.trim();
         const frac = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(p);
         if (frac) return [Number(frac[1]) / Number(frac[2])];
+        // 虚线数组 `2 4` 是原串(不是"开头那个数 2") —— 空格分隔的一对数按字符串原样返回
+        if (/^-?\d+(?:\.\d+)? \d+(?:\.\d+)?$/.test(p)) return [p];
         const num = /^-?\d+(?:\.\d+)?/.exec(p);
         if (num) return [Number(num[0])];
         return p.split(' / ').map((s) => s.trim()).filter(Boolean);
@@ -244,16 +248,18 @@ describe('skill 正文 · 与源码对账', () => {
     }
   });
 
-  it('主题色表 · 7 个 tone 的 border / tint 逐格等于 THEMES', () => {
+  it('主题色表 · 7 个 tone 的 border / tint / edge 逐格等于 THEMES', () => {
     const rows = colorRows().filter((r) => (TONES as string[]).includes(r.name));
     expect(rows.map((r) => r.name), 'tone 表漏了 tone(七个都得在)').toEqual([...TONES]);
     for (const { name, cells } of rows) {
       for (const [i, mode] of MODES.entries()) {
-        // 一格写成 `border` / `tint`
-        const [border, tint] = cells[i].split(' / ').map(bare);
+        // 一格写成 `border` / `tint` / `edge`
+        const [border, tint, edge] = cells[i].split(' / ').map(bare);
         const p = THEMES[mode].tones[name as (typeof TONES)[number]];
         expect(border, `主题色表「${name}.border」的 ${mode} 对不上`).toBe(p.border);
         expect(tint, `主题色表「${name}.tint」的 ${mode} 对不上`).toBe(p.tint);
+        // 三主题的 edge 槽均已配齐(core-defaults 守卫钉住), 这里以非空断言参与逐色对账
+        expect(edge, `主题色表「${name}.edge」的 ${mode} 对不上`).toBe(p.edge!);
       }
     }
   });

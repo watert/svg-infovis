@@ -48,7 +48,7 @@ import { nodeFit } from '@watert/svg-infovis/knives/fit';       // 子路径即 
 - `knives/` —— 构建期推导与判决: 正交路由 · 成对连线 · 分叉/汇合的共干走线(脊柱) · 门禁审计(二十项 / 两档阈值) · 盒宽反算 · 多栏卡片墙布局(`layoutPanels(PanelsSpec) → { ok, plan|diagnostics }`; 可选 `chrome` 声明式页眉 / 页脚 → `plan.chrome.texts`; plan 读 `cards / frames / panels / columns / rows / corridors`, 面板 `panels[].labelRect` 是标题盒 Rect) · 多边跨栏走廊路由(`routeCorridor(CorridorRouteSpec) → { ok, plan|diagnostics }`: 显式边 + 目标 corridor → lane / 端口 t / 标签落位) · 约束账本
 - `blocks/` —— 带数值语义的组合块(单值进度条 / 图标阵列); 独立子路径, 刻意不进 barrel
 - `scene/` `export/` —— scene 构造与出口: `tryExport`(迭代回路, 永不抛) · `exportScene`(fail-closed 交付)
-- `theme/` `guard/` `runtime/` `icons/` `embed/` —— 主题 · 入参守卫 · 入口判定 · 窄图标解析 · 外来 SVG 嵌入
+- `theme/` `guard/` `runtime/` `icons/` `embed/` —— 主题(7 tone × light / dark / paper; 线专用可选槽 `TonePalette.edge`, 带 tone 的边 / 分隔线 / 分区线取它) · 入参守卫 · 入口判定 · 窄图标解析 · 外来 SVG 嵌入
 
 逐个符号的索引(哪个函数在哪个子路径)→ [`docs/api-index.md`](./docs/api-index.md)
 

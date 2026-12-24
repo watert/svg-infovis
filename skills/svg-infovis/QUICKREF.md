@@ -144,6 +144,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 | `LAYERED_DEFAULTS` | 盒距 **56** / 盒高下限 **0** / 行距 **56** / 层内边距 **40** / 层间走廊 **96** / 腰线留白 **16** / stub **18** / 画布留白 **40** | `templates/layered.ts` | 分层带骨架的版式缺省; **层距还会被"内容高 + 走廊腰线条数"顶开**(两条约束竞争, `plan.gaps[].by` 指名谁顶开的), 别拿 96 当"一定够"。⚠ `nodeH: 0` = 盒高只吃 `nodeFit` 内容下限 —— 版式行高是作者旋钮, 不是缺省 |
 | `LIFECYCLE_DEFAULTS` | 列距 **200** / 盒净空 **24** / 带内行距 **28** / 带间走廊 **104** / 跨度余量 **16** / 段标签↔段带缘 **12** / 分隔线抬升 **40** / 段标签抬升 **22** / 标签净空 **12** / 横段错开 **14** / 回边净空 **16** / 走廊↔分隔线净空 **40** / 图例引导 **48** / 图例预留 **0** / 画布留白 **40** | `templates/lifecycle.ts` | 状态机 / 阶段带骨架的版式缺省; **列距会被五类需求顶开**(盒宽 / `colGapMin` / 标签宽 / **跨列段带声明** / **回边竖走廊净空** —— 逐格**累积**取大, `plan.needs[].by` 指名谁顶开的), 别拿 200 当"一定够"; **带间走廊**同理(下限 104, 不够时按"标签 + 通道 + 分隔线"反算顶开)。⚠ `legendReserve: 0` = 图例是调用方义务(模板只给 `plan.legendAnchor` 的位, 一个图例节点都不出) |
 | `PANELS_DEFAULTS` | 画布留白 **24** / 面板内距 **24**(= `BORDER_CLEARANCE`) / 面板走廊 **28** / 栏缝 **14** / 行缝 **32** / 卡宽下限 **96** / 卡高下限 **76** | `knives/panels.ts` | 多栏卡片墙布局缺省; **列宽 = 栏内 max(声明宽, 卡盒)、行高 = 行内 max(卡盒)**(同行统一高 / 同栏同宽); 面板 `frame:'declared'` 顶距 = `groupLabelRect` 底边 + `BORDER_CLEARANCE`, 侧 / 底内距 ≥ 它; 超 `maxWidth` 返回 `ok:false` 结构化诊断(点名卡 / 面板 / 栏 + 超出 px); 不自动路由边 |
+| `GROUP_DEFAULTS` | 圆角 **14** / 字号 **11** / 字重 **600** / 线宽 **1** / 虚线 **`2 4`** | `shapes/group.ts` | 组框缺省(`labelAnchor` / `groupLabelRect` / `groupShape` / `layoutPanels` 顶距同读它)。无 `tone` 的组框读主题中性槽 `groupStroke` / `groupText`, 显式 `tone` 走 `tones[tone].border` / `.text` |
 | `QUADRANT_LAYOUT` | 线宽 **1.5** / 箭头长 **9** / 箭头半宽 **4.5** / 极标签 offset **14** / 极标签字号 **11** | `shapes/quadrant.ts` | 四象限 / 九宫格(分区框架)的版式缺省。⚠ 箭头只在 2 分区那一维画(落在区域中线上那条唯一分区线), 两个方向都不是 2 分区时打开**当场抛**; 逐格极标签的数组长度必须 = 该边格位数。两件活体见上文「四象限 / 九宫格」一节 |
 | 网格底纹 `opts.grid` | 线: step **10** / 线宽 **1** / opacity **0.1** · 点: step **10** / 直径 **2** / opacity **0.2** · 墨色 **#999999** | `shapes/grid-pattern.ts` | ① **paper 主题自带一层**(`Theme.grid`), 不写也有; `opts.grid` 逐字段盖它(只写要改的那位), `false` 关掉 ② 深浅精度是 serialize 的 1 位小数档(写 `0.06` 变 `0.1`) —— 要更细**只能**把 alpha 编进 `color`(`#9999991a` / `rgba(153,153,153,0.06)`, rsvg 两种都认) ③ `width` 是**视觉**尺寸: 线宽内部声明 2 倍(平铺裁掉 tile 外那半) ④ 它不进 scene, 不参与 audit ⑤ `origin` = 网格块的**左上角**(缺省 `(0, 0)` = 画布原点): 铺满那块矩形与 tile **相位**都从它起算 —— 并排多块网格各铺一格、或把 `<g transform>` 拆成绝对坐标时用(活体 `examples/labs/style-lab.ts` 四格); 主题层不给这一位(块级落位与 `id` 同族, 都是作者决策) |
 | 外部素材 `embedAsset` | id 前缀 = **`name`**(不给名字则 `emb-`) · 嵌套 `<svg>` 的 `preserveAspectRatio` 恒为 **`xMidYMid meet`** | `embed/svg-asset.ts` · `serialize.ts` | ① **同一张图放两份素材必须给不同前缀**(echarts 的 id 从 `zr0` 起算, 同前缀时 `url(#…)` 全解析到第一份定义上 —— 与网格 `pattern` id 串台同族) ② `meet` = contain: 宿主矩形与素材 viewBox 宽高比不同时**居中留边**, 不会拉伸; 想不留边就按比值给 `w/h` ③ 素材**不进任何净空门禁**(与图标同档), 只进 `contentBounds` / `single_svg` / 读数板 |
@@ -225,23 +226,26 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 
 主题级额外槽: **`fontFamily`** 只有 paper 有(mono 栈, 即 archify 观感的一半); **`grid`** 也只有 paper 有(细线格 `step 10`, 纸感的另一半) —— light / dark **刻意不设**这两槽, 所以那两档的老产物逐字节不变。
 
-**7 个 tone**(`outline` 的描边 = `border` / `tint` 档的底 = `tint`; 每格写成 `border` / `tint`):
+`groupStroke` / `groupText` 是**中性版式槽**(不是死槽): **未显式给 `tone` 的组框**读它们; 显式给 `tone` 的组框走 `tones[tone].border` / `.text`; `dividerShape` / `quadrantShape` 无 tone 档 / `heading` 与 lifecycle 段带分隔线也读 `groupStroke`。
+
+**7 个 tone**(`outline` 的描边 = `border` / `tint` 档的底 = `tint` / 线专用 = `edge`; 每格写成 `border` / `tint` / `edge`):
 
 | tone | light | dark | paper |
 |---|---|---|---|
-| `slate` | `#94a3b8` / `#f1f5f9` | `#475569` / `#1e293b` | `#111827` / `#f1f5f9` |
-| `blue` | `#60a5fa` / `#dbeafe` | `#2563eb` / `#1e293b` | `#1d4ed8` / `#dbeafe` |
-| `emerald` | `#34d399` / `#d1fae5` | `#059669` / `#132e26` | `#047857` / `#d1fae5` |
-| `amber` | `#fbbf24` / `#fef3c7` | `#d97706` / `#2c2110` | `#b45309` / `#fef3c7` |
-| `rose` | `#fb7185` / `#ffe4e6` | `#e11d48` / `#331722` | `#be123c` / `#ffe4e6` |
-| `violet` | `#a78bfa` / `#ede9fe` | `#7c3aed` / `#211a35` | `#5b21b6` / `#ede9fe` |
-| `teal` | `#2dd4bf` / `#ccfbf1` | `#0d9488` / `#0d2b2a` | `#0f766e` / `#ccfbf1` |
+| `slate` | `#94a3b8` / `#f1f5f9` / `#64748b` | `#475569` / `#1e293b` / `#64748b` | `#111827` / `#f1f5f9` / `#111827` |
+| `blue` | `#60a5fa` / `#dbeafe` / `#3b82f6` | `#2563eb` / `#1e293b` / `#3b82f6` | `#1d4ed8` / `#dbeafe` / `#1d4ed8` |
+| `emerald` | `#34d399` / `#d1fae5` / `#10b981` | `#059669` / `#132e26` / `#10b981` | `#047857` / `#d1fae5` / `#047857` |
+| `amber` | `#fbbf24` / `#fef3c7` / `#f59e0b` | `#d97706` / `#2c2110` / `#f59e0b` | `#b45309` / `#fef3c7` / `#b45309` |
+| `rose` | `#fb7185` / `#ffe4e6` / `#f43f5e` | `#e11d48` / `#331722` / `#f43f5e` | `#be123c` / `#ffe4e6` / `#be123c` |
+| `violet` | `#a78bfa` / `#ede9fe` / `#8b5cf6` | `#7c3aed` / `#211a35` / `#8b5cf6` | `#5b21b6` / `#ede9fe` / `#5b21b6` |
+| `teal` | `#2dd4bf` / `#ccfbf1` / `#14b8a6` | `#0d9488` / `#0d2b2a` / `#14b8a6` | `#0f766e` / `#ccfbf1` / `#0f766e` |
 
-只列了最常用的两槽。**完整 7 槽 × 7 tone × 3 主题 = 147 个色值, 以 `src/theme.ts` 为准** —— 全抄进文档就是一份必然漂的第二事实源(这张表有对账守卫 `test/skill-docs.test.ts`)。两条容易踩的:
+只列了最常用的三槽。**完整 8 槽 × 7 tone × 3 主题 = 168 个色值, 以 `src/theme.ts` 为准** —— 全抄进文档就是一份必然漂的第二事实源(这张表有对账守卫 `test/skill-docs.test.ts`)。容易踩的几条:
 
 - **`amber` 的 `solidText` 是深字**(`#451a03`), 不是白字 —— 浅色系实底配白字看不清
-- 一个 tone + 一个 variant 的取色走 `toneStyle(theme, tone, variant)`; 组框走 `groupToneStyle`(只有描边 / 文字, 不填底)。**别自己拼** `tones[x].border` 那一套
+- 一个 tone + 一个 variant 的取色走 `toneStyle(theme, tone, variant)`; 显式 tone 的组框走 `groupToneStyle`(只有描边 / 文字, 不填底; 无 tone 组框读 `theme.groupStroke` / `groupText`)。**别自己拼** `tones[x].border` 那一套
 - ⚠ **`tint` 的描边取 `solidBorder` 不是 `border`**(`border` 是白底 `outline` 用的浅色, 压不住 tint 底): 以 `slate` 为例 tint 描边是 light `#334155` / dark `#64748b` / paper `#1f2937`, 别拿上表那列 `border` 当 tint 描边
+- **带 `tone` 的边 / 分隔线 / 分区线取 `edge` 槽**(light / dark 500 档, paper 同 border), 不用 `border`(那是 400 档盒描边, 当线色会比中性线 `theme.edge` 还淡); `edge` 是可选槽, 旧主题对象缺它时回退 `border`
 
 ## 行内标记(一行字里的四种样式) — 260925
 
