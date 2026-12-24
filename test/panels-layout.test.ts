@@ -273,8 +273,12 @@ describe('knives/panels · 多栏卡片墙布局器', () => {
     expect(new Set(demoPlan.panels.map((p) => p.rect.h)).size).toBe(1);
     const gap = demoPlan.corridors.find((c) => c.scope === 'panel')!;
     const openEdge = demoScene.edges.find((e) => e.id === 'open')!;
-    // 跨栏边的竖直段落在走廊中轴上 —— 作者从 plan.corridors 读坐标喂 via, 不是引擎自动绕行
-    expect(openEdge.points.some((p) => p.x === gap.cx)).toBe(true);
+    // 跨栏边由 routeCorridor 在走廊 rect 内分 lane: 竖直段落在走廊里(不再都吃中轴 cx),
+    // 且离两侧面板框线留出安全边距 —— 作者显式声明边 + 目标 corridor, 几何样板归 core
+    const verticalX = openEdge.points.find((p, i, arr) => i > 0 && p.x === arr[i - 1].x && p.y !== arr[i - 1].y)?.x;
+    expect(verticalX).toBeDefined();
+    expect(verticalX!).toBeGreaterThan(gap.rect.x);
+    expect(verticalX!).toBeLessThan(gap.rect.x + gap.rect.w);
     // 面板 frame 原样进 SceneGroup 且带 frame:'declared' + contains(成员声明)
     for (const g of demoScene.groups ?? []) {
       expect(g.frame).toBe('declared');

@@ -104,4 +104,59 @@ date: 2026-12-01T18:40:00+08:00
 ⚠ 两处最容易混:
 
 - **`plan.panels[].labelRect` 是标题盒 `Rect | null`, 不是字符串**; `SceneGroup.label` 用 `PanelSpec.label` 文案, `labelRect` 直接喂 `SceneGroup.labelRect`, `members` 喂 `SceneGroup.contains`。
-- **`corridors` 只是坐标读数**: 布局器不自动路由边 / 不选端口; 跨栏边由作者用 `routeOrthogonal` 显式 `via` —— 单条取 `corridor.cx` / `cy`; 同一走廊多条边按 `corridor.rect` 均分 lane(离两侧框线 > `BORDER_RUN_GAP`, 横段错层), 配方见 `recipes.md` 的 corridor lane 节。
+- **`corridors` 只是坐标读数**: 布局器不自动路由边 / 不选端口; 跨栏边由作者用 `routeOrthogonal` 显式 `via` —— 单条取 `corridor.cx` / `cy`; 同一走廊多条边交给 `routeCorridor`(见下节)按 `corridor.rect` 自动分 lane, 配方见 `recipes.md` §15。
+
+## 多边跨栏走廊 `routeCorridor`(契约与读数)
+
+`routeCorridor` 在 `@watert/svg-infovis/knives/corridor`(barrel 同导出): **只下沉确定性几何样板, 不猜拓扑**。作者仍显式声明每条跨栏边与目标走廊(来自 `plan.corridors`), 函数不自动选走廊 / 不猜谁连谁 / 不自动避障。
+
+```ts
+const gap = plan.corridors.find((c) => c.scope === 'panel' && c.from === 'left' && c.to === 'right')!;
+const r = routeCorridor({
+  corridor: gap,                       // 只接受竖向走廊(scope 'panel' | 'column'); row 走廊当场抛
+  cards: plan.cards,                   // 来自 layoutPanels 的 plan.cards
+  edges: [                             // 作者显式声明(顺序即 routes 顺序)
+    { id: 'e1', from: 'a0', to: 'b1', label: '杯测排单', tone: 'amber' },
+    { id: 'e2', from: 'a1', to: 'b0', label: '开放预订' },
+    { id: 'e3', from: 'a2', to: 'b2', label: '空罐回收' },
+  ],
+  level: 'showcase',                   // 标签净空口径(缺省 showcase)
+});
+if (!r.ok) throw new Error(r.diagnostics.map((d) => d.message).join('\n'));
+for (const route of r.plan.routes) {
+  edges.push({ id: route.id, from: route.from, to: route.to, points: route.points, tone: route.tone });
+}
+labels.push(...r.plan.labels);         // 已按 edgeLabel / labelBoxSize 口径落位, 可直接进 scene.labels
+```
+
+入参 `CorridorRouteSpec`:
+
+| 字段 | 必填 | 语义 |
+|---|---|---|
+| `corridor` | ✅ | 目标走廊(`PanelCorridor`, 来自 `plan.corridors`; 只接受 `scope: 'panel' | 'column'` 的竖向走廊) |
+| `cards` | ✅ | 卡片矩形表(`plan.cards`); `from` / `to` 必须是走廊两侧的卡片, 压进走廊或同侧当场抛 |
+| `edges` | ✅ | 作者显式声明的跨栏边 `{ id, from, to, label?, tone?, dash? }`; `id` 唯一, 顺序即返回顺序 |
+| `level` | | 审计档位(决定标签净空口径), 缺省 `'showcase'` |
+
+确定性处理(同输入必得同输出):
+
+- **同行直连**: 两端端口 y 对齐 → 0 折弯直线, 不占 lane。
+- **跨行分 lane**: 按 `LANE_STEP_MIN`(15px, 从 `knives/lanes` 引用)在 `corridor.rect` 内分配独立竖向 lane; 按 `(from 端口 y, to 端口 y, id)` 升序从左到右排布, 减少交叉; 两侧留安全边距(≥ `LANE_STEP_MIN / 2`, 且 ≥ 标签遮罩半高)。
+- **共享端行错开 `t`**: 同一端行 y(含不同卡片)的端口按 edge id 码点序居中摊开, 相邻偏移差 `LANE_STEP_MIN`; 同一条边两端在同一行时共用偏移(保持直线)。横段不再共线 → 消除 `edge_overlap`。
+- **标签落位**: 复用 `edgeLabel` / `labelBoxSize` 同一份口径。竖线段上的标签**显式旋转 -90°**(`labelAngle` 对竖线的归一化口径), 遮罩横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压两侧面板竖框线; 直线边标签横排落走廊中轴。⚠ `edgeLabel` 缺省落位是折线中点 + 横排, 竖线段上直接用它会让遮罩横跨走廊、压断框线。
+- **空间不足 fail-closed**: 返回 `{ ok:false, plan:null, diagnostics }`, 不静默硬塞。
+
+返回 `CorridorRouteResult`:
+
+- 失败 → `{ ok:false, plan:null, diagnostics: CorridorDiagnostic[] }`: 诊断码 `corridor_lane_overflow`(走廊宽装不下 N 条 lane) / `corridor_label_overflow`(带标签后走廊宽 / 直线标签遮罩宽不够) / `corridor_port_overflow`(共享端行端口在卡片面上装不下) / `corridor_route_infeasible`(折点列不可行); 每条带 `corridor / edge? / card? / needed / available / suggestedGap? / supportedFixes`, 提示调大 `panelGap`(面板走廊)或 `colGap`(栏间走廊)。
+- 成功 → `{ ok:true, plan: CorridorPlan, diagnostics: [] }`:
+
+| `plan` 字段 | 是什么 |
+|---|---|
+| `corridor` | 原样回吐的目标走廊 |
+| `routes` | `CorridorRoute[]`(与入参 `edges` 同序): `{ id, from, to, points, bends, straight, lane, fromT, toT, fromSide, toSide, label?, tone?, dash? }` |
+| `labels` | `SceneLabel[]`(与带 `label` 的边同序), 可直接 `labels.push(...plan.labels)` |
+| `lanes` | 分配到的竖向 lane x(升序; 只含跨行边) |
+| `inset` / `laneSpacing` / `laneStep` | 两侧安全边距 / 相邻 lane 实际最小间距 / 最小间距常量(`LANE_STEP_MIN`) |
+
+⚠ `routeCorridor` 只保证 lane 间距与标签不压框线; 它**不做自动避障** —— 若某条边从非贴走廊的卡片出(横段会穿过同排别的卡), 或标签与别的边横段相撞, 那是拓扑 / 版式决策, 由作者换边 / 换行 / 调 `panelGap` 解决。

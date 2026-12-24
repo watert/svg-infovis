@@ -8,17 +8,18 @@
 //
 // 决策全在这里(布局器一个不替它猜):
 //   · 几个面板 / 每面板几栏 / 每栏宽(或自适应) / 每行哪些卡 / 卡在哪一栏
-//   · 谁连谁 / 从哪个面出 / 中间走廊怎么走(`via` 由作者显式声明, 不用引擎自动绕行)
+//   · 谁连谁 / 从哪个面出 / 中间走廊怎么走(跨栏边显式声明目标 corridor, 几何样板由 routeCorridor 算)
 //   · 语义槽(tone / variant) 与主题
 // 骨架替作者算掉的:
 //   · 卡片盒 = max(版式下限, nodeFit) · 列宽 / 行高取 max · 面板帧 = groupLabelRect 顶距 + BORDER_CLEARANCE
 //   · 多面板底对齐 · 列宽 / 行高 / 走廊坐标读数(`plan.cards` / `plan.frames` / `plan.corridors`)
+//   · 跨栏边 lane / 端口 t 错开 / 标签落位(routeCorridor; 不猜走廊 / 不自动避障)
 //
 // 四条实测纪律(从 examples/gallery/infographic-panels.ts 抽出来, 布局器已守住前三条):
 //   ① 盒尺寸 max(下限, nodeFit) —— 逐格用 fit、列宽写死会参差; 列宽/行高取该栏/该行的 max
 //   ② 端口一律给比例 `t`, 绝不给绝对 `at` —— 盒高被 nodeFit 顶开时 `at` 会落到盒外
 //   ③ 面板 `frame: 'declared'` —— 不声明就会被 `fitGroupFrames` 按成员并集反推, 版式当场作废
-//   ④ 两条边从同一张面出发时错开面或显式 `via` —— 否则共线重叠(`edge_overlap`)
+//   ④ 两条边从同一张面出发 / 共用同一走廊时错开面、显式 `via` 或用 `routeCorridor` —— 否则共线重叠(`edge_overlap`)
 //
 // 主题是**虚构的**(一家社区面包房的周末出炉链), 与任何真实品牌 / 公司无关。
 //
@@ -36,8 +37,8 @@
 // =====================================================================
 
 import {
-  THEMES, layoutPanels, routeOrthogonal, edgeLabel,
-  type ExportOptions, type PanelsPlan, type PanelsSpec, type PanelCardSpec, type PanelSpec,
+  THEMES, layoutPanels, routeOrthogonal, routeCorridor, edgeLabel,
+  type CorridorEdgeSpec, type ExportOptions, type PanelsPlan, type PanelsSpec, type PanelCardSpec, type PanelSpec,
   type Pt, type Scene, type SceneEdge, type SceneGroup, type SceneNode, type Side, type Theme, type Tone, type Variant,
 } from '../src/index';
 import { runScene } from '../scripts/runner';
@@ -155,8 +156,6 @@ const groups: SceneGroup[] = plan.panels.map((p) => {
 
 // --- 边: 作者显式声明(布局器不自动路由) ------------------------------------
 // 端口一律给比例 `t`(这里都落在面中点), 不给绝对 `at` —— 盒高被 nodeFit 顶开也不漂
-const cy = (id: string) => rects[id].y + rects[id].h / 2;
-
 const edges: SceneEdge[] = [];
 const labels: ReturnType<typeof edgeLabel>[] = [];
 const link = (id: string, from: string, fromSide: Side, to: string, toSide: Side,
@@ -183,17 +182,25 @@ link('r0b', 'delivery', 'bottom', 'return', 'top');
 link('r1a', 'pickup', 'bottom', 'tasting', 'top');
 link('r1b', 'tasting', 'bottom', 'tally', 'top');
 
-// 跨栏边: 从贴标(左面板最右栏)出右面, 进预订单(右面板最左栏)左面;
-// 中段**显式 via** 走 plan.corridors 读出的面板走廊中轴(不靠引擎自己绕)。
-// ⚠ 多条跨栏边共用同一条走廊时不能都吃 cx(竖段共线 → edge_overlap): 按 corridor.rect 均分 lane,
-// 离两侧框线留 > BORDER_RUN_GAP 的安全边距, 横段错层; 配方见 skill refs/recipes.md 的 corridor lane 节
+// 跨栏边: 作者显式声明 { id, from, to, label?, tone? } + 目标 corridor(来自 plan.corridors),
+// 几何样板交给 core 的 `routeCorridor`(确定性 lane / 端口 t 错开 / 标签落位; 不猜走廊 / 不自动避障):
+//   · 跨行边(杯测排单 / 开放预订)自动分到独立竖向 lane, 共享端行 y 的端口 t 自动错开
+//   · 同行边(空罐回收)自动走 0 折弯直线
+//   · 3 条边都带中文标签: 竖线段标签显式旋转 -90°, 遮罩不压两侧面板竖框线
+// 配方与"为什么"见 skill refs/recipes.md §15; 空间不足时 routeCorridor 返回结构化诊断(调大 panelGap)
 const gap = plan.corridors.find((c) => c.scope === 'panel');
-if (gap) {
-  link('open', 'stick', 'right', 'order', 'left', {
-    via: [{ x: gap.cx, y: cy('stick') }, { x: gap.cx, y: cy('order') }],
-    label: '开放预订', tone: 'amber',
-  });
+if (!gap) throw new Error('templates/panels: 找不到面板走廊(plan.corridors 里 scope=panel)');
+const CROSS: CorridorEdgeSpec[] = [
+  { id: 'cup-delivery', from: 'cup', to: 'delivery', label: '杯测排单', tone: 'blue' },
+  { id: 'open', from: 'stick', to: 'order', label: '开放预订', tone: 'amber' },
+  { id: 'hold-return', from: 'hold', to: 'return', label: '空罐回收', tone: 'violet' },
+];
+const routed = routeCorridor({ corridor: gap, cards: rects, edges: CROSS, level: LEVEL });
+if (!routed.ok) throw new Error(routed.diagnostics.map((d) => d.message).join('\n'));
+for (const r of routed.plan.routes) {
+  edges.push({ id: r.id, from: r.from, to: r.to, points: r.points, tone: r.tone });
 }
+labels.push(...routed.plan.labels);
 
 const scene: Scene = {
   width: plan.width,
