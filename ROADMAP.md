@@ -7,7 +7,8 @@ date: 2026-09-26T21:30:00+08:00
 
 # ROADMAP
 
-> 🕒 更新 261205: 补记 10–12 月增量(此前只活在 git log 里) · 门禁 ⑳ `loose_end` 落地(issue #1) ·
+> 🕒 更新 261224: 后续方向改为 GFM checklist 风格(已落地勾 `[x]`) · 记 0.4.0 收口(exports 54→6 / `./patterns` Phase 1 / 美学升级 / issue #2–#8)
+> 261205: 补记 10–12 月增量(此前只活在 git log 里) · 门禁 ⑳ `loose_end` 落地(issue #1) ·
 > 无障碍语义层收进内核 · 修掉三处过期口径(「发布还没发生」/ skill refs 只列四项 / 动画 ⓪ 的文档欠账其实早已补齐)
 
 ## 立项依据
@@ -43,146 +44,68 @@ date: 2026-09-26T21:30:00+08:00
 
 ## 后续方向
 
-- **`package.json` `exports` 公共面瘦身：54 条 → 6 条（261224 已随 `0.4.0` 一次性收口落地）** ——
-  实测扫描本仓（`website`/`examples`/`templates`/`scripts`/`test`）与全部下游仓，现有 54 条逐文件映射的子路径里 **47 条（87%）为 0 次代码 `import`**，95%+ 消费方只走主入口 `.`（且本包已声明 `sideEffects: false` + ESM-only，打包器原生按符号 tree-shake）。继续按 1:1 文件名暴露不但让 `package.json` 膨胀、违背 `public-api.md` 白名单防内部文件泄出的初衷，还把内部模块搬家全锁死成 L3 破坏。
-  - **目标 6 条（按硬技术边界划分，不再按文件名）**：
-    1. `.`（主 barrel，零 `node:fs`、浏览器安全，含 `isMainModule` 可并掉 `./runtime`）
-    2. `./patterns`（新增单聚合出口：高层声明式场景 Builder + 插画组装，**不进 barrel**，预留未来整块迁出伴生包；见 `docs/visual-patterns-roadmap.md`）
-    3. `./blocks`（合并原 `./blocks/progress` + `./blocks/pictogram`，含数值语义，**不进 barrel**）
-    4. `./icons/lucide`（唯一含 `node:fs` + optional 依赖 `lucide-static`，必须与浏览器入口隔离）
-    5. `./geometry`（可选保留，合并原 10 条 `./geometry/*` 对外纯几何原语；若纯靠 tree-shaking 也可进一步压成 5 条）
-    6. `./package.json`（npm 生态惯例）
-  - **关键红利**：撤掉 ~48 条内部文件级子路径后，下面「契约归属三处错位」里 `knives/measure` 搬入 `geometry/`、`Scene` 契约回迁 `scene.ts` 等重构全部降级为 **L0 零破坏**；当前全机下游实际受影响调用点 <10 行（集中于旧 demo `2609-svg-lab` 与文档/测试示例），趁 `0.x` 按 `public-api.md` 的 L3 四步一次切完成本最低。
-- **契约归属三处错位(260926 审计, 动它们全是破坏性变更, 别顺手改)** —— 现状与判据见
-  `docs/internals/layering.md`「契约归属」: ① `Scene` / `SceneNode` / `SceneGroup` 契约住在 `knives/audit.ts`,
-  `scene.ts` 只做加法扩展, 致 `scene` 运行时依赖 `audit`(正解是契约住 scene、audit 反读; 要同时动
-  audit / scene / export 三个文件与类型出口, 性价比得单独算) ② `knives/measure` 是纯函数零依赖却被
-  6 个形状/块件消费, 按"≥2 消费者"判据更像 `geometry/` 原语, 但搬家要改 `exports` 子路径 = L3 破坏
-  ③ `theme` 反向依赖 `shapes/grid-pattern` 的 `GridDefaults`(纯 `import type`, 运行时无环) ——
-  正解是该类型下沉到 `descriptor`, 小改但要连带 import 调整
-- **④ 阈值那半已收口(260926), Scene 契约仍未动** —— `AuditLevel` / `THRESHOLDS` / `PIERCE_MIN` /
-  `STUB_MIN` 住在 `knives/thresholds.ts`(不是 `geometry/predicates`: 这些数是判决档, 不是几何谓词)。
-  `audit` 再导出同一绑定, 公开路径没断。`route` 不再值导入 `audit`。`cluster` 里手写的 `0.5` 改读这一份。
-  端口公式同时下沉到 `geometry/port.ts`, `geometry → route → audit` 这条链断开。Scene 系列类型仍住
-  `audit.ts`(与 ① 一起做; 半搬会长出两个 `Scene`)。barrel 书写顺序仍只是阅读导航, 不许靠重排假装收口
+> 状态用 GFM checklist 维护: `[x]` 已落地 / `[ ]` 待做; 勾选只标进度, 判据、出处与「为什么」保留在各条正文里, 不删依据。
 
-- **行内标记的第二档** —— v1(260925)只有四种样式: `**粗**` / `*斜*` / `~~删~~` / `[字]{tone|#hex}`。未做且已知: ① 等宽 `code`(加一种 `InlineKind` + `INLINE_STYLE` 一行即可: 样式袋 / `DTextSpan.attrs` 都吃得下 `font-family` —— 刻意**没**预置空字段, 见 QUICKREF「边界」那条"不提前给空位"); ② 链接 / 上标 / 名字引用(`name` / `link` / `sup`); ③ 着色的 **tint 底**(现在只改文字色, 给底就得同时动 `labelBoxShape` 的背景片); ④ **落单标记的报位诊断**(`TextRun.start/end` 已经带出来了, 门禁还没拿它指路); ⑤ `knives/describe.ts` 的读数板走 `textUnits(原串)` —— 带标记的标签在终端里会多算那几个标记字符(`cells(plainText(s))` 一行可收, 但那会改 `describe` 的既有输出字节, 等下次一并做)。前三项都要"先有真需求再开", 第四项等下一次"作者写歪了却没人喊"的实例
-- **web playground / 薄壳演示页** —— ✅ 260926 已起步: `website/`(Vite + React 静态站, 独立
-  package, 依赖单向 —— core 一行不动、零依赖不破; 画廊 SVG 全走 prerender 管线直出, hero 是内核在
-  浏览器里现场算)。后续(playground 交互编辑 / React 薄壳狗粮场)按 `docs/infograph-roadmap.md`
-  的"划界"排 —— **不占 v0.x 号**(260925 起 v0.x 归 infograph 排期)
-- **动画: descriptor 缺"随时间变的量"这一维(260926 缺口盘点, 按证据排期, 别当 v0.4 的并列项)** ——
-  全仓零动画能力: `Attrs` 是**静态**的, 值在构造时定死; 无插值、无 easing、无薄壳。三档成本差三个数量级:
-  ① **SVG 内建动画(SMIL / CSS `@keyframes`)** —— 最便宜且**不破任何现有纪律**: 动画在浏览器端跑,
-  产物仍是静态字节, 所以字节确定 / golden / `禁 Date.now` 全不受影响, 门禁也不用动(动画走轴二
-  "不进净空门禁"那一档, 与图标 / 网格底纹同族)。✅ **地基已落地(260926)**: `DAnimate` +
-  `DStyle` + `EASING_SPLINES`(唯一缓动表, 词表同源写错即抛) + serialize 两 case, 纯加法、golden
-  逐字节不变; 实测口径(SMIL 目标是父元素 / 非继承属性走 href 逃生舱)钉在 `descriptor.ts` 动画段注释
-  与 `test/animate.test.ts`。而且它服务核心定位: 导出的 .svg **自己就会动, 零 JS** —— 静态产物 + 播放能力, 是延伸不是转向。
-  ⚠ **隐藏前置(260926-17:05 补记): 选择器 hook 通道** —— ✅ **当日已落地**: `ExportOptions.hooks`
-  (缺省关, 关时产物逐字节不变; `src/export.ts` 的 `hookAttrs` 单点派生)。恒吐 `id` + `data-kind`;
-  有值才吐 `data-tone` / `data-variant`; `data-form` 恒吐节点形态(不用 `data-shape` —— 那名字被形状层
-  占着且一词两义)。设计判据(仍是口径): SMIL 档要的是 **id 透传**(跨元素时序 `begin="other.end"` /
-  交互 `begin="click"`, animate 本身是目标元素的子元素, 不靠选择器); CSS 档才要语义 hook, 且用
-  **data-\***(`data-kind` / `data-tone`, 与 `data-draft="1"` 同族)不用自由 class —— class 命名空间会和
-  作者手写的撞, 五张图五种命名就是又一个 P4。CSS `@keyframes` 另有一条口吻约束: 样式表只能
-  **内嵌 `<style>`**(`DStyle` 已落地) —— 靠宿主页面 CSS 的产物离开宿主就死, 与「自包含 SVG」撞车
-  ⚠ **archify 对账(260926 调研, ① 档的待办清单)** —— archify 动画 95% 是宿主 viewer 的运行时叠加
-  (rAF / 相机 / motion-governor / WebM), 机制不可搬(与零运行时 / 字节确定撞车, 且 ③ 档已焊死);
-  可搬的只有它那小段声明式产物动画的**表达式与节拍**, 按成本从低到高:
-  ⓪ 文档补齐: ~~`README.md` 的 descriptor 索引与 `QUICKREF.md` 还没列 `animate()` / `style()` / `EASING_SPLINES`~~
-     —— ✅ **261205 已补**: README 子路径一览那一行点到了 `animate()` / `style()` / `EASING_SPLINES`;
-     `QUICKREF.md` 的「动效」节与 `refs/motion.md` 早已在(9/27–12/1 之间补的, 这条 ⓪ 属于**文档自己过期**);
-  ⓵ `animateMotion`(`DAnimate` 加一个 kind 分支, 纯加法): 语义 token 沿真实 authored 路径跑,
-  `calcMode="spline"` + `keySplines` + `rotate="auto"`, 比 dashoffset 更"信息性"(方向 + 语义种类同时表达),
-  是 archify 全仓唯一 SMIL 用法、可验证;
-  ⓶ `TIMING` 节拍表(对称于 `EASING_SPLINES` 的单一真值): 蚂蚁线 / 节点脉冲 / stagger 基底的时长与延迟各收敛一处,
-  archify 参考节拍 160(stagger 步长)/ 780(token 单程)/ 2400(边流)/ 3600(节点脉冲)ms, 当参考不抄写;
-  ⚠ 表内分两类(260926-18:38 补判据): **正确性常量**(缝重叠量)**不暴露**给作者, **风格旋钮**(节拍快慢)**暴露可覆写** ——
-  混在一起, 作者能配出一个"无重叠"的错觉参数, 缝就回来了(参照 `slide` 那条"避免白缝"的手艺: 它只活在源码注释里, 不是旋钮)
-  ⓷ stagger 的正确姿势: 作者数组顺序 → 步进索引 → 延迟, 只压视觉不动语义顺序。
-  ⚠ **"cap 在上界 12" 这个方案已否(260926-18:38 外部对账)**: 索引 cap 会丢掉第 12 个之后**所有元素的顺序信息**
-  (它们全同时起)。正解是 cap 从"数量上限"换成"**时间跨度上限**, 用缓动压分布": `delay = S · e(i/(n-1))`,
-  e 严格递增且 e(0)=0 / e(1)=1; n 超阈值时**不动顺序、只固定 S、把 e 换成前快后慢**。
-  且现方案的数字**自相矛盾**: 160ms × 11 = 1760ms, 是 token 单程 780ms 的 2.3 倍 —— 数要重定,
-  建议 `TIMING` 直接写毫秒(`staggerSpan`), 不写个数
-  ⓸ `prefers-reduced-motion` 兜底配方(**已订正 260926-18:38: 不是一刀切**): 原记的 `animation: none !important`
-  会把位移类与淡入类一起打死。正解**分两类** —— 位移类瞬间落到终态、淡入类照常渐变。
-  另有一条**结构性差异**: `style()` 档能自己包 `@media (prefers-reduced-motion: reduce)`,
-  **SMIL 档没有等价钩子**(CSS 管不到行内 SMIL)。⇒ 选型判据: **纯装饰优先走 `style()`(可自我关闸),
-  SMIL 留给需要属性插值的场合(transform / stroke-dashoffset)并配 `fill="freeze"` 兜底**
-  ⓹ finite + settled 纪律: 动画一次跑完永久回到 authored 静态样式, 不重播 —— 对"golden 是静帧"的仓
-  这条纪律比动画本身值钱, 与下面"装饰性 vs 信息性"判据同源(archify 版判词: 动效要说明一个有名字的
-  系统行为, 并且停在可读的静帧)。**且它可机器验证**: `serialize(sampleAt(末)) === serialize(静态产物)`
-  另: ① 档现存缺口一并记账 —— `<set>` / `<discard>` 未做; 形状 descriptor 无 animate 子槽
-  (动 `r`·`cx` 只能 href + 作者给 id, 另一件立项); `skewX/Y` 词表外(故意); 逐段 `values` 缓动只能手写 attrs
-  (⚠ 260926-18:38 补: 这条有个**没定的取舍** —— SMIL 的 `keyTimes` 是归一化 0..1, 没有"帧"这回事,
-  要逐段缓动必须知道**每段占多少时间**, 于是只剩"强制作者同时给 `keyTimes`"或"等分(等于没表达力)"两条路;
-  **取舍没定之前不要立项**); **缓动词的准入硬约束(260926-18:38 规范定案)**: SMIL `keySplines` 四值
-  **必须 ∈ [0,1]** ⇒ `back` / bounce / elastic / 有回弹的 spring **在单段里根本表达不了**(CSS `cubic-bezier`
-  允许 y 越界, SMIL 不允许 —— 这是两边的分界点, 不是实现差异), 只能走多段 `values`;
-  `EASING_SPLINES` 要加一条机器守卫(词表 10 条今天全合规);
-  WebM 拖尾算法(均匀采样 → 拖尾折线 → `alpha = 0.42 + sin(π·p)·0.5`)是纯函数, 真需要时可做 `knives/`
-  级纯计算 util 供宿主驱动, **不进 core 产物链**; infinite 循环装饰不做(website 画廊同页多份内联, 无限动画是灾难)
-  ② **时间序列多态 + JS 驱动** —— 消费侧拿纯函数 `sampleAt(t)`, 标量插值(`{x,y,w,h}` / tone / opacity)
-  对本仓极自然。**260926-18:38 补: 这条现在有了明确的消费方** —— 帧驱动渲染(Remotion 这类宿主逐帧截图)。要点:
-  ① 它**作用于 scene 参数层**(`sceneFn(t) => Scene`), 与 ① 档作用在 descriptor 属性层**不同层**, 共享的只有
-  真值表(`EASING_SPLINES` / `TIMING`)—— **别强行统一机制**(那是第二权威); ② 求值出来是**普通 scene**,
-  现有 `audit` / `exportScene` 一行不改 ⇒ 副产品是"**视频的每一帧都过几何门禁**"(别的视频管线做不到);
-  ③ 反过来 ① 档在帧驱动宿主里**必须关掉**(SMIL / CSS 的时钟与帧号不同步, 会得到随机帧)——
-  "禁令适不适用"取决于**消费侧是不是帧驱动宿主**
-  ⚠ **路径 morph 是真难点**: 一条边从折点列变到另一个要等参数化(按弧长重采样), 而
-  `orthogonal_deviation` / `no_backtrack` 全建立在"折点是整数坐标 + 正交"上, 一插值立刻违反 —— **别一上来
-  就碰它**, 先做横移型(节点移动 / 高亮切换)。**补证据(260926-18:38)**: remotion 的 `interpolatePath` 是
-  顶点按索引 lerp + 点数补齐, **不是弧长重采样**, 中间态既非整数也不正交 ⇒ 这条现在不是"还没实现",
-  而是"**那套东西解决的不是我们的问题**"
-  ③ **播放状态机** —— 已焊进「不做」, 别再想
-  判据: 动画是**装饰性需求**还是**信息性需求**? 前者按「不做投影」同款判词留在外面, 后者才立项。
-  真要做的第一件事是**先有一张要动的真图** —— 跟「≥3 张真实样本才升级为判据」同精神
-  ⚠ **调研归档(260926-18:38)**: 外部对账(Remotion / motion / 官方 skills 三仓: 可搬什么、为什么、
-  对方自己哪里错了) → `docs/animation-parity.md`; 消费面规划(三个场景 / 两条腿 / 方向清单 / 边界 /
-  待拍板) → `docs/animation-roadmap.md`。**两篇是这条目的展开, 排期前先读**
-- **descriptor 的双态承诺没有归属(260926 缺口)** —— `src/descriptor.ts` 文件头写着"双态序列化的分界点:
-  `serialize.ts` → SVG 字符串 / **react 薄壳 → JSX 元素**", `layering.md` 的依赖方向也给它留了位, 但
-  **ROADMAP 里没有任何 React 消费面的立项**, `public-api.md` 的变更分级也没给它预算(它不是子路径)。
-  倾向的归属(**待定, 别先焊**): **薄壳建在仓外**(vault 的 htmls / skill 侧), core 只保证 descriptor
-  表达力够薄壳用 —— 这样"react / vite / esbuild 一律不引"那条红线**一个字都不用破**。于是这个立项
-  真正要回答的不是"要不要建 react 包", 而是"**descriptor 要不要为时间维度设计**"
-- **npm 发包(260926 已落地)** —— 发布形态: ESM-only; `exports` 全部指向 `dist/`(逐条三条件映射,
-  **不用通配** —— 通配会让内部文件自动变成公共面); `bin.svginfo` 走 `#!/usr/bin/env node` + 双运行时;
-  `files` 白名单只带 `dist` / `src` / `blocks` / `scripts` / `templates` / `assets` / `skills` + `README.md` / `LICENSE`
-  (`test/` / `examples/` / `website/` / `docs/` / `.github/` / `ROADMAP.md` / `AGENTS.md` 不进包; 仓根 `refs/` 只剩两条兼容软链);
-  **本仓同时是一份 Agent Skill** —— 真身在 `skills/svg-infovis/`(`npx skills add watert/svg-infovis` 可装),
-  skill 只装**画图现场用得上**的那些(`SKILL.md` / `QUICKREF.md` / `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` /
-  `examples/` 八张参考图 + 源码副本), 它们才是真身;
-  仓根的 `QUICKREF.md` 与那两份 refs 是指向真身的软链 —— 所以 QUICKREF 也在包里, 只是路径落在
-  `skills/svg-infovis/` 下(软链本身不进 npm 包)。受众是内核开发者 / 发布者的那几份(`layering` /
-  `principles` / `public-api` / `architecture` + 纪律全表 `policies.md`)留在 `docs/internals/`
-  反之**不随 skill 走**(260926 分治, 260927 从仓根 `refs/` 归入 `docs/`); 布局纪律与三条实测坑见 `AGENTS.md` 的「skill 与文档的真身在哪」;
-  ⚠ `skills/` 里的 `examples/` 是 260926 走查补的第五项 —— 触发条件很具体: **只装了 skill 的 agent 读不了 SVG 文本,
-  也拿不到 `src/`, 于是既没有图可看也没有代码可读**; 补法是八张 PNG + 逐字节副本, 生成器 `scripts/build-skill-shots.ts`,
-  守卫 `test/skill-shots.test.ts`(PNG 不做字节守卫, 钉的是导出指纹 —— 理由见 `AGENTS.md`「产物」);
-  **包名 260926 改成 `@watert/svg-infovis`**(scoped —— 无 scope 名先到先得、不可回收);
-  **发布已发生**(261205 修正这句过期口径): `0.2.0`(260926 首发占名)与 `0.2.1`(260927 文档 / skill 面)都已发且逐条验收过,
-  线上 `latest` = `0.2.1`; `0.3.0` 攒着 10–12 月的能力与本轮两项(见下)待发。打包名、发布步骤、OIDC 规则与验收清单 → `docs/npm-release.md`;
-  `prepare` 保证 link / git URL 安装时自动构建。消费侧 `bun` / `vite` / `esbuild` / `tsc(bundler|nodenext)`
-  零配置可用(实测)。**已知未覆盖**(别当支持): ① `moduleResolution: node`(node10 老档)不认;
-  ② CJS `require` 不支持(ESM-only; 但 node ≥22.12 的 `require(ESM)` 能拿到它, 实测 269 个 key);
-  ③ 浏览器侧算源指纹 `decisionDigest` 不支持(那一步要 sha256,
-  走 bun 或 node 内置); ④ `engines >= 20.16`(20.16 起 `getBuiltinModule` 回移可用), 更低版本的纯 node 用户跑不动源指纹那档;
-  ⑤ `docs/internals/build-arch*.ts` 与 `test/*-probe.ts` 里还留着 bun 专有的 `import.meta.main`(两者都不进包、也不参与门禁,
-  留作演进史与夹具的追认, 不跟着改); ⑥ `./icons/lucide` 在浏览器打包下两家行为不同 —— esbuild 硬失败(分层预期),
-  vite 只给 warning 并把 `node:fs` 换成空壳对象, 要到运行时才炸成 `readFileSync is not a function`(vite 的规矩, 不是包的)。
-  代价记账见 `docs/internals/public-api.md`
-- **美学度量校准** —— 攒够 ≥3 张真实图的踩坑样本后才谈把警告升级为判据(现在启发式一律 warning)
-- **一维约束账本之上的列心求解 / 回吐重解、跳线(line jump)** —— 按证据排期
-- **整幅外来素材不进净空门禁** —— 图标 / 网格底纹 / `embedAsset` 同档, 边与标签压在图表上眼下无人管; 要收口得先按纪律 9 举证 + 纪律 11 给旋钮, 现在靠作者留位(见 `QUICKREF.md` 误用表)
-- **逻辑视觉模式与插画资产包(261224 规划, Phase 1 已随 0.4.0 经 `./patterns` 落地; 详版见 `docs/visual-patterns-roadmap.md`)** —— 面向非数据驱动的战略 / 商业 / 架构视觉表达, **公共面锁死为同仓单聚合子路径 `./patterns`(不进 barrel、内部私有, 预留未来整块迁出伴生包)**, 统一吐 `BuiltDiagram = { scene, options, plan }` 契约消除胶水税, 拆两条互补路线: ① **3+1 纯几何模式 + 存量模板 Builder 收口**(箭形价值链 / 正反两用梯形叠层兼管漏斗·金字塔·神庙 / 极坐标同心圆与飞轮 / 阶梯, 及 `panels`/`quadrant`/老模板的统一收口, 不碰正交路由内核); ② **具象隐喻资产包(`illustration-kit`)**(冰山 / 天平 / 拼图 / 双翼等不进几何内核), 采用**纯净无字静态 SVG + `meta.json`(viewBox / 命名锚点 / 文字槽 / 可选色槽) + `guide.md`** 三件套, 复用 `embedAsset` + `xMidYMid meet` 坐标投影, 让底图归插画、文字与标注线照常归内核走 `audit` 门禁
-- **几何谓词层的坏中间量没有出口(260926 对账记下, 不立项)** —— `guard` 守的是**传入**的坏值
-  (shape 入参的 rect / points / 旋钮 / 词表), 守不到**推导出来的**: `orthogonalDeviation` 的偏差 /
-  `measureText` 的估宽 / 凸包遇退化点列 / 半剖面 profile 遇自交。按"启发式一律 warning、攒够 ≥3 个
-  真实样本才谈升级为判据"的既有纪律, 现在**只记不动**; 先等一个"agent 手写 scene 推出一个坏中间量、
-  且没有一道门喊"的真实例。对账详见 `docs/avatar-lab-parity.md`
+### 公共面与内部契约
+
+- [x] **`package.json` `exports` 公共面瘦身：54 个条目 → 6 条（261224 已随 `0.4.0` 一次性收口落地）** ——
+  实测扫描本仓（`website`/`examples`/`templates`/`scripts`/`test`）与全部下游仓，原 54 个 exports 条目（含 `./package.json`；业务子路径 53 条）里 **47 条（87%）为 0 次代码 `import`**，95%+ 消费方只走主入口 `.`（且本包已声明 `sideEffects: false` + ESM-only，打包器原生按符号 tree-shake）。继续按 1:1 文件名暴露不但让 `package.json` 膨胀、违背 `public-api.md` 白名单防内部文件泄出的初衷，还把内部模块搬家全锁死成 L3 破坏。已按 `public-api.md` L3 四步一次性拆净、不留旧子路径别名，仓内与 vault 下游（含 `mini-diagram` skill）迁完，现行入口见 [`docs/internals/public-api.md`](./docs/internals/public-api.md)：
+  - [x] `.` 主 barrel（零 `node:fs`、浏览器安全，含 `isMainModule`，并掉 `./runtime`）
+  - [x] `./patterns` 单聚合出口（高层声明式场景 Builder + 插画组装，**不进 barrel**，预留未来整块迁出伴生包；见 `docs/visual-patterns-roadmap.md`）
+  - [x] `./blocks`（合并原 `blocks/progress` + `blocks/pictogram`，含数值语义，**不进 barrel**）
+  - [x] `./icons/lucide`（唯一含 `node:fs` + optional 依赖 `lucide-static`，与浏览器入口隔离）
+  - [x] `./geometry`（合并原 10 条 `geometry/*` 纯几何原语为 1 条）
+  - [x] `./package.json`（npm 生态惯例）
+  - [x] **关键红利**：撤掉 ~48 条内部文件级子路径后，`knives/measure` 搬入 `geometry/`、`Scene` 契约回迁 `scene.ts` 等内部重构全部降级为 **L0 零破坏**（不再锁死为 L3）；全机下游实际受影响调用点 <10 行，已随 0.4.0 一次切完。
+- [ ] **契约归属三处错位（260926 审计；0.4.0 收口后已降为 L0 零破坏，可按需顺手做，别再等 L3 窗口）** ——
+  现状与判据见 `docs/internals/layering.md`「契约归属」：
+  - [x] ④ 阈值那半已收口（260926）：`AuditLevel` / `THRESHOLDS` / `PIERCE_MIN` / `STUB_MIN` 住在 `knives/thresholds.ts`（不是 `geometry/predicates`: 这些数是判决档, 不是几何谓词）。`audit` 再导出同一绑定，公开路径没断；`route` 不再值导入 `audit`；`cluster` 里手写的 `0.5` 改读这一份；端口公式同时下沉到 `geometry/port.ts`，`geometry → route → audit` 这条链断开。
+  - [ ] ① `Scene` / `SceneNode` / `SceneGroup` 契约回迁 `scene.ts`：现住 `knives/audit.ts`（`scene.ts` 只做加法扩展），致 `scene` 运行时依赖 `audit`；正解是契约住 `scene`、`audit` 反读（与 ④ 一起做，半搬会长出两个 `Scene`）。
+  - [ ] ② `knives/measure` 搬 `geometry/`：纯函数零依赖却被 6 个形状/块件消费，按"≥2 消费者"判据更像 `geometry/` 原语（搬家原先要改 exports 子路径 = L3；0.4.0 后仅内部移动）。
+  - [ ] ③ `theme` 反向依赖 `shapes/grid-pattern` 的 `GridDefaults`（纯 `import type`，运行时无环）：正解是该类型下沉到 `descriptor`，小改但要连带 import 调整。
+
+### 能力与生态
+
+- [ ] **行内标记的第二档** —— v1（260925）只有四种样式：`**粗**` / `*斜*` / `~~删~~` / `[字]{tone|#hex}`。未做且已知：
+  - [ ] ① 等宽 `code`（加一种 `InlineKind` + `INLINE_STYLE` 一行即可：样式袋 / `DTextSpan.attrs` 都吃得下 `font-family` —— 刻意**没**预置空字段，见 QUICKREF「边界」那条"不提前给空位"）
+  - [ ] ② 链接 / 上标 / 名字引用（`name` / `link` / `sup`）
+  - [ ] ③ 着色的 **tint 底**（现在只改文字色，给底就得同时动 `labelBoxShape` 的背景片）
+  - [ ] ④ **落单标记的报位诊断**（`TextRun.start/end` 已经带出来了，门禁还没拿它指路）
+  - [ ] ⑤ `knives/describe.ts` 的读数板走 `textUnits(原串)` —— 带标记的标签在终端里会多算那几个标记字符（`cells(plainText(s))` 一行可收，但那会改 `describe` 的既有输出字节，等下次一并做）。前三项都要"先有真需求再开"，第四项等下一次"作者写歪了却没人喊"的实例
+- [x] **web playground / 薄壳演示页（260926 已起步）** —— `website/`（Vite + React 静态站，独立 package，依赖单向 —— core 一行不动、零依赖不破；画廊 SVG 全走 prerender 管线直出，hero 是内核在浏览器里现场算）已落地。后续按 `docs/infograph-roadmap.md` 的"划界"排（**不占 v0.x 号**，260925 起 v0.x 归 infograph 排期）：
+  - [ ] playground 交互编辑
+  - [ ] React 薄壳狗粮场
+- [ ] **动画：descriptor 缺"随时间变的量"这一维（260926 缺口盘点，按证据排期，别当 v0.4 的并列项）** —— 全仓原零动画能力（`Attrs` 是**静态**的）；三档成本差三个数量级：
+  - [x] ① 档地基 **SVG 内建动画（SMIL / CSS `@keyframes`）** —— 最便宜且**不破任何现有纪律**（动画在浏览器端跑，产物仍是静态字节，字节确定 / golden / `禁 Date.now` 全不受影响，门禁不用动：动画走轴二"不进净空门禁"档）。已落 `DAnimate` + `DStyle` + `EASING_SPLINES`（唯一缓动表，词表同源写错即抛）+ serialize 两 case，纯加法、golden 逐字节不变；实测口径（SMIL 目标是父元素 / 非继承属性走 href 逃生舱）钉在 `descriptor.ts` 动画段注释与 `test/animate.test.ts`。服务核心定位：导出的 .svg **自己就会动, 零 JS**。
+  - [x] 隐藏前置：**选择器 hook 通道** —— `ExportOptions.hooks`（缺省关，关时产物逐字节不变；`src/export.ts` 的 `hookAttrs` 单点派生）。恒吐 `id` + `data-kind`；有值才吐 `data-tone` / `data-variant`；`data-form` 恒吐节点形态（不用 `data-shape`）。设计判据：SMIL 档要 **id 透传**；CSS 档才要语义 `data-*` hook（不用自由 class）；样式表只能**内嵌 `<style>`**（`DStyle`），与「自包含 SVG」一致。
+  - [x] ⓪ 文档补齐（261205 已补）：README 入口一览点到 `animate()` / `style()` / `EASING_SPLINES`；`QUICKREF.md` 的「动效」节与 `refs/motion.md` 早已在（9/27–12/1 之间补的，⓪ 属于**文档自己过期**）。
+  - [x] archify 对账调研（260926 归档）：外部对账（Remotion / motion / 官方 skills 三仓）→ `docs/animation-parity.md`；消费面规划（三个场景 / 两条腿 / 方向清单 / 边界 / 待拍板）→ `docs/animation-roadmap.md`。两篇是这条目的展开，排期前先读。结论：archify 动画 95% 是宿主 viewer 运行时叠加（机制不可搬）；可搬的只有声明式产物动画的表达式与节拍：
+  - [ ] ⓵ `animateMotion`（`DAnimate` 加一个 kind 分支，纯加法）：语义 token 沿真实 authored 路径跑，`calcMode="spline"` + `keySplines` + `rotate="auto"`，比 dashoffset 更"信息性"（方向 + 语义种类同时表达），是 archify 全仓唯一 SMIL 用法、可验证。
+  - [ ] ⓶ `TIMING` 节拍表（对称于 `EASING_SPLINES` 的单一真值）：蚂蚁线 / 节点脉冲 / stagger 基底的时长与延迟各收敛一处；archify 参考节拍 160 / 780 / 2400 / 3600ms 当参考不抄写。⚠ 表内分两类：**正确性常量**（缝重叠量）**不暴露**给作者，**风格旋钮**（节拍快慢）**暴露可覆写**。现方案数字自相矛盾（160ms × 11 = 1760ms vs token 单程 780ms），建议 `TIMING` 直接写毫秒（`staggerSpan`），不写个数。
+  - [ ] ⓷ stagger 的正确姿势：作者数组顺序 → 步进索引 → 延迟，只压视觉不动语义顺序。⚠ "cap 在上界 12" 已否（会丢第 12 个之后元素的顺序信息）：正解是 cap 从"数量上限"换成**时间跨度上限**，`delay = S · e(i/(n-1))`，e 严格递增且 e(0)=0 / e(1)=1。
+  - [ ] ⓸ `prefers-reduced-motion` 兜底配方：**分两类**（位移类瞬间落到终态、淡入类照常渐变）；`style()` 档能自己包 `@media (prefers-reduced-motion: reduce)`，**SMIL 档没有等价钩子**。选型判据：纯装饰优先走 `style()`，SMIL 留给需要属性插值的场合并配 `fill="freeze"` 兜底。
+  - [ ] ⓹ finite + settled 纪律：动画一次跑完永久回到 authored 静态样式，不重播（对"golden 是静帧"的仓比动画本身值钱）；可机器验证 `serialize(sampleAt(末)) === serialize(静态产物)`。
+  - [ ] ① 档其余缺口：`<set>` / `<discard>` 未做；形状 descriptor 无 animate 子槽（动 `r`·`cx` 只能 href + 作者给 id）；`skewX/Y` 词表外（故意）；逐段 `values` 缓动取舍未定（`keyTimes` 归一化没有"帧"这回事，定前不立项）；`EASING_SPLINES` 要加一条机器守卫（词表 10 条今天全合规，SMIL `keySplines` 必须 ∈ [0,1] ⇒ back / bounce / elastic 单段表达不了）；WebM 拖尾算法是纯函数真需要时可做 `knives/` 级纯计算 util（不进 core 产物链）；infinite 循环装饰不做。
+  - [ ] ② **时间序列多态 + JS 驱动** —— 消费侧拿纯函数 `sampleAt(t)`，标量插值（`{x,y,w,h}` / tone / opacity）对本仓极自然。明确消费方 = 帧驱动渲染（Remotion 这类宿主逐帧截图）：`sceneFn(t) => Scene` 作用于参数层，求值是普通 scene，现有 `audit` / `exportScene` 不改 ⇒ 每帧都过几何门禁；① 档在帧驱动宿主里**必须关掉**。⚠ 路径 morph 是真难点（`orthogonal_deviation` / `no_backtrack` 建立在整数正交折点上，一插值就违反）—— 别一上来就碰，先做横移型；remotion 的 `interpolatePath` 是顶点 lerp 并非弧长重采样，中间态既非整数也不正交（那套东西解决的不是我们的问题）。
+  - [x] ③ **播放状态机** —— 已焊进「不做」（见下），别再想。
+  - [ ] 前置：**先有一张要动的真图** —— 跟「≥3 张真实样本才升级为判据」同精神。判据：动画是**装饰性需求**还是**信息性需求**? 前者按「不做投影」同款判词留在外面，后者才立项。
+- [ ] **descriptor 的双态承诺没有归属（260926 缺口）** —— `src/descriptor.ts` 文件头写着"双态序列化的分界点: `serialize.ts` → SVG 字符串 / **react 薄壳 → JSX 元素**"，`layering.md` 的依赖方向也给它留了位，但 **ROADMAP 里没有任何 React 消费面的立项**，`public-api.md` 的变更分级也没给它预算（它不是入口）。倾向的归属（**待定，别先焊**）：**薄壳建在仓外**（vault 的 htmls / skill 侧），core 只保证 descriptor 表达力够薄壳用 —— "react / vite / esbuild 一律不引"红线一个字不破。真正要回答的是"**descriptor 要不要为时间维度设计**"。
+- [x] **npm 发包（260926 发布形态已落地）** —— ESM-only；`exports` 指向 `dist/`（三条件映射、逐条显式、**不用通配**）；`bin.svginfo` 走 `#!/usr/bin/env node` + 双运行时；`files` 白名单只带 `dist` / `src` / `blocks` / `scripts` / `templates` / `assets` / `skills` + `README.md` / `LICENSE`（`test/` / `examples/` / `website/` / `docs/` / `.github/` / `ROADMAP.md` / `AGENTS.md` 不进包）；**本仓同时是一份 Agent Skill** —— 真身在 `skills/svg-infovis/`（`npx skills add watert/svg-infovis` 可装），skill 只装**画图现场用得上**的那些（`SKILL.md` / `QUICKREF.md` / `refs/{recipes,contract,diagnostics,aesthetics,pitfalls,styling,layout,motion}.md` / `examples/` 八张参考图 + 源码副本）；仓根 `QUICKREF.md` 与 `refs/` 下 8 份是指向 skill 真身的**完整软链映射**（软链本身不进 npm 包）。受众是内核开发者 / 发布者的那几份（`layering` / `principles` / `public-api` / `architecture` + 纪律全表 `policies.md`）留在 `docs/internals/`，不随 skill 走（260926 分治，260927 从仓根 `refs/` 归入 `docs/`）；布局纪律与三条实测坑见 `AGENTS.md` 的「skill 与文档的真身在哪」。`skills/` 里的 `examples/` 是 260926 走查补的第五项（只装了 skill 的 agent 读不了 SVG 文本也拿不到 `src/`），补法是八张 PNG + 逐字节副本，生成器 `scripts/build-skill-shots.ts`，守卫 `test/skill-shots.test.ts`（PNG 不做字节守卫，钉导出指纹，理由见 `AGENTS.md`「产物」）。包名 260926 改成 `@watert/svg-infovis`（scoped）。**发布已发生**：`0.2.0`（260926 首发占名）与 `0.2.1`（260927 文档 / skill 面）都已发且逐条验收过，线上 `latest` = `0.2.1`；`0.3.0` 攒着 10–12 月的能力；随后本轮 `0.4.0`（issue #2–#8：exports 6 入口 / `./patterns` Phase 1 / 美学升级 / corridor 校验）已在工作区收口、待发布。打包名、发布步骤、OIDC 规则与验收清单 → `docs/npm-release.md`；`prepare` 保证 link / git URL 安装时自动构建。消费侧 `bun` / `vite` / `esbuild` / `tsc(bundler|nodenext)` 零配置可用（实测）。**已知未覆盖**（别当支持）：① `moduleResolution: node`（node10 老档）不认；② CJS `require` 不支持（ESM-only；但 node ≥22.12 的 `require(ESM)` 能拿到它，实测 269 个 key）；③ 浏览器侧算源指纹 `decisionDigest` 不支持（要 sha256，走 bun 或 node 内置）；④ `engines >= 20.16`（20.16 起 `getBuiltinModule` 回移可用），更低版本的纯 node 用户跑不动源指纹那档；⑤ `docs/internals/build-arch*.ts` 与 `test/*-probe.ts` 里还留着 bun 专有的 `import.meta.main`（两者都不进包、也不参与门禁，留作演进史与夹具的追认，不跟着改）；⑥ `./icons/lucide` 在浏览器打包下两家行为不同 —— esbuild 硬失败（分层预期），vite 只给 warning 并把 `node:fs` 换成空壳对象，要到运行时才炸成 `readFileSync is not a function`（vite 的规矩，不是包的）。代价记账见 `docs/internals/public-api.md`。
+  - [ ] `0.3.0` / `0.4.0` 待执行 npm 发布（按 `docs/npm-release.md` 流程）
+- [ ] **美学度量校准** —— 攒够 ≥3 张真实图的踩坑样本后才谈把警告升级为判据（现在启发式一律 warning）
+- [ ] **一维约束账本之上的列心求解 / 回吐重解、跳线（line jump）** —— 按证据排期
+- [ ] **整幅外来素材不进净空门禁** —— 图标 / 网格底纹 / `embedAsset` 同档，边与标签压在图表上眼下无人管；要收口得先按纪律 9 举证 + 纪律 11 给旋钮，现在靠作者留位（见 `QUICKREF.md` 误用表）
+- [ ] **逻辑视觉模式与插画资产包（261224 规划；Phase 1 已随 0.4.0 经 `./patterns` 落地，详版见 `docs/visual-patterns-roadmap.md`）** —— 面向非数据驱动的战略 / 商业 / 架构视觉表达，**公共面锁死为同仓单聚合子路径 `./patterns`（不进 barrel、内部私有，预留未来整块迁出伴生包）**，统一吐 `BuiltDiagram = { scene, options, plan }` 契约消除胶水税：
+  - [x] 公共面 `./patterns` 单聚合入口（随 0.4.0 exports 6 入口公开；实现文件仍仓内私有）
+  - [x] Phase 1 · #7：`BuiltDiagram` / `DiagramChrome` 契约 + `buildPanelsScene`（`templates/panels.ts` 已迁移）+ M1 `buildValueChainScene` / `chevronRowGeometry`（`examples/gallery/value-chain.ts`）
+  - [x] Phase 1 · #8：`embedIllustration` / `buildIllustrationScene` 协议 + `iceberg` / `balance-scale` 三件套种子资产（`assets/illustrations/`）+ `examples/gallery/illustration-kit.ts`
+  - [ ] M2 梯形叠层（正反两用等腰梯形：逻辑漏斗 / 金字塔 / 神庙屋顶）
+  - [ ] M3 极坐标同心圆 / 闭环飞轮
+  - [ ] M4 阶梯演进
+  - [ ] 存量 `buildQuadrantScene` 收口（只需纯几何 + 读数，不新增数值语义）
+  - [ ] `templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）
+  - [ ] 插画资产按真实频次增补（`puzzle-2x2` / `butterfly-compare` 等）+ `SKILL.md` / `refs/recipes.md` 索引接入
+- [ ] **几何谓词层的坏中间量没有出口（260926 对账记下，不立项）** —— `guard` 守的是**传入**的坏值（shape 入参的 rect / points / 旋钮 / 词表），守不到**推导出来的**：`orthogonalDeviation` 的偏差 / `measureText` 的估宽 / 凸包遇退化点列 / 半剖面 profile 遇自交。按"启发式一律 warning、攒够 ≥3 个真实样本才谈升级为判据"的既有纪律，现在**只记不动**；先等一个"agent 手写 scene 推出一个坏中间量、且没有一道门喊"的真实例。对账详见 `docs/avatar-lab-parity.md`
 
 ## 不做
 

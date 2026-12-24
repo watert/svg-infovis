@@ -59,21 +59,21 @@ date: 2026-12-24T10:50:00+08:00
 
 ### 3.1 新增 3+1 视觉模式
 
-| 期次 | 能力 | 内部私有原语 | `./patterns` 场景级 Builder（吐 `BuiltDiagram`） |
-|---|---|---|---|
-| **M1** | **箭形价值链**（Chevron） | 箭形行几何（`nodeFit` 反算宽） | `buildValueChainScene({ stages, cardsByStage?, ...chrome })`：支持纯箭形链或下方自动挂齐列子卡片 |
-| **M2** | **梯形叠层 / 神庙支柱** | 正反两用等腰梯形叠层 | `buildTrapezoidScene`（逻辑漏斗 + 金字塔 + 右侧标注栈）与 `buildHouseScene({ roof, pillars, base })` |
-| **M3** | **极坐标环与闭环飞轮** | 同心圆 / 弧段飞轮（≥2 消费者再抽内部 `arc` 原语） | `buildConcentricScene({ rings, callouts })` 与 `buildFlywheelScene({ center?, steps })` |
-| **M4** | **阶梯演进** | 复用现有节点/边原语 | `buildStaircaseScene({ steps, ...chrome })`：递增阶梯 + 底座徽章 + 上方卡片 |
+| 状态 | 期次 | 能力 | 内部私有原语 | `./patterns` 场景级 Builder（吐 `BuiltDiagram`） |
+|---|---|---|---|---|
+| [x] | **M1** | **箭形价值链**（Chevron） | 箭形行几何（`nodeFit` 反算宽） | `buildValueChainScene({ stages, cardsByStage?, ...chrome })`：支持纯箭形链或下方自动挂齐列子卡片 |
+| [ ] | **M2** | **梯形叠层 / 神庙支柱** | 正反两用等腰梯形叠层 | `buildTrapezoidScene`（逻辑漏斗 + 金字塔 + 右侧标注栈）与 `buildHouseScene({ roof, pillars, base })` |
+| [ ] | **M3** | **极坐标环与闭环飞轮** | 同心圆 / 弧段飞轮（≥2 消费者再抽内部 `arc` 原语） | `buildConcentricScene({ rings, callouts })` 与 `buildFlywheelScene({ center?, steps })` |
+| [ ] | **M4** | **阶梯演进** | 复用现有节点/边原语 | `buildStaircaseScene({ steps, ...chrome })`：递增阶梯 + 底座徽章 + 上方卡片 |
 
 ### 3.2 存量高频能力的 Builder 收口评估
 
-| 存量能力 | 现状胶水痛点 | 收口方向（不破既有接口） |
-|---|---|---|
-| `panels` + `corridor` | `layoutPanels` 只吐 `plan`，仍要手写 40–60 行 map 成 `SceneNode`/`SceneGroup`/`SceneText` | 补薄封装 `buildPanelsScene` 进 `./patterns`，把 ~180 行脚本压成 ~40 行声明 |
-| `shapes/quadrant` | 只有墨迹与读数，拼一张完整 SWOT/九宫格要写 ~80 行胶水 | 补 `buildQuadrantScene` 进 `./patterns`，直接吐完整四象限/九宫格 `BuiltDiagram` |
-| `templates/{sequence,layered,lifecycle}.ts` | 不在 `exports` 里，仓外需 `svginfo new` 拷 200 行改 | 评估将其核心骨架函数按 `BuiltDiagram` 口径收进 `./patterns`，`templates/` 退回 20 行演示壳 |
-| `blocks/{progress,pictogram}` | 独立子路径、不进 barrel、边界清晰 | 保持原样，不动 |
+| 状态 | 存量能力 | 现状胶水痛点 | 收口方向（不破既有接口） |
+|---|---|---|---|
+| [x] | `panels` + `corridor` | `layoutPanels` 只吐 `plan`，仍要手写 40–60 行 map 成 `SceneNode`/`SceneGroup`/`SceneText` | 补薄封装 `buildPanelsScene` 进 `./patterns`，把 ~180 行脚本压成 ~40 行声明 |
+| [ ] | `shapes/quadrant` | 只有墨迹与读数，拼一张完整 SWOT/九宫格要写 ~80 行胶水 | 补 `buildQuadrantScene` 进 `./patterns`，直接吐完整四象限/九宫格 `BuiltDiagram` |
+| [ ] | `templates/{sequence,layered,lifecycle}.ts` | 不在 `exports` 里，仓外需 `svginfo new` 拷 200 行改 | 评估将其核心骨架函数按 `BuiltDiagram` 口径收进 `./patterns`，`templates/` 退回 20 行演示壳 |
+| — | `blocks/{progress,pictogram}` | 独立子路径、不进 barrel、边界清晰 | 保持原样，不动 |
 
 > **数值语义红线（对齐 `docs/infograph-roadmap.md`）**：M1–M4 全部属于**无比例尺逻辑结构**（层宽 / 弧角均分或由作者显式指定档位）；若未来出现“按真实百分比编码面积/宽度的漏斗或环形图”，一律划入 `blocks/` 或走 echarts `embedAsset`，不混层。
 
@@ -144,7 +144,7 @@ buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
 3. **`<name>.guide.md`（人 / Agent 速查手册）**
    - 20–40 行薄文档：适用命题与反例、各 `anchors`/`slots` 语义与推荐字数上限、一段 ≤15 行可直接粘贴的组合示例代码。
 
-### 4.2 内核配套：`embedIllustration`（经 `./patterns` 暴露，零新依赖）
+### 4.2 内核配套：`embedIllustration`（已随 0.4.0 经 `./patterns` 暴露，零新依赖）
 
 在 `src/embed/` 新增一个极薄函数（与 `embedAsset` 同层、不读盘、零运行时依赖）：
 
@@ -159,19 +159,29 @@ buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
 
 ### 4.3 首批落地顺序与边界守卫
 
-1. **先打通协议再扩库**：优先落地 `embedIllustration`（含 `xMidYMid meet` 坐标投影单测 + 禁 `<text>` / `viewBox` 对账守卫）+ **2 张种子资产**（`iceberg` 冰山、`balance-scale` 天平），验证 Agent 照 `guide.md` 能否 1 分钟内直接拼出过门禁的成图；
-2. **随后再按需补资产**：`puzzle-2x2`（四块拼图）、`butterfly-compare`（对称双翼）等按真实使用频次追加，不提前囤素材；
-3. **发包体积红线**：核心 npm 包 `@watert/svg-infovis` 的 `files` 仅保留少量轻矢量示范资产（单张 ≤15KB）；若未来插画库扩充到数十张，独立为外部资产目录或单独包，保持主包精悍。
+- [x] **先打通协议再扩库**：优先落地 `embedIllustration`（含 `xMidYMid meet` 坐标投影单测 + 禁 `<text>` / `viewBox` 对账守卫）+ **2 张种子资产**（`iceberg` 冰山、`balance-scale` 天平），验证 Agent 照 `guide.md` 能否 1 分钟内直接拼出过门禁的成图（261224 #8 已落地）；
+- [ ] **随后再按需补资产**：`puzzle-2x2`（四块拼图）、`butterfly-compare`（对称双翼）等按真实使用频次追加，不提前囤素材；
+- [x] **发包体积红线**：核心 npm 包 `@watert/svg-infovis` 的 `files` 仅保留少量轻矢量示范资产（单张 ≤15KB；两张种子 SVG 1.2–1.3KB）；若未来插画库扩充到数十张，独立为外部资产目录或单独包，保持主包精悍。
 
 > **261224 Phase 1 落地进度（issue #8，已随 0.4.0 经 `./patterns` 公开；实现住在 `src/embed/illustration.ts`，不进 barrel）**：`embedIllustration` 与薄 helper `buildIllustrationScene`（吐 `{ scene, options, plan }`，`options.level` 缺省 `showcase`）。校验顺序：meta 结构 → `embedAsset` 全守卫 → 硬禁 `<text>` / `<tspan>` / `<textPath>` 与 CSS `var()` → `meta.viewBox` 与根 `<svg viewBox>` 对账（容差 `1e-3`，按 `x/y/w/h` 顺序）。投影公式：`scale = min(rect.w / vbW, rect.h / vbH)`、`ox = rect.x + (rect.w - vbW * scale) / 2`、`oy = rect.y + (rect.h - vbH * scale) / 2`；点 `(x, y) → (ox + (x - vbX) * scale, oy + (y - vbY) * scale)`，`inkRect = { ox, oy, vbW * scale, vbH * scale }`（输出一律 `round1`）。`palette` 只对 `meta.paletteSlots` 声明的占位色在颜色属性（`fill` / `stroke` / `stop-color` / `color` / `flood-color` / `lighting-color` / `style`）值里做精确 hex 字面替换并跳过 `url(#…)`；`palette` 未给时 `markup` 逐字节不变。种子资产 `assets/illustrations/{iceberg,balance-scale}/` 三件套 + 验收示例 `examples/gallery/illustration-kit.ts`；`buildIllustrationScene` 的 anchor 型标注引出线用 2 点 `SceneEdge`（`free: 'both'`，文字 `owner` 指回该边），文字块统一走 `textNote` / `textFit` / `wrapToWidth`。
 
 ---
 
-## 五、实施顺序（261224 拍板：原型先私有 → 0.4.0 一次性收口 → 之后全走 L0 增量）
+## 五、实施顺序与进度（checklist：`[x]` 已落地 / `[ ]` 待做）
 
-1. **Phase 0（收尾现有）**：#6 落地（`routeCorridor` 内侧列校验 / 跨行标签防撞 / `solid` 副标题对比度）
-2. **Phase 1 · `./patterns` 私有原型期（不动 exports / barrel）**：两条独立线并行，先拿 examples/templates 验收、验证契约再定公开函数名 —— `#7`（`BuiltDiagram` 契约 + `buildPanelsScene` + `M1` `buildValueChainScene`）与 `#8`（`embedIllustration` / `buildIllustrationScene` + `iceberg` / `balance-scale` 种子资产与 `meta.json` / `guide.md` 协议）；
-   - [x] **261224 · #7 私有原型已落盘（不进 exports / barrel）**：`src/patterns/`（`contract.ts` / `panels.ts` / `chevron.ts` / `value-chain.ts` / 索引 `index.ts`）收口 `BuiltDiagram<TPlan>` / `DiagramChrome`、`buildPanelsScene`、`chevronRowGeometry` + `buildValueChainScene`；`templates/panels.ts` 的 plan→Scene 胶水已迁到 Builder（等价图仍 showcase 0 error + 同族 3 条 `mixed_cluster_row` 白名单）；新增示例 `examples/gallery/value-chain.ts`（showcase 0 error）；契约见上「3.3 Phase 1 公开契约」；
-   - [x] **261224 · #8 落地（同一 0.4.0 经 `./patterns` 公开）**：`embedIllustration` / `buildIllustrationScene` + `iceberg` / `balance-scale` 三件套种子资产 + `examples/gallery/illustration-kit.ts`；`/patterns` 聚合入口同时再导出 `embedIllustration` / `buildIllustrationScene`；两条 `guide.md` 组合示例改引 `@watert/svg-infovis/patterns`；
-3. **Phase 2 · 0.4.0 公共面一次性收口（与 `./patterns` 首发同车，已落地）**：`exports` 54 → 6（`.` 合并 `./runtime` / `./patterns` 承接 Phase 1 原型 / `./blocks` 合并 / `./icons/lucide` / `./geometry` 合并 10 条为 1 条 / `./package.json`）；仓内示例/tests/文档与 vault `mini-diagram` skill 已迁移，不留旧子路径别名；版本 `0.4.0`；此后内部契约搬家/模板收口全部降为 L0；
-4. **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径）**：`M2` 梯形叠层（漏斗 / 金字塔 / 神庙）→ `M3` 同心圆与闭环飞轮 → `M4` 阶梯 → 存量 `buildQuadrantScene`；`templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）；插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入。
+- [x] **Phase 0（收尾现有）**：#6 落地（`routeCorridor` 内侧列校验 / 跨行标签防撞 / `solid` 副标题对比度）
+- [x] **Phase 1 · `./patterns` 原型期（先私有验证，再随 0.4.0 公开）**：两条独立线并行，先拿 examples/templates 验收、验证契约再定公开函数名：
+  - [x] **#7**：`BuiltDiagram` 契约 + `buildPanelsScene` + `M1` `buildValueChainScene`（`src/patterns/`；`templates/panels.ts` 已迁 Builder；`examples/gallery/value-chain.ts`）
+  - [x] **#8**：`embedIllustration` / `buildIllustrationScene` + `iceberg` / `balance-scale` 种子资产与 `meta.json` / `guide.md` 协议（`src/embed/illustration.ts`；`examples/gallery/illustration-kit.ts`）
+- [x] **Phase 2 · 0.4.0 公共面一次性收口（与 `./patterns` 首发同车，已落地）**：
+  - [x] `exports` 54 → 6：`.` 合并 `./runtime` / `./patterns` 承接 Phase 1 原型 / `./blocks` 合并 / `./icons/lucide` / `./geometry` 合并 10 条为 1 条 / `./package.json`
+  - [x] 按 `public-api.md` L3 四步一次性拆净、不留旧子路径别名
+  - [x] 迁完仓内代码 / tests / 文档 / website 与 vault 下游（含 `mini-diagram` skill 陈旧路径/计数）
+  - [x] 版本 `0.4.0`（npm 发布待执行，见 `ROADMAP.md`）
+- [ ] **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径）**：
+  - [ ] `M2` 梯形叠层（漏斗 / 金字塔 / 神庙）
+  - [ ] `M3` 同心圆与闭环飞轮
+  - [ ] `M4` 阶梯
+  - [ ] 存量 `buildQuadrantScene` 收口
+  - [ ] `templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）
+  - [ ] 插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入
