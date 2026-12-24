@@ -108,7 +108,7 @@ export const EXAMPLES: ExampleEntry[] = [
   { key: 'concentric-rings', group: 'gallery', file: 'examples/gallery/concentric-rings.ts',
     what: '同心圆层级(M3 · buildConcentricScene): 核心圆内接字 + 外圈环带两侧中径引出标注栈, 引线角度与文字顺序单调避免交叉' },
   { key: 'flywheel', group: 'gallery', file: 'examples/gallery/flywheel.ts',
-    what: '闭环飞轮(M3 · buildFlywheelScene): 顺时针弧段箭头块 + 中心 hub 圆 + 左右不交叉引出标注, 段角由步数均分(无比例尺)' },
+    what: '闭环飞轮(M3 · buildFlywheelScene): 顺时针弧段箭头块 + 中心 hub 圆, 缺省 labelLayout=orbit 沿各段中角环绕周圈排字 + 短径向引线(可切 columns), 段角均分无比例尺' },
   { key: 'quadrant-builder', group: 'gallery', file: 'examples/gallery/quadrant-builder.ts',
     what: '四象限声明式收口(buildQuadrantScene): 内容 nodeFit 反算统一格尺寸 + quadrantShape 轴线极标签铺底 + 格内卡片走 SceneNode 门禁, 一份 Spec 替代手写胶水' },
   { key: 'illustration-puzzle', group: 'gallery', file: 'examples/gallery/illustration-puzzle.ts',
@@ -116,7 +116,7 @@ export const EXAMPLES: ExampleEntry[] = [
   { key: 'illustration-butterfly', group: 'gallery', file: 'examples/gallery/illustration-butterfly.ts',
     what: '对称双翼对比资产成图: 镜像燕尾翼经 palette 换主题色, 左右 A/B 槽位 + 上下中轴 anchor 引出标注过 showcase' },
   { key: 'readme-hero', group: 'gallery', file: 'examples/gallery/readme-hero.ts',
-    what: 'README 首图拼版生成器(assets/hero.svg): buildValueChainScene + buildTrapezoidScene + buildFlywheelScene + buildIllustrationScene 四份产物经 embedAsset 隔离 ID 拼成 2×2 卡片墙' },
+    what: 'README 首图拼版生成器(assets/hero.svg): 原样复用 infographic-panels / lifecycle-agent-run / sequence-archify-style / value-chain 四张真实示例的导出产物, 经 embedAsset 隔离 ID 等比拼成 2×2 卡片墙' },
   // v0.2 排版层(260925): 三件 shapes 排版件 + 两件 blocks —— 五张都是描述符层直出
   // (拼 `svg()` 出图, 不过门禁: 它们画的是压在版式上的墨迹, 没有可审计的拓扑)
   { key: 'stat', group: 'gallery', file: 'examples/infograph/stat.ts',

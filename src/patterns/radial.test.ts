@@ -1,17 +1,20 @@
 // =====================================================================
 // patterns/radial · annulusPath / arcSegmentPath + buildConcentricScene + buildFlywheelScene 判据
-// 单 describe: ① 纯几何原语 ② 同心圆 3/4/6 环与几何锚点/引线谓词 ③ 飞轮 3/4/6 段与弧内锚点谓词
-// ④ 主题取色 / callouts 合并 ⑤ 异常守卫 / maxWidth 预算 ⑥ 确定性(逐字节相等) + showcase 门禁全绿
+// 单 describe: ① 纯几何原语 ② 同心圆 3/4/6 环与几何锚点/引线谓词 ③ 飞轮 orbit 3/4/5/6/8/10 段周圈方位/引线谓词
+// ④ 主题取色 / callouts 合并 ⑤ 异常守卫 / maxWidth 预算 ⑥ 确定性(逐字节相等) ⑦ columns 旧档兼容
 // =====================================================================
 
 import { describe, expect, it } from 'bun:test';
 import { ShapeInputError } from '../guard.js';
 import { exportScene } from '../export.js';
 import { audit } from '../knives/audit.js';
-import { THEMES, toneStyle } from '../theme.js';
-import type { Pt } from '../geometry/vec.js';
 import {
-  annulusPath, arcSegmentPath, buildConcentricScene, buildFlywheelScene, polarPoint,
+  rectsOverlap, segmentIntersectsRect, segmentRectIntersectionLength, segmentsIntersect,
+} from '../geometry/predicates.js';
+import { THEMES, toneStyle } from '../theme.js';
+import type { Pt, Rect } from '../geometry/vec.js';
+import {
+  FLYWHEEL_DEFAULTS, annulusPath, arcSegmentPath, buildConcentricScene, buildFlywheelScene, polarPoint,
   type ConcentricRingSpec, type ConcentricSceneSpec, type FlywheelSceneSpec, type FlywheelStepSpec,
 } from './radial.js';
 
@@ -61,6 +64,123 @@ const expectLeadersDisjoint = (polylines: Pt[][]): void => {
         }
       }
     }
+  }
+};
+
+/** 从 origin 沿 angleDeg 的射线是否与矩形相交(含边界) */
+const rayHitsRect = (origin: Pt, angleDeg: number, r: Rect): boolean => {
+  const rad = (angleDeg * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  let t0 = -Infinity;
+  let t1 = Infinity;
+  const slabs: readonly (readonly [number, number, number, number])[] = [
+    [origin.x, dx, r.x, r.x + r.w],
+    [origin.y, dy, r.y, r.y + r.h],
+  ];
+  for (const [o, d, lo, hi] of slabs) {
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) return false;
+      continue;
+    }
+    const a = (lo - o) / d;
+    const b = (hi - o) / d;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  return t1 >= Math.max(t0, 0) && t1 > 0;
+};
+
+const distPointToRect = (p: Pt, r: Rect): number => {
+  const nx = Math.max(r.x, Math.min(p.x, r.x + r.w));
+  const ny = Math.max(r.y, Math.min(p.y, r.y + r.h));
+  return Math.hypot(nx - p.x, ny - p.y);
+};
+
+/** orbit 专属几何判据: 方位中角射线穿盒 / 盒不交不压轮 / 引线两两不交不穿任何文字盒 / 外径锚点在本段本体上 */
+const expectOrbitGeometry = (built: ReturnType<typeof buildFlywheelScene>, headAngleDeg = FLYWHEEL_DEFAULTS.headAngleDeg): void => {
+  const { center: c, steps } = built.plan;
+  const { outerRadius } = built.plan;
+  for (let i = 0; i < steps.length; i++) {
+    for (let j = i + 1; j < steps.length; j++) {
+      expect(rectsOverlap(steps[i].calloutRect, steps[j].calloutRect)).toBe(false);
+      for (let s = 0; s < steps[i].points.length - 1; s++) {
+        for (let t = 0; t < steps[j].points.length - 1; t++) {
+          const a0 = steps[i].points[s], a1 = steps[i].points[s + 1];
+          const b0 = steps[j].points[t], b1 = steps[j].points[t + 1];
+          expect(segmentsIntersect(a0, a1, b0, b1)).toBe(false);
+        }
+      }
+    }
+  }
+
+  const midR = (built.plan.innerRadius + outerRadius) / 2;
+  for (const sp of steps) {
+    expect(sp.points).toHaveLength(2);
+    expect(sp.points[0]).toEqual(sp.anchor);
+    expect(sp.labelAlign).toBeDefined();
+    expect(distPointToRect(c, sp.calloutRect)).toBeGreaterThan(outerRadius + FLYWHEEL_DEFAULTS.headFlare);
+    expect(rayHitsRect(c, sp.midAngleDeg, sp.calloutRect)).toBe(true);
+
+    const rad = (sp.midAngleDeg * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+    const r = sp.calloutRect;
+    if (cos >= FLYWHEEL_DEFAULTS.orbitAlignCos) {
+      expect(sp.labelAlign).toBe('start');
+      expect(sp.side).toBe('right');
+      expect(r.x).toBeGreaterThan(c.x);
+    } else if (cos <= -FLYWHEEL_DEFAULTS.orbitAlignCos) {
+      expect(sp.labelAlign).toBe('end');
+      expect(sp.side).toBe('left');
+      expect(r.x + r.w).toBeLessThan(c.x);
+    } else {
+      expect(sp.labelAlign).toBe('middle');
+      if (sin < -0.5) expect(r.y + r.h).toBeLessThan(c.y);
+      if (sin > 0.5) expect(r.y).toBeGreaterThan(c.y);
+    }
+
+    const stepNotes = built.scene.texts!.filter((t) => sp.textIds.includes(t.id));
+    expect(stepNotes.length).toBe(sp.textIds.length);
+    for (const n of stepNotes) {
+      expect(n.rect.x).toBeGreaterThanOrEqual(r.x - 0.05);
+      expect(n.rect.y).toBeGreaterThanOrEqual(r.y - 0.05);
+      expect(n.rect.x + n.rect.w).toBeLessThanOrEqual(r.x + r.w + 0.05);
+      expect(n.rect.y + n.rect.h).toBeLessThanOrEqual(r.y + r.h + 0.05);
+    }
+
+    // 外径锚点: 距离 ≈ outerRadius, 角度落在本段本体弧 [startA, endA-headAngle] 内
+    const d = Math.hypot(sp.anchor.x - c.x, sp.anchor.y - c.y);
+    expect(Math.abs(d - outerRadius)).toBeLessThan(0.2);
+    const bodySpan = sp.endAngleDeg - sp.startAngleDeg - headAngleDeg;
+    const ang = (Math.atan2(sp.anchor.y - c.y, sp.anchor.x - c.x) * 180) / Math.PI;
+    const rel = (((ang - sp.startAngleDeg) % 360) + 360) % 360;
+    expect(rel).toBeGreaterThan(0.2);
+    expect(rel).toBeLessThan(bodySpan - 0.2);
+    expect(d).toBeGreaterThan(midR);
+
+    // 引线每段与任何文字盒(含自己的盒)零相交、零接触, 采样点不收回外径圆内(故不穿其它弧段/hub)
+    const end = sp.points[sp.points.length - 1];
+    for (const target of steps) {
+      expect(segmentIntersectsRect(sp.points[0], end, target.calloutRect)).toBe(false);
+      expect(segmentRectIntersectionLength(sp.points[0], end, target.calloutRect)).toBe(0);
+    }
+    for (let k = 0; k <= 10; k++) {
+      const t = k / 10;
+      const px = sp.points[0].x + (end.x - sp.points[0].x) * t;
+      const py = sp.points[0].y + (end.y - sp.points[0].y) * t;
+      expect(Math.hypot(px - c.x, py - c.y)).toBeGreaterThanOrEqual(outerRadius - 0.3);
+    }
+  }
+
+  if (built.plan.hubRadius !== null && built.plan.hubTextBox !== null) {
+    const hb = built.plan.hubTextBox;
+    for (const [px, py] of [[hb.x, hb.y], [hb.x + hb.w, hb.y], [hb.x, hb.y + hb.h], [hb.x + hb.w, hb.y + hb.h]]) {
+      expect(Math.hypot(px - c.x, py - c.y)).toBeLessThan(built.plan.hubRadius);
+    }
+  } else {
+    expect(built.plan.hubRadius).toBeNull();
+    expect(built.plan.hubTextBox).toBeNull();
   }
 };
 
@@ -130,47 +250,78 @@ describe('patterns/radial · 极坐标纯几何 + buildConcentricScene + buildFl
     }
   });
 
-  it('③ 飞轮 3/4/6 段: showcase 门禁全绿, 锚点距离=中径且角度落在该段弧角区间内', () => {
-    for (const n of [3, 4, 6]) {
-      const built = buildFlywheelScene(flySpec(n, { center: '飞轮\n核心', title: `${n} 步飞轮` }));
+  it('③ 飞轮缺省 orbit 3/4/5/6/8/10 段: showcase 全绿, 中角周圈方位 / 盒不交 / 引线不交不穿字 / 外径锚点', () => {
+    expect(FLYWHEEL_DEFAULTS.labelLayout).toBe('orbit');
+    for (const n of [3, 4, 5, 6, 8, 10]) {
+      const spec = flySpec(n, {
+        center: '飞轮\n核心', title: `${n} 步飞轮`, footer: '周圈 orbit 标注',
+        steps: Array.from({ length: n }, (_, i) => ({
+          id: `step-${i}`, label: `第${i + 1}步口碑环节`, sub: `环节 ${i} 的说明文案`,
+        })),
+      });
+      const built = buildFlywheelScene(spec);
       expect(built.options.level).toBe(LEVEL);
       expect(built.plan.steps).toHaveLength(n);
       expect(built.plan.hubRadius).not.toBeNull();
+      expect(built.plan.width).toBeLessThanOrEqual(900);
       expectShowcaseClean(built.scene, built.options);
-      expectLeadersDisjoint(built.plan.steps.map((s) => s.points));
-      for (const sp of built.plan.steps) {
-        const sideTextIds = new Set(
-          built.plan.steps.filter((x) => x.side === sp.side).flatMap((x) => x.textIds),
-        );
-        const xs = sp.points.map((p) => p.x);
-        for (const t of built.scene.texts!) {
-          if (!sideTextIds.has(t.id)) continue;
-          if (sp.side === 'left') expect(t.rect.x + t.rect.w).toBeLessThan(Math.min(...xs));
-          else expect(t.rect.x).toBeGreaterThan(Math.max(...xs));
-        }
-      }
-      const c = built.plan.center;
-      for (const sp of built.plan.steps) {
-        const d = Math.hypot(sp.anchor.x - c.x, sp.anchor.y - c.y);
-        const rMid = (built.plan.innerRadius + built.plan.outerRadius) / 2;
-        expect(Math.abs(d - rMid)).toBeLessThan(0.2);
-        expect(d).toBeGreaterThan(built.plan.innerRadius);
-        expect(d).toBeLessThan(built.plan.outerRadius);
-        const ang = (Math.atan2(sp.anchor.y - c.y, sp.anchor.x - c.x) * 180) / Math.PI;
-        const diff = Math.abs((((ang - sp.midAngleDeg) % 360) + 540) % 360 - 180);
-        expect(diff).toBeLessThan(0.3);
-        const rel = (((sp.midAngleDeg - sp.startAngleDeg) % 360) + 360) % 360;
-        const span = (((sp.endAngleDeg - sp.startAngleDeg) % 360) + 360) % 360;
-        expect(rel).toBeLessThanOrEqual(span);
-        // hub 文字盒完全落在 hub 圆内
-        const hb = built.plan.hubTextBox!;
-        for (const [px, py] of [[hb.x, hb.y], [hb.x + hb.w, hb.y], [hb.x, hb.y + hb.h], [hb.x + hb.w, hb.y + hb.h]]) {
-          expect(Math.hypot(px - c.x, py - c.y)).toBeLessThan(built.plan.hubRadius!);
-        }
-      }
+      expectOrbitGeometry(built);
+
+      // 显式 'orbit' 与缺省逐字节一致, 同输入两次导出逐字节一致
+      const explicit = buildFlywheelScene({ ...spec, labelLayout: 'orbit' });
+      const again = buildFlywheelScene(spec);
+      expect(exportScene(explicit.scene, explicit.options).svg).toBe(exportScene(built.scene, built.options).svg);
+      expect(JSON.stringify(again.plan)).toBe(JSON.stringify(built.plan));
+      expect(exportScene(again.scene, again.options).svg).toBe(exportScene(built.scene, built.options).svg);
+
       const markup = built.scene.embeds![0].asset.markup;
       for (let i = 0; i < n; i++) expect(markup).toContain(`data-step-index="${i}"`);
     }
+  });
+
+  it('③b 飞轮 orbit 顶底 middle 死区(自定义起始角) / 无 hub / 宽文案折行仍绕圈中角', () => {
+    const topBottom = buildFlywheelScene(flySpec(6, {
+      startAngleDeg: -120, center: '核心',
+      steps: makeSteps(6).map((s, i) => ({ ...s, label: `环节 ${i} 的较长名称` })),
+    }));
+    expect(topBottom.plan.steps[0].labelAlign).toBe('middle');
+    expect(topBottom.plan.steps[3].labelAlign).toBe('middle');
+    expect(topBottom.plan.steps[0].calloutRect.y + topBottom.plan.steps[0].calloutRect.h).toBeLessThan(topBottom.plan.center.y);
+    expect(topBottom.plan.steps[3].calloutRect.y).toBeGreaterThan(topBottom.plan.center.y);
+    expectShowcaseClean(topBottom.scene, topBottom.options);
+    expectOrbitGeometry(topBottom);
+
+    const noHub = buildFlywheelScene(flySpec(5, {
+      calloutWidth: 120, startAngleDeg: -62,
+      steps: Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, label: `第 ${i} 段需要折行的长步骤名称说明` })),
+    }));
+    expectShowcaseClean(noHub.scene, noHub.options);
+    expectOrbitGeometry(noHub);
+  });
+
+  it('⑦ 飞轮 labelLayout: columns 旧档可显式选用, showcase 全绿且确定, 锚点中径 + 左右走廊语义保留', () => {
+    for (const n of [3, 4, 6]) {
+      const spec = flySpec(n, { labelLayout: 'columns', center: '飞轮\n核心', title: `${n} 步旧档飞轮` });
+      const built = buildFlywheelScene(spec);
+      expectShowcaseClean(built.scene, built.options);
+      expectLeadersDisjoint(built.plan.steps.map((s) => s.points));
+      const c = built.plan.center;
+      const rMid = (built.plan.innerRadius + built.plan.outerRadius) / 2;
+      for (const sp of built.plan.steps) {
+        expect(sp.points).toHaveLength(3);
+        expect(sp.labelAlign).toBe(sp.side === 'left' ? 'end' : 'start');
+        const d = Math.hypot(sp.anchor.x - c.x, sp.anchor.y - c.y);
+        expect(Math.abs(d - rMid)).toBeLessThan(0.2);
+        const ang = (Math.atan2(sp.anchor.y - c.y, sp.anchor.x - c.x) * 180) / Math.PI;
+        expect(Math.abs((((ang - sp.midAngleDeg) % 360) + 540) % 360 - 180)).toBeLessThan(0.3);
+      }
+      const again = buildFlywheelScene(spec);
+      expect(JSON.stringify(again.plan)).toBe(JSON.stringify(built.plan));
+      expect(exportScene(again.scene, again.options).svg).toBe(exportScene(built.scene, built.options).svg);
+    }
+    const orbit = buildFlywheelScene(flySpec(4));
+    const cols = buildFlywheelScene(flySpec(4, { labelLayout: 'columns' }));
+    expect(exportScene(orbit.scene, orbit.options).svg).not.toBe(exportScene(cols.scene, cols.options).svg);
   });
 
   it('④ 配色来自 theme / toneStyle, callouts 合并位置符合契约, 无 chrome 时无 plan.chrome', () => {
@@ -240,6 +391,7 @@ describe('patterns/radial · 极坐标纯几何 + buildConcentricScene + buildFl
       { innerRadius: 200, outerRadius: 150 }, { innerRadius: 120, outerRadius: 120 },
       { outerRadius: -10 }, { innerRadius: 0 }, { gapAngleDeg: 150 }, { headAngleDeg: 120 },
       { center: '' }, { innerRadius: 56, center: '一段绝对不可能放进核心圆的长长说明文字' },
+      { labelLayout: 'spiral' as never }, { labelLayout: '' as never },
       { maxWidth: 240 }, { sub: '缺标题' },
       { steps: [{ id: 's1', label: 'a' }, { id: 's2', label: 'b' }, { id: 's3', label: 'c', variant: 'bad' as never }] },
     ];
@@ -256,11 +408,13 @@ describe('patterns/radial · 极坐标纯几何 + buildConcentricScene + buildFl
     expect(JSON.stringify(c1.plan)).toBe(JSON.stringify(c2.plan));
     expect(exportScene(c1.scene, c1.options).svg).toBe(exportScene(c2.scene, c2.options).svg);
 
-    const fs: FlywheelSceneSpec = flySpec(7, { center: '核心', title: '飞轮确定性' });
-    const f1 = buildFlywheelScene(fs);
-    const f2 = buildFlywheelScene(fs);
-    expect(JSON.stringify(f1.plan)).toBe(JSON.stringify(f2.plan));
-    expect(exportScene(f1.scene, f1.options).svg).toBe(exportScene(f2.scene, f2.options).svg);
-    expectShowcaseClean(f1.scene, f1.options);
+    for (const labelLayout of ['orbit', 'columns'] as const) {
+      const fs: FlywheelSceneSpec = flySpec(7, { labelLayout, center: '核心', title: '飞轮确定性' });
+      const f1 = buildFlywheelScene(fs);
+      const f2 = buildFlywheelScene(fs);
+      expect(JSON.stringify(f1.plan)).toBe(JSON.stringify(f2.plan));
+      expect(exportScene(f1.scene, f1.options).svg).toBe(exportScene(f2.scene, f2.options).svg);
+      expectShowcaseClean(f1.scene, f1.options);
+    }
   });
 });

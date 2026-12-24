@@ -576,7 +576,7 @@ labels.push(...routed.plan.labels);   // 已按 edgeLabel / labelBoxSize 口径�
 | 金字塔 / 逻辑漏斗 | `buildTrapezoidScene({ mode?: 'pyramid' \| 'funnel', layers, callouts? })` | `layers[0]` 是最顶层（`pyramid` 上窄下宽，`funnel` 反用）；文字自动留在最窄截面内缩区；`callouts` 是 `layerId → 文案` 映射（不是数组），右侧自动折行 + 同色正交引线 |
 | 神庙模型（屋顶 + 支柱 + 底座） | `buildHouseScene({ roof, pillars, base? })` | `roof: { label, sub? }`（`roofShape?: 'triangle' \| 'trapezoid'`）；`pillars` 给 `{ id, label, sub?, items?: string[], tone?, variant? }`（柱宽统一 `nodeFit` max）；`base: { label, sub? }` |
 | 同心圆层级 | `buildConcentricScene({ rings, callouts? })` | `rings[0]` 是**最内核心圆**，后续依次向外扩环；窄环内不塞字，外圈环文字经左右中径引线栈落位（`labelSide?: 'both' \| 'right'`） |
-| 闭环飞轮 | `buildFlywheelScene({ center?, steps })` | `steps` **3..10** 段顺时针一体箭头弧段，文字按中角分左右两列（无单侧开关）；`center` 太长超 hub 内切安全区会抛错，改大 `innerRadius` 或缩短文案 |
+| 闭环飞轮 | `buildFlywheelScene({ center?, steps })` | `steps` **3..10** 段顺时针一体箭头弧段；缺省 `labelLayout: 'orbit'` 让文字贴各段弧外侧环绕排布 + 短径向引线（可选 `'columns'` 切回左右标注栈）；`center` 太长超 hub 内切安全区会抛错，改大 `innerRadius` 或缩短文案 |
 | 阶梯演进 | `buildStaircaseScene({ steps, direction? })` | `steps` 给 `{ id, label, sub?, badge?, card?, tone?, variant? }`；台阶无缝共基线抬升，`card` 在台阶上方折行成卡；`direction: 'up-right'`（缺省）或 `'up-left'` |
 | 四象限 SWOT / 九宫格 | `buildQuadrantScene({ cols?, rows?, cells, poles?, arrows? })` | `cells` 支持二维数组或扁平 **row-major**（`cells[r*cols+c]`），格内标题给 `label`（或 `title`），条目给 `items`；2×2 可开 `arrows: true`，3×3 开中轴箭头会像 core 一样抛错；比手写 `quadrantShape` 省掉 descriptor 胶水 |
 

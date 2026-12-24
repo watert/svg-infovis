@@ -56,7 +56,7 @@ export {
   CONCENTRIC_DEFAULTS, FLYWHEEL_DEFAULTS,
   buildConcentricScene, buildFlywheelScene,
   polarPoint, annulusPath, arcSegmentPath,
-  type RadialLabelSide, type ConcentricRingSpec, type ConcentricSceneSpec,
+  type RadialLabelSide, type FlywheelLabelLayout, type ConcentricRingSpec, type ConcentricSceneSpec,
   type FlywheelStepSpec, type FlywheelSceneSpec, type RadialChromePlan,
   type ConcentricRingPlan, type ConcentricCalloutPlan, type ConcentricPlan,
   type FlywheelStepPlan, type FlywheelPlan,

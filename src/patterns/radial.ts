@@ -5,20 +5,22 @@
 //   · `buildConcentricScene` —— 中心圆 + 外圈同心环带(annulus `fill-rule="evenodd"`);
 //     核心 label/sub 在圆内(宽 ≤ 内接正方形安全宽), 外圈各环走左右侧边标注栈 + 引出标注线。
 //   · `buildFlywheelScene`   —— 中心可选 hub + N 段顺时针圆弧块(末端一体三角箭头),
-//     步骤文案走左右标注栈 + 沿段中角径向引出的标注线, 不旋转不斜排不挤字。
+//     步骤文案缺省走中角朝外的周圈 orbit 标注 + 径向短引线(可选 labelLayout: 'columns' 旧档左右列),
+//     文字水平不旋转、不斜排、不挤字。
 //
 // 渲染通道(与 value-chain 同源, 不新增内核 kind / 门禁码):
 //   · 圆 / 环带 / 弧段多边形 + 标注引线折线全拼进纯几何 `<path>` / `<circle>` markup,
 //     经 `embedAsset` + `Scene.embeds` 上屏(素材内零 `<text>`)。
-//     引线放 embed 而不是 `SceneEdge` 的原因: 弧线到侧边栏是斜腿 + 水平落腿, `SceneEdge`
+//     引线放 embed 而不是 `SceneEdge` 的原因: 引线含斜线段, `SceneEdge`
 //     要求全程正交(`orthogonal_edges` 硬门禁)且斜腿落不到对象上会报 `loose_end`;
-//     几何引线画进底板后, 文字仍由 `SceneText` 进 `text_overlap` 门禁, 走廊几何保证:
+//     几何引线画进底板后, 文字仍由 `SceneText` 进 `text_overlap` 门禁, 布局几何保证:
 //     引线永不交叉、永不穿字、永不越出内容盒(见下方 plan 注释)。
 // =====================================================================
 
 import { ShapeInputError, assertFiniteNumber, assertOneOf } from '../guard.js';
 import { type Pt, type Rect, fmt, round1 } from '../geometry/vec.js';
 import { bounds } from '../geometry/box.js';
+import { rectsOverlap } from '../geometry/predicates.js';
 import { textFit, textNote, wrapToWidth } from '../knives/fit.js';
 import { HEADING_LAYOUT } from '../shapes/heading.js';
 import { BORDER_CLEARANCE } from '../knives/cluster.js';
@@ -84,9 +86,19 @@ export type FlywheelStepSpec = {
   variant?: Variant;
 };
 
+export type FlywheelLabelLayout = 'orbit' | 'columns';
+
 export type FlywheelSceneSpec = DiagramChrome & {
   /** 中心 hub 圆内的文案(不给则不画 hub 圆, 中心留空) */
   center?: string;
+  /**
+   * 步骤标注版式(缺省 `'orbit'`):
+   * - `'orbit'`: 每段文字摆在所属弧段中角朝外的周圈方位, 文字水平不旋转 —— 右半圈 `start` 向右、
+   *   左半圈 `end` 向左、近顶/底 `|cos(midAngle)| < 0.35` 死区 `middle` 居中; 相邻过近或挡到任一段
+   *   引线射线时沿各自中角确定性径向外推。引线从本体弧外径锚点短接到文字块外 leaderGap 处。
+   * - `'columns'`: 旧版左右两列标注栈 + 外圈 halo 折线引线(按段中角 cos 分左右、各侧自上而下排)。
+   */
+  labelLayout?: FlywheelLabelLayout;
   /** 顺时针排列的 N 步(3..10 步), 从正上方 `startAngleDeg` 起沿顺时针展开 */
   steps: readonly FlywheelStepSpec[];
   outerRadius?: number;
@@ -103,6 +115,7 @@ export type FlywheelSceneSpec = DiagramChrome & {
   hubGap?: number;
   hubTone?: Tone;
   hubVariant?: Variant;
+  /** 标注文案折行目标宽(px, 缺省 160); orbit / columns 两种版式共用 */
   calloutWidth?: number;
   margin?: number;
   calloutLineGap?: number;
@@ -168,11 +181,15 @@ export type FlywheelStepPlan = {
   midAngleDeg: number;
   tone: Tone;
   variant: Variant;
-  /** 弧段中角、中径处的锚点(距离 = (rIn+rOut)/2, 角度 = midAngleDeg) */
+  /** 引线弧上锚点: 落在本段弧本体角度区间内(orbit 取外径 outerRadius, columns 取中径 rMid) */
   anchor: Pt;
+  /** 左右归属桶: 按 cos(midAngleDeg) 符号划分(orbit 顶/底居中块的具体对齐看 labelAlign) */
   side: 'left' | 'right';
+  /** 文字块水平对齐方式(columns 恒为 start/end) */
+  labelAlign?: 'start' | 'middle' | 'end';
+  /** 该步全部文字行(含 sub)的并集盒 */
   calloutRect: Rect;
-  /** 完整引线折点 `[anchor, haloPoint, end]`(与底板 embed 中的引线 path 一致) */
+  /** 完整引线折点(orbit 为 `[anchor, end]` 径向短线; columns 为 `[anchor, haloPoint, end]`, 与底板 embed 一致) */
   points: Pt[];
   textIds: string[];
 };
@@ -222,6 +239,20 @@ export const FLYWHEEL_DEFAULTS = {
   leaderGap: 12,
   calloutLineGap: 3,
   calloutRowGap: 20,
+  /** 默认标注版式: 周圈环绕 orbit; 旧左右两列档传 labelLayout: 'columns' */
+  labelLayout: 'orbit',
+  /** orbit 初始文字定位点半径超出 outerRadius + headFlare 的距离(px) */
+  orbitLabelOutset: 34,
+  /** orbit 水平对齐死区阈值: |cos(midAngle)| < 0.35 用 middle 居中, 否则右 start / 左 end */
+  orbitAlignCos: 0.35,
+  /** orbit 文字盒到箭头肩外圆(outerRadius + headFlare)的最小径向净空(px, 须 > leaderGap) */
+  orbitShoulderGap: 18,
+  /** orbit 任意两个文字盒之间的最小间距(px) */
+  orbitLabelGap: 10,
+  /** orbit 文字盒与任意其它段引线射线之间的净空间隔(px, 按外扩盒判定) */
+  orbitRayClear: 3,
+  /** orbit 纯几何径向外推步长(px, 固定步长无随机) */
+  orbitPushStep: 2,
   minSteps: 3,
   maxSteps: 10,
 } as const;
@@ -415,6 +446,118 @@ const emitBlockTexts = (
   });
   return out;
 };
+
+type OrbitLabelAlign = 'start' | 'middle' | 'end';
+
+type OrbitLayoutSeg = {
+  index: number;
+  midA: number;
+  leaderA: number;
+  align: OrbitLabelAlign;
+  block: PreparedBlock;
+};
+
+type OrbitLocalSlot = {
+  textX: number;
+  ty: number;
+  entryT: number | null;
+  rect: Rect;
+  anchorLocal: Pt;
+  endLocal: Pt;
+};
+
+/** 从 origin 沿 angleDeg 射线与矩形的正向首个交点参数 t(无交返回 null); 距离沿单位方向量取 */
+function rayRectT(origin: Pt, angleDeg: number, rect: Rect): number | null {
+  const rad = (angleDeg * Math.PI) / 180;
+  const dx = Math.cos(rad);
+  const dy = Math.sin(rad);
+  const slabs: readonly (readonly [number, number, number, number])[] = [
+    [origin.x, dx, rect.x, rect.x + rect.w],
+    [origin.y, dy, rect.y, rect.y + rect.h],
+  ];
+  let t0 = -Infinity;
+  let t1 = Infinity;
+  for (const [o, d, lo, hi] of slabs) {
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) return null;
+      continue;
+    }
+    const a = (lo - o) / d;
+    const b = (hi - o) / d;
+    t0 = Math.max(t0, Math.min(a, b));
+    t1 = Math.min(t1, Math.max(a, b));
+  }
+  if (t1 < Math.max(t0, 0)) return null;
+  return t0 >= 0 ? t0 : t1;
+}
+
+/**
+ * orbit 周圈落位(局部圆心 (0,0), 平移不变): 每个文字块初始落在本段中角射线 r0 = outer+flare+outset 上,
+ * 按 cos(midAngle) 死区选 start/middle/end。候选依次满足三条才收, 否则沿本段中角固定步长径向外推:
+ *   ① 整盒离箭头肩外圆 ≥ orbitShoulderGap, 且与已放文字盒间距 ≥ orbitLabelGap;
+ *   ② 本段引线射线能进入该盒, 且引线终点(盒前 leaderGap)落在肩外圆之外;
+ *   ③ 该盒不碰任何其它段(含尚未落位的段)的径向引线射线(按外扩 orbitRayClear 盒判定)。
+ * 于是每根引线都是 `anchor(rOut) → end` 的单段径向直线: 角度锁在本段弧本体内, 不穿其它弧段/hub,
+ * 不同射线只共圆心而线段均从外径起, 故引线两两不交; ③ 又保证射线上的其它文字盒不存在, 故不穿字。
+ * 终止性: 矩形沿固定射线平移时, 与任一固定凸障碍(圆盘 / 已放盒 / 其它射线外扩盒)相交的参数集合都是
+ * 有界区间, r 推过所有区间上界后恒合法, 所以 while 外推必在有限步收敛(纯几何、零随机、坐标 round1)。
+ */
+function layoutFlywheelOrbit(
+  segs: readonly OrbitLayoutSeg[], outerRadius: number, headFlare: number,
+  lineGap: number, leaderGap: number,
+): OrbitLocalSlot[] {
+  const origin: Pt = { x: 0, y: 0 };
+  const { orbitLabelOutset, orbitShoulderGap, orbitLabelGap, orbitRayClear, orbitPushStep } = FLYWHEEL_DEFAULTS;
+  const keepR = outerRadius + headFlare + orbitShoulderGap;
+  const placedRects: Rect[] = [];
+  const out: OrbitLocalSlot[] = [];
+
+  for (const seg of segs) {
+    const rad = (seg.midA * Math.PI) / 180;
+    const ux = Math.cos(rad);
+    const uy = Math.sin(rad);
+    const lrad = (seg.leaderA * Math.PI) / 180;
+    const make = (r: number): OrbitLocalSlot => {
+      const textX = round1(r * ux);
+      const ty = round1(r * uy);
+      const notes = emitBlockTexts(`orbit-measure-${seg.index}`, seg.block, lineGap, seg.align, textX, ty);
+      const rect = bounds(notes.map((n) => n.rect))!;
+      const entryT = rayRectT(origin, seg.leaderA, rect);
+      const tEnd = entryT !== null ? Math.max(0, entryT - leaderGap) : 0;
+      return {
+        textX, ty, entryT, rect,
+        anchorLocal: polarPoint(0, 0, outerRadius, seg.leaderA),
+        endLocal: { x: round1(tEnd * Math.cos(lrad)), y: round1(tEnd * Math.sin(lrad)) },
+      };
+    };
+    const fits = (s: OrbitLocalSlot): boolean => {
+      const nx = Math.max(s.rect.x, Math.min(0, s.rect.x + s.rect.w));
+      const ny = Math.max(s.rect.y, Math.min(0, s.rect.y + s.rect.h));
+      if (Math.hypot(nx, ny) < keepR) return false;
+      if (s.entryT === null || s.entryT - leaderGap <= outerRadius + headFlare + 4) return false;
+      if (placedRects.some((r) => rectsOverlap(s.rect, r, orbitLabelGap))) return false;
+      const grown: Rect = {
+        x: s.rect.x - orbitRayClear, y: s.rect.y - orbitRayClear,
+        w: s.rect.w + 2 * orbitRayClear, h: s.rect.h + 2 * orbitRayClear,
+      };
+      for (const other of segs) {
+        if (other.index === seg.index) continue;
+        if (rayRectT(origin, other.leaderA, grown) !== null) return false;
+      }
+      return true;
+    };
+
+    let r = outerRadius + headFlare + orbitLabelOutset;
+    let slot = make(r);
+    while (!fits(slot)) {
+      r += orbitPushStep;
+      slot = make(r);
+    }
+    placedRects.push(slot.rect);
+    out.push(slot);
+  }
+  return out;
+}
 
 // --- 主入口: 同心圆层级 ----------------------------------------------------
 
@@ -738,9 +881,9 @@ const FW_TONE_SEQ: readonly Tone[] = ['emerald', 'teal', 'blue', 'violet', 'ambe
  *
  * - `steps` 按顺时针从 `startAngleDeg`(缺省 -90°, 正上方)依次排布, 每段占 `360/N - gapAngleDeg`,
  *   末端内嵌一体三角箭头指向顺时针下一段; `center` 给了就在内圈画 hub 圆并放字(内接安全宽内, 装不下当场抛)。
- * - 步骤文字不塞进弧段也不斜排: 按每段中角的 `cos` 分到左/右侧标注栈(各侧按从上到下排),
- *   引线从该段中角、中径锚点 `(rIn+rOut)/2` 连到 halo 圆折点(偏移角向水平方向线性压缩, 避免顶部竖向尖折)
- *   再折到文字列旁 `leaderGap` 处, 同侧不交叉、不穿字、不横跨轮盘。
+ * - 步骤文字不塞进弧段也不斜排: 缺省 `labelLayout: 'orbit'` 把每段文字摆在该段中角朝外的周圈方位
+ *   (右 `start` / 左 `end` / 近顶底死区 `middle`), 引线从本段本体弧外径锚点沿径向短接到文字块前 `leaderGap` 处;
+ *   传 `'columns'` 回到旧版左右标注栈 + halo 折线引线。
  */
 export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<FlywheelPlan> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
@@ -785,6 +928,8 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
   const lineGap = posKnob(SHAPE_F, 'calloutLineGap', spec.calloutLineGap ?? FLYWHEEL_DEFAULTS.calloutLineGap);
   if (lineGap <= 1) throw new ShapeInputError(SHAPE_F, 'calloutLineGap', `过小(${lineGap})`, '逻辑块间距须 > 1px');
   const rowGap = posKnob(SHAPE_F, 'calloutRowGap', spec.calloutRowGap ?? FLYWHEEL_DEFAULTS.calloutRowGap);
+  const labelLayout: FlywheelLabelLayout = spec.labelLayout ?? FLYWHEEL_DEFAULTS.labelLayout;
+  assertOneOf(SHAPE_F, 'labelLayout', labelLayout, ['orbit', 'columns']);
   const hubTone = readTone(SHAPE_F, spec.hubTone, 'hubTone') ?? 'slate';
   const hubVariant = readVariant(SHAPE_F, spec.hubVariant, 'hubVariant') ?? 'solid';
   const hubSt = toneStyle(theme, hubTone, hubVariant);
@@ -811,23 +956,28 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
     hubBlock = { lines, fits: m.fits, w: m.w, h: m.h, centerRel: 0 };
   }
 
-  // ② 弧段几何与左右分配
+  // ② 弧段几何、引线角与标注落位(orbit 周圈 / columns 左右栈)
   const stepAngle = 360 / steps.length;
   const rMid = (innerRadius + outerRadius) / 2;
   const Rh = outerRadius + FLYWHEEL_DEFAULTS.haloOutset;
-  const { elbowGap, leaderGap } = FLYWHEEL_DEFAULTS;
+  const { elbowGap, leaderGap, orbitAlignCos } = FLYWHEEL_DEFAULTS;
+  const isOrbit = labelLayout === 'orbit';
 
-  type PreparedSeg = {
-    spec: FlywheelStepSpec; index: number; tone: Tone; variant: Variant;
-    startA: number; endA: number; midA: number; haloA: number; side: Side; lines: CalloutLineSpec[];
+  type PreparedSeg = OrbitLayoutSeg & {
+    spec: FlywheelStepSpec; tone: Tone; variant: Variant;
+    startA: number; endA: number; haloA: number; side: Side;
   };
   const segs: PreparedSeg[] = steps.map((s, i) => {
     const base = startAngleDeg + i * stepAngle;
     const startA = round1(base + gapAngleDeg / 2);
     const endA = round1(startA + spanDeg);
     const midA = round1((startA + endA) / 2);
+    const bodyEndA = round1(endA - headAngleDeg);
+    // 引线角收在本体弧角度区间内(默认即 midA; 箭头占比大时略退到箭头颈前, 保证 rMid 锚点稳落弧段本体)
+    const leaderA = round1(Math.min(midA, bodyEndA - 0.6));
     const rad = (midA * Math.PI) / 180;
     const side: Side = Math.cos(rad) < 0 ? 'left' : 'right';
+    const align: OrbitLabelAlign = Math.cos(rad) >= orbitAlignCos ? 'start' : Math.cos(rad) <= -orbitAlignCos ? 'end' : 'middle';
     const rawOffset = side === 'left'
       ? ((((midA - 180) % 360) + 540) % 360) - 180
       : ((((midA % 360) + 540) % 360) - 180);
@@ -840,18 +990,47 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
       { content: wrapLines(s.label, calloutWidth, 13, 600), fontSize: 13, weight: 600, color: theme.tones[tone].text },
     ];
     if (s.sub !== undefined) lines.push({ content: wrapLines(s.sub, calloutWidth, 11, 400), fontSize: 11, weight: 400, color: theme.label });
-    return { spec: s, index: i, tone, variant, startA, endA, midA, haloA, side, lines };
+    const m = measureLines(lines, lineGap);
+    const block: PreparedBlock = { lines, ...m, centerRel: 0 };
+    return { spec: s, index: i, tone, variant, startA, endA, midA, leaderA, align, block, haloA, side };
   });
 
-  // 各侧按 sin(midAngle) 升序 = 屏幕从上到下
-  const leftSegs = segs.filter((s) => s.side === 'left').sort((a, b) => Math.sin(a.midA * Math.PI / 180) - Math.sin(b.midA * Math.PI / 180));
-  const rightSegs = segs.filter((s) => s.side === 'right').sort((a, b) => Math.sin(a.midA * Math.PI / 180) - Math.sin(b.midA * Math.PI / 180));
-  const leftStack = prepareSideStack(leftSegs.map((s) => s.lines), lineGap, rowGap);
-  const rightStack = prepareSideStack(rightSegs.map((s) => s.lines), lineGap, rowGap);
+  // columns: 各侧按 sin(midAngle) 升序 = 屏幕从上到下; orbit 不用侧栈但保留同形空数组走共享预算代码
+  const leftSegs = isOrbit ? [] : segs.filter((s) => s.side === 'left').sort((a, b) => Math.sin(a.midA * Math.PI / 180) - Math.sin(b.midA * Math.PI / 180));
+  const rightSegs = isOrbit ? [] : segs.filter((s) => s.side === 'right').sort((a, b) => Math.sin(a.midA * Math.PI / 180) - Math.sin(b.midA * Math.PI / 180));
+  const leftStack = prepareSideStack(leftSegs.map((s) => s.block.lines), lineGap, rowGap);
+  const rightStack = prepareSideStack(rightSegs.map((s) => s.block.lines), lineGap, rowGap);
   const leftW = leftStack.length ? Math.max(...leftStack.map((b) => b.w)) : 0;
   const rightW = rightStack.length ? Math.max(...rightStack.map((b) => b.w)) : 0;
-  const leftHalfW = leftStack.length ? Rh + elbowGap + leaderGap + leftW : outerRadius;
-  const rightHalfW = rightStack.length ? Rh + elbowGap + leaderGap + rightW : outerRadius;
+  const orbitLocal = isOrbit
+    ? layoutFlywheelOrbit(segs, outerRadius, headFlare, lineGap, leaderGap)
+    : [];
+
+  // orbit 画布半宽 / 上下跨度按实际局部盒与引线点取非对称包围, 加 8px 余量吸收 embed 描边出血
+  const extPad = 8;
+  const ringBound = outerRadius + headFlare;
+  let diagramLeftW = leftStack.length ? Rh + elbowGap + leaderGap + leftW : outerRadius;
+  let diagramRightW = rightStack.length ? Rh + elbowGap + leaderGap + rightW : outerRadius;
+  let upSpan = outerRadius;
+  let downSpan = outerRadius;
+  if (isOrbit) {
+    let minRX = -ringBound, maxRX = ringBound, minRY = -ringBound, maxRY = ringBound;
+    for (const s of orbitLocal) {
+      minRX = Math.min(minRX, s.rect.x, s.anchorLocal.x, s.endLocal.x);
+      maxRX = Math.max(maxRX, s.rect.x + s.rect.w, s.anchorLocal.x, s.endLocal.x);
+      minRY = Math.min(minRY, s.rect.y, s.anchorLocal.y, s.endLocal.y);
+      maxRY = Math.max(maxRY, s.rect.y + s.rect.h, s.anchorLocal.y, s.endLocal.y);
+    }
+    diagramLeftW = round1(-minRX + extPad);
+    diagramRightW = round1(maxRX + extPad);
+    upSpan = round1(-minRY + extPad);
+    downSpan = round1(maxRY + extPad);
+  } else {
+    const stackH = (stack: PreparedBlock[]): number => stack.length ? stack.reduce((a, b) => a + b.h, 0) + rowGap * (stack.length - 1) : 0;
+    const halfSpan = Math.max(outerRadius, stackH(leftStack) / 2, stackH(rightStack) / 2);
+    upSpan = halfSpan;
+    downSpan = halfSpan;
+  }
 
   // ③ chrome 与画布预算
   const entries = chromeEntriesOf(chrome);
@@ -860,7 +1039,7 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
     fit: textFit({ content: entry.content, ...(entry.fontSize !== undefined ? { fontSize: entry.fontSize } : {}), ...(entry.weight !== undefined ? { weight: entry.weight } : {}), anchor: 'start' }),
   }));
   const maxChromeW = measuredChrome.length ? Math.max(...measuredChrome.map((m) => m.fit.w)) : 0;
-  const diagramW = round1(leftHalfW + rightHalfW);
+  const diagramW = round1(diagramLeftW + diagramRightW);
   const spanW = Math.max(diagramW, maxChromeW);
   const canvasW = round1(spanW + 2 * margin);
   if (canvasW > maxWidth + 1e-9) {
@@ -889,40 +1068,64 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
     headerRect = bounds(rects)!;
     contentTop = round1(headerRect.y + headerRect.h + BORDER_CLEARANCE);
   }
-  const stackH = (stack: PreparedBlock[]): number => stack.length ? stack.reduce((a, b) => a + b.h, 0) + rowGap * (stack.length - 1) : 0;
-  const halfSpan = Math.max(outerRadius, stackH(leftStack) / 2, stackH(rightStack) / 2);
   const originX = round1(margin + (spanW - diagramW) / 2);
-  const cx = round1(originX + leftHalfW);
-  const cy = round1(contentTop + halfSpan);
+  const cx = round1(originX + diagramLeftW);
+  const cy = round1(contentTop + upSpan);
 
   // ④ 标注文字与引线
   const texts: SceneText[] = [...headerNotes];
   const stepPlans = Array.from({ length: steps.length }) as FlywheelStepPlan[];
   const leaderInk: { points: Pt[]; stroke: string }[] = [];
 
-  const emitSide = (list: PreparedSeg[], stack: PreparedBlock[], side: Side): void => {
-    stack.forEach((block, j) => {
-      const seg = list[j];
-      const ty = round1(cy + block.centerRel);
-      const p2x = round1(side === 'left' ? cx - (Rh + elbowGap) : cx + (Rh + elbowGap));
-      const textX = round1(side === 'left' ? p2x - leaderGap : p2x + leaderGap);
-      const notes = emitBlockTexts(`fw-step-${seg.spec.id}`, block, lineGap, side === 'left' ? 'end' : 'start', textX, ty);
+  if (isOrbit) {
+    segs.forEach((seg, i) => {
+      const loc = orbitLocal[i];
+      const notes = emitBlockTexts(
+        `fw-step-${seg.spec.id}`, seg.block, lineGap, seg.align,
+        round1(cx + loc.textX), round1(cy + loc.ty),
+      );
       texts.push(...notes);
       const calloutRect = bounds(notes.map((n) => n.rect))!;
-      const anchor = polarPoint(cx, cy, rMid, seg.midA);
-      const haloPoint = polarPoint(cx, cy, Rh, seg.haloA);
-      const end: Pt = { x: p2x, y: ty };
-      const points = [anchor, haloPoint, end];
+      const anchor = polarPoint(cx, cy, outerRadius, seg.leaderA);
+      const entryT = rayRectT({ x: cx, y: cy }, seg.leaderA, calloutRect)!;
+      const tEnd = entryT - leaderGap;
+      const lrad = (seg.leaderA * Math.PI) / 180;
+      const end: Pt = { x: round1(cx + tEnd * Math.cos(lrad)), y: round1(cy + tEnd * Math.sin(lrad)) };
+      const points = [anchor, end];
       const stroke = theme.tones[seg.tone].edge ?? theme.tones[seg.tone].border;
       leaderInk.push({ points, stroke });
       stepPlans[seg.index] = {
         id: seg.spec.id, index: seg.index, startAngleDeg: seg.startA, endAngleDeg: seg.endA, midAngleDeg: seg.midA,
-        tone: seg.tone, variant: seg.variant, anchor, side, calloutRect, points, textIds: notes.map((n) => n.id),
+        tone: seg.tone, variant: seg.variant, anchor, side: seg.side, labelAlign: seg.align, calloutRect, points,
+        textIds: notes.map((n) => n.id),
       };
     });
-  };
-  emitSide(leftSegs, leftStack, 'left');
-  emitSide(rightSegs, rightStack, 'right');
+  } else {
+    const emitSide = (list: PreparedSeg[], stack: PreparedBlock[], side: Side): void => {
+      stack.forEach((block, j) => {
+        const seg = list[j];
+        const ty = round1(cy + block.centerRel);
+        const p2x = round1(side === 'left' ? cx - (Rh + elbowGap) : cx + (Rh + elbowGap));
+        const textX = round1(side === 'left' ? p2x - leaderGap : p2x + leaderGap);
+        const notes = emitBlockTexts(`fw-step-${seg.spec.id}`, seg.block, lineGap, side === 'left' ? 'end' : 'start', textX, ty);
+        texts.push(...notes);
+        const calloutRect = bounds(notes.map((n) => n.rect))!;
+        const anchor = polarPoint(cx, cy, rMid, seg.midA);
+        const haloPoint = polarPoint(cx, cy, Rh, seg.haloA);
+        const end: Pt = { x: p2x, y: ty };
+        const points = [anchor, haloPoint, end];
+        const stroke = theme.tones[seg.tone].edge ?? theme.tones[seg.tone].border;
+        leaderInk.push({ points, stroke });
+        stepPlans[seg.index] = {
+          id: seg.spec.id, index: seg.index, startAngleDeg: seg.startA, endAngleDeg: seg.endA, midAngleDeg: seg.midA,
+          tone: seg.tone, variant: seg.variant, anchor, side, labelAlign: side === 'left' ? 'end' : 'start',
+          calloutRect, points, textIds: notes.map((n) => n.id),
+        };
+      });
+    };
+    emitSide(leftSegs, leftStack, 'left');
+    emitSide(rightSegs, rightStack, 'right');
+  }
 
   let hubNotes: SceneText[] = [];
   if (hubBlock) {
@@ -931,10 +1134,10 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
   }
 
   // ⑤ 底板 embed: 顺时针弧段(末端一体箭头) + 可选 hub + 标注引线与锚点
-  let minX = cx - outerRadius;
-  let maxX = cx + outerRadius;
-  let minY = cy - outerRadius;
-  let maxY = cy + outerRadius;
+  let minX = cx - ringBound;
+  let maxX = cx + ringBound;
+  let minY = cy - ringBound;
+  let maxY = cy + ringBound;
   for (const l of leaderInk) {
     for (const p of l.points) {
       minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
@@ -964,7 +1167,7 @@ export function buildFlywheelScene(spec: FlywheelSceneSpec): BuiltDiagram<Flywhe
   const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ew} ${eh}" width="${ew}" height="${eh}">${parts.join('')}</svg>`;
   const embeds: SceneEmbed[] = [{ id: 'fw-geometry', rect: { x: ex, y: ey, w: ew, h: eh }, asset: embedAsset(markup, { name: 'fw-geometry' }) }];
 
-  let contentBottom = round1(cy + halfSpan);
+  let contentBottom = round1(cy + downSpan);
   if (footers.length) {
     let y = round1(contentBottom + BORDER_CLEARANCE);
     const rects: Rect[] = [];
