@@ -234,6 +234,8 @@ describe('knives/panels · 多栏卡片墙布局器', () => {
     expect(r.plan).toBeNull();
     expect(r.diagnostics).toHaveLength(1);
     const d = r.diagnostics[0];
+    // 诊断码是判别联合: 超宽这条才是 panel_width_over_budget(另一支是 panel_chrome_over_budget)
+    if (d.code !== 'panel_width_over_budget') throw new Error(`诊断码变了: ${d.code}`);
     expect(d.code).toBe('panel_width_over_budget');
     // 第一个面板还装得下, 越过预算的是第二个面板 → 点名它最宽的那张卡
     expect(d.panel).toBe('wide');

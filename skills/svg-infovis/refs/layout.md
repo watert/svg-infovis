@@ -59,6 +59,7 @@ date: 2026-12-01T18:40:00+08:00
 |---|---|---|
 | `panels` | ✅ | 面板数组; 面板序 = 数组序, 栏序 = `columns` 序, 行序 = `rows` 序 |
 | `maxWidth` | ✅ | 根宽预算(正数); 自然总宽 > 它 → `ok:false` 结构化诊断, 不截断 |
+| `chrome` | | 声明式页眉 / 页脚 `{ title, sub?, footer?: string \| string[] }`(见下节); 不声明 = 坐标 / 输出 / 字节同旧版 |
 | `level` | | 审计档位(决定 `nodeFit` 内边距档), 缺省 `'showcase'` |
 | `margin` / `panelPad` / `panelGap` / `colGap` / `rowGap` / `minCardW` / `minCardH` | | 版式旋钮, 缺省全在 `PANELS_DEFAULTS`(数值见 `QUICKREF.md` 缺省值表) |
 
@@ -81,7 +82,24 @@ date: 2026-12-01T18:40:00+08:00
 | `panels` | `PanelFramePlan[]`: `{ id, frame: 'declared' 或 null, rect, content, labelRect, topReserve, pad: { top, right, bottom, left }, members }` |
 | `columns` / `rows` | 逐栏 `{ panel, id, index, x, w, declared }` / 逐行 `{ panel, id, index, y, h }` |
 | `corridors` | `PanelCorridor[]`: `{ scope: 'panel' / 'column' / 'row', panel: string 或 null, from, to, rect, cx, cy }` |
-| `width` / `height` / `maxWidth` | 自然总宽(≤ 预算) / 总高 / 入参预算回吐 |
+| `width` / `height` / `maxWidth` | 自然总宽(≤ 预算) / 总高(含页眉 / 页脚带) / 入参预算回吐 |
+| `chrome` | 只在声明 `spec.chrome` 时存在(`PanelChromePlan`): `{ texts: SceneText[], headerRect, footerRect: Rect \| null }` |
+
+### 声明式页眉 / 页脚 `chrome`
+
+`chrome: { title, sub?, footer?: string | string[] }` —— 作者只声明**文案**, 尺寸 / 落位全由 `plan` 推导, 不写负坐标:
+
+- 文案 → `plan.chrome.texts`(定案 `SceneText[]`, 直接 `scene.texts = [...plan.chrome.texts]`): 顺序 `title` → `sub` → `footer` 各条;
+  id 以首面板 id 为前缀 `<panel>-chrome-title` / `-sub` / `-footer-<i>`(i 0 起, 单串 footer 也是 `-footer-0`)。
+- 尺寸 / 组装走 `textFit` / `textNote` 同源口径: `title` / `sub` 字号与字重取 `HEADING_LAYOUT.title` / `.sub`; `footer` 走 `SceneText` 缺省字号 / 字重。
+  锚点 `start`, 左缘贴面板左缘 `margin`。
+- 净空: 页眉从画布顶留白 `margin` 起(标题 / 副标题之间缝取 `HEADING_LAYOUT.rowGap`), 面板框顶 = 页眉底 + `BORDER_CLEARANCE`;
+  页脚自面板框底 + `BORDER_CLEARANCE` 起逐条续排(同缝)。不压面板框, 也不压框内组标题。
+- 多行: `footer` 给数组 = 逐条一个 `SceneText` 自上而下排; `title` / `sub` / 单条 footer 自身也可含 `\n`(宽取最宽行)。
+- 宽度: 每条文案宽必须 ≤ 面板占宽(`plan.width − 2×margin`); 超了返回 `{ ok: false, plan: null, diagnostics: [PanelChromeDiagnostic] }` ——
+  `code: 'panel_chrome_over_budget'` + `part`(`'title' | 'sub' | 'footer'`) + `index`(footer 序号, 其余 null) + `content / width / budget / over` px + `supportedFixes`,
+  **不折行猜、不截断**。想装下就缩短文案 / 加 `\n` / 拆 footer 数组 / 加宽面板占宽。
+- 未声明 `chrome` → `plan` **没有** `chrome` 键, 坐标 / 输出 / 字节与旧版逐字一致; 声明后所有面板 / 卡 / 走廊 y 整体下移同一量(页眉带 + `BORDER_CLEARANCE`), `height` 含页脚带。
 
 ⚠ 两处最容易混:
 

@@ -43,7 +43,7 @@
 | `sequence.ts` | 序列 / 泳道(带 lifeline 的有序消息) | `buildSequence(spec)` → scene / `emitSequence(spec)` → 产物 | `SEQ_DEFAULTS` |
 | `layered.ts` | 分层带(带框图: 每层的层距由一维账本解出来) | `buildLayered(spec)` → scene / `emitLayered(spec)` → 产物 | `LAYERED_DEFAULTS` |
 | `lifecycle.ts` | 状态机 / 阶段带(共享列空间: 段带跨度 + 带间走廊 + 回边) | `buildLifecycle(spec)` → scene / `emitLifecycle(spec)` → 产物 | `LIFECYCLE_DEFAULTS` |
-| `panels.ts` | 多栏卡片墙(双栏 / 多栏面板 × 栏 × 行卡片; 布局核心在 core `layoutPanels`) | `layoutPanels(spec)` → `{ ok, plan }`(core 刀)/ 示例直跑 `bun run templates/panels.ts` | `PANELS_DEFAULTS`(`src/knives/panels.ts`) |
+| `panels.ts` | 多栏卡片墙(双栏 / 多栏面板 × 栏 × 行卡片; 布局核心在 core `layoutPanels`; 声明式页眉 / 页脚走 `spec.chrome`) | `layoutPanels(spec)` → `{ ok, plan }`(core 刀)/ 示例直跑 `bun run templates/panels.ts` | `PANELS_DEFAULTS`(`src/knives/panels.ts`) |
 
 ### `sequence.ts` · 契约
 
@@ -238,6 +238,10 @@ const r = layoutPanels({
     ] }],
   }],
   level: 'showcase',                                       // 审计档位(决定 nodeFit 的内边距档)
+  chrome: {                                                // 声明式页眉 / 页脚(可选; 只给文案, 落位 / 尺寸由布局器推导)
+    title: '社区面包房的周末出炉链', sub: '生豆到店 → 杯测上架 → 取货 → 回流',
+    footer: ['左面板 = 到店与备料 · 右面板 = 周末取货与回流', '实线 = 同栏流转 · 跨栏折线 = 开放预订入口'],
+  },
   // 旋钮(全有缺省, 见 PANELS_DEFAULTS): margin / panelPad / panelGap / colGap / rowGap / minCardW / minCardH
 });
 if (!r.ok) throw new Error(r.diagnostics[0].message);      // 点名最宽卡 / 面板 / 栏 + 超出 px, 不截断
@@ -245,6 +249,7 @@ r.plan.cards['beans'];                                     // 每张卡的 rect
 r.plan.frames['left'];                                     // 每个面板的 frame rect(可直接进 SceneGroup)
 r.plan.panels[0].labelRect;                                // 面板标题盒 Rect | null(⚠ 不是字符串, 标题文案在 PanelSpec.label)
 r.plan.columns; r.plan.rows; r.plan.corridors;            // 列宽 / 行高 / 走廊坐标读数(panel / column / row)
+r.plan.chrome?.texts;                                      // 页眉 / 页脚定案 SceneText(直接进 scene.texts; 距框缘 ≥ BORDER_CLEARANCE)
 ```
 
 ⚠ `plan.panels[].labelRect` 是**标题盒 `Rect | null`**, 不是字符串 —— `SceneGroup.label` 用 `PanelSpec.label` 文案,
@@ -253,11 +258,12 @@ r.plan.columns; r.plan.rows; r.plan.corridors;            // 列宽 / 行高 / �
 配方见 skill `refs/recipes.md` §15; 别把 `labelRect` 当标题文案传给 `SceneGroup.label`, 读数板只会给可读占位而不是替你修类型)。
 
 **决策(调用方给全)**: 面板序 / 栏序 / 行序 / 卡落在哪一栏 / 谁连谁 / 每条边从哪个面出 / 中段走廊怎么走
-(`via` 由作者从 `plan.corridors` 读坐标显式给) · 语义槽(`tone` `variant`) ·
+(`via` 由作者从 `plan.corridors` 读坐标显式给) · 语义槽(`tone` `variant`) · 页眉 / 页脚文案(`chrome`, 可选) ·
 **骨架(布局器该算)**: 卡片盒 = max(`minW/minH`, `nodeFit`) · 列宽 = 该栏 max(声明宽, 卡盒) ·
 行高 = 该行 max(盒高)(同行统一高) · 面板 `frame:'declared'` 顶距 = `groupLabelRect` 底边 + `BORDER_CLEARANCE`
 (侧/底内距同样不低于 `BORDER_CLEARANCE`) · 多面板底对齐(同 top y、frame 高取 max) · 走廊读数 ·
-**不猜意图**: 不自动加边 / 不自动选端口 / 不自动换行 / 不猜方向; `frame` 只在作者写 `'declared'` 时才预留标题带。
+页眉 / 页脚 `SceneText`(尺寸 `textFit` / 组装 `textNote` 同源; 距面板框缘 ≥ `BORDER_CLEARANCE`; 宽超面板占宽 → `panel_chrome_over_budget` 诊断, 不折行猜) ·
+**不猜意图**: 不自动加边 / 不自动选端口 / 不自动换行 / 不猜方向; `frame` 只在作者写 `'declared'` 时才预留标题带; 不声明 `chrome` 时输出与旧版逐字节一致。
 
 命令行(内置示例直跑, 当冒烟用):
 
