@@ -18,6 +18,21 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 - **用**: 要往文档 / deck 里放结构图(流程 / 时序 / 架构), 主路径该由作者画、出厂前要过门禁; 或要改几何内核本身
 - **别用**: 随手草图交给 Mermaid; data visualization(比例尺绑数据)交给 d3 类库; 要交互 viewer 不是本仓的活
 
+## 起手最小阅读包(按图型直达, 硬限 ≤2 份)
+
+开局**只读下表对应那一行**, 别通读:
+
+| 要画什么 | 只读这 1–2 份 |
+|---|---|
+| 卡片墙 / 双栏架构图(`layoutPanels`) | 仓内 `templates/panels.ts` + [`refs/layout.md`](./refs/layout.md) 的「多栏卡片墙 `layoutPanels`」节 |
+| 流程 / 时序 | 仓内 `templates/sequence.ts` + [`QUICKREF.md`](./QUICKREF.md)(缺省值表) |
+| 分层带 / 泳道 | 仓内 `templates/layered.ts` + [`QUICKREF.md`](./QUICKREF.md) |
+| 状态机 / 阶段带 | 仓内 `templates/lifecycle.ts` + [`QUICKREF.md`](./QUICKREF.md) |
+| 四象限 / 九宫格 | [`QUICKREF.md`](./QUICKREF.md) 的「四象限 / 九宫格」节 + [`refs/recipes.md`](./refs/recipes.md) |
+| 其他 / 拿不准 | [`QUICKREF.md`](./QUICKREF.md) + [`refs/recipes.md`](./refs/recipes.md)(图型骨架) |
+
+**禁止开局通读 [`refs/pitfalls.md`](./refs/pitfalls.md) / [`refs/diagnostics.md`](./refs/diagnostics.md) / [`examples/`](./examples/README.md)** —— 那几份是**出事才翻**: 只有 `inspect` / `audit` 报出具体错误码时, 才按码去 `refs/diagnostics.md` 查对应行(或 `refs/pitfalls.md` 查同症状条目)。样式 / 契约 / 布局细节同样是碰到再查(下表「读哪一份」是索引)。**`QUICKREF.md` 的「交付前验收」仍是交付底线** —— 交之前逐条过。
+
 ## 读哪一份
 
 一份事实一个家。出图不要翻 `src/`。缺省值表里没有的数是文档缺口, 记进 `ROADMAP.md`, 不要现猜。
@@ -107,7 +122,7 @@ bun run scripts/inspect.ts d.ts --fit             # 布局看不清 → 读数�
 
 四步走完再交付, 一步都别省、也别倒着来:
 
-1. **先锁纯拓扑与文案宽预算** —— 谁在图上 / 谁连谁 / 每块文案多宽, 用 `measureText` / `nodeFit` **探一次收口**(1 次探针, 不碰坐标), 先不写任何 x/y。
+1. **先锁纯拓扑与文案宽预算** —— 谁在图上 / 谁连谁 / 每块文案多宽, 用 `measureText` / `nodeFit` **探一次收口**(1 次探针, 不碰坐标), 先不写任何 x/y。**用 `layoutPanels` 时不必另写 `bun -e` 探针脚本** —— 直接写纯场景模块, 跑 `svginfo inspect <file> --fit --showcase`: 盒宽由 `nodeFit` 反算, 超预算由 `layoutPanels` 结构化诊断点名, 尺寸读数与诊断一步回来。
 2. **套模板 / 相对布局速出首版骨架** —— 有现成骨架就用 `templates/*`; 没有就用 `pack` / `rightOf` / `below` / `routeOrthogonal` 等相对摆放落位。**严禁在思考里手算完整像素表** —— 那是代码的活, 手算必然返工。
 3. **用读数板按 `evidence` 修几何** —— `svginfo inspect <scene.ts> --fit --showcase --metrics` 吐出精确坐标与诊断原始数值, 照着逐条改; 迭代出图用 `tryExport`。
 4. **栅格化视觉验收后切出口** —— 先 `svg2png` 看一眼(几何过了 ≠ 好看 / 读得懂), 确认后才把 `tryExport` 换成 `exportScene`(不带 `force`)交付。

@@ -1,6 +1,6 @@
 # svg-infovis · 速查
 
-> 画图先读这一页 —— 起手代码、缺省值、选型、交付验收都在这。**但它不是全部**: 按需的那几份在下一行的地图里。
+> 画图先读这一页 —— 起手代码、缺省值、选型、交付验收都在这。**但它不是全部**: 开局只读 `SKILL.md` 顶部「起手最小阅读包」里对应图型的 1–2 份, 下面的 refs 地图是**碰到才查**的索引(禁止开局通读 pitfalls / diagnostics / examples)。
 > 图型骨架 [`refs/recipes.md`](./refs/recipes.md) · 三层入口与 `Scene` 契约 [`refs/contract.md`](./refs/contract.md) · 门禁码全表 [`refs/diagnostics.md`](./refs/diagnostics.md) · **踩过的坑 [`refs/pitfalls.md`](./refs/pitfalls.md)** · **样式字段与签名 [`refs/styling.md`](./refs/styling.md)** · **摆位机械 [`refs/layout.md`](./refs/layout.md)** · **要动才读 [`refs/motion.md`](./refs/motion.md)** · 真图在 [`examples/`](./examples/README.md)
 > `src/` 是给改内核的人读的 —— **出图时**翻它只会多一份会漂的副本; **改内核时**它才是唯一权威。
 > 函数与子路径一览在 `README.md`(逐条 `docs/api-index.md`, 仓内), 何时用 / 改内核的纪律在 `SKILL.md`。
@@ -40,7 +40,7 @@ bun run d.ts                                                   # → /tmp/d.svg
 
 交付前把 `tryExport` 换成 `exportScene`(不带 `force`)—— 它才是保险丝, 不过就抛 `ExportBlockedError`。
 
-**执行节奏**(别在思考里手算像素表): ① 先锁纯拓扑与文案宽预算(1 次 `measureText` 探针收口, 不碰坐标) → ② 套模板 / 相对布局速出首版骨架 → ③ `svginfo inspect <scene.ts> --fit --showcase --metrics` 按 `evidence` 修几何 → ④ 栅格化视觉验收后切 `exportScene`。细则见 `SKILL.md`「分步闭环」。
+**执行节奏**(别在思考里手算像素表): ① 先锁纯拓扑与文案宽预算(1 次 `measureText` 探针收口, 不碰坐标; 用 `layoutPanels` 则连这步都可省 —— 直接写场景模块跑 `svginfo inspect <file> --fit --showcase`, 由超预算诊断与读数板一步反馈) → ② 套模板 / 相对布局速出首版骨架 → ③ `svginfo inspect <scene.ts> --fit --showcase --metrics` 按 `evidence` 修几何 → ④ 栅格化视觉验收后切 `exportScene`。细则见 `SKILL.md`「分步闭环」; 开局先按 `SKILL.md` 顶部「起手最小阅读包」只读 1–2 份。
 
 ## 仓外单文件场景: 最小导出骨架
 
