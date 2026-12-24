@@ -560,7 +560,7 @@ labels.push(...routed.plan.labels);   // 已按 edgeLabel / labelBoxSize 口径�
 
 ### 16. 声明式视觉模式 Builder 与插画组装（`@watert/svg-infovis/patterns`）
 
-什么时候走这里：要画**非数据比例尺的商业 / 战略 / 逻辑结构图**（价值链、金字塔/漏斗、神庙、同心圆/飞轮、阶梯、SWOT/九宫格、面板卡片墙），或把**具象隐喻插画**（冰山、天平、拼图、双翼）贴上画布并配文字 —— 不想手写 40–80 行 `SceneNode`/`SceneText`/`embeds` 映射胶水。产物仍是标准 `Scene` + `ExportOptions` + `plan`，**不是黑盒模板**：可以拿 `plan` 里的 `rect` / `points` / 锚点继续加自定义边或覆写 `nodeStyles` / `edgeStyles`。
+什么时候走这里：要画**非数据比例尺的商业 / 战略 / 逻辑结构图**（价值链、金字塔/漏斗、神庙、同心圆/飞轮、阶梯、SWOT/九宫格、面板卡片墙、时序、分层、生命周期），或把**具象隐喻插画**（冰山、天平、拼图、双翼）贴上画布并配文字 —— 不想手写 40–80 行 `SceneNode`/`SceneText`/`embeds` 映射胶水。产物仍是标准 `Scene` + `ExportOptions` + `plan`，**不是黑盒模板**：可以拿 `plan` 里的 `rect` / `points` / 锚点继续加自定义边或覆写 `nodeStyles` / `edgeStyles`。
 
 公共契约（0.4.0 起公开；**不进主 barrel**，统一从 `'@watert/svg-infovis/patterns'` 引）：
 
@@ -578,6 +578,9 @@ labels.push(...routed.plan.labels);   // 已按 edgeLabel / labelBoxSize 口径�
 | 同心圆层级 | `buildConcentricScene({ rings, callouts? })` | `rings[0]` 是**最内核心圆**，后续依次向外扩环；窄环内不塞字，外圈环文字经左右中径引线栈落位（`labelSide?: 'both' \| 'right'`） |
 | 闭环飞轮 | `buildFlywheelScene({ center?, steps })` | `steps` **3..10** 段顺时针一体箭头弧段；缺省 `labelLayout: 'orbit'` 让文字贴各段弧外侧环绕排布 + 短径向引线（可选 `'columns'` 切回左右标注栈）；`center` 太长超 hub 内切安全区会抛错，改大 `innerRadius` 或缩短文案 |
 | 阶梯演进 | `buildStaircaseScene({ steps, direction? })` | `steps` 给 `{ id, label, sub?, badge?, card?, tone?, variant? }`；台阶无缝共基线抬升，`card` 在台阶上方折行成卡；`direction: 'up-right'`（缺省）或 `'up-left'` |
+| 时序泳道（泳道头 + 消息 + 激活条） | `buildSequenceScene({ actors, messages, activations? })` | `activations` 的 `from`/`to` 是**消息下标闭区间**；泳道列距走账本；`maxWidth` 只在显式传了才卡预算；辅助 `sequenceLifelineStyle` |
+| 分层架构（层框带 + 跨层连线） | `buildLayeredScene({ layers, edges?, frame? })` | `layers[i]` 给 `{ id, label, rows }`（`rows` 是行数组）；`edges` 的 `from`/`to` 可指节点 id 或层 id（整框锚点）；相邻层竖直通道才自动选面，同层/跳层边须显式给 `fromSide`/`toSide` |
+| 生命周期 / 阶段带（多带状态机） | `buildLifecycleScene({ bands, states, transitions })` | `state` 用 `band` + `col` 定位；`transition.via` 给了折点串就原样走；图例 Builder 不自动画，用 `plan.legendAnchor` 自己叠（或参考示例用 `edgeStyles` 覆写回执样式） |
 | 四象限 SWOT / 九宫格 | `buildQuadrantScene({ cols?, rows?, cells, poles?, arrows? })` | `cells` 支持二维数组或扁平 **row-major**（`cells[r*cols+c]`），格内标题给 `label`（或 `title`），条目给 `items`；2×2 可开 `arrows: true`，3×3 开中轴箭头会像 core 一样抛错；比手写 `quadrantShape` 省掉 descriptor 胶水 |
 
 直接可跑的场景模块骨架（写进 `funnel.ts` 跑 `svginfo run funnel.ts -o funnel.svg`）：

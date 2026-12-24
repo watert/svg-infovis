@@ -59,6 +59,9 @@
 | `illustration-puzzle` | `gallery/illustration-puzzle.ts` | 四块真咬合拼图资产成图: 无字拼图 SVG + meta 四槽投影, 用户/技术/商业/体验四要素分居左右留白槽, 零引线过 showcase |
 | `illustration-butterfly` | `gallery/illustration-butterfly.ts` | 对称双翼对比资产成图: 镜像燕尾翼经 palette 换主题色, 左右 A/B 槽位 + 上下中轴 anchor 引出标注过 showcase |
 | `readme-hero` | README 首图拼版生成器(assets/hero.svg): buildValueChainScene + buildTrapezoidScene + buildFlywheelScene + buildIllustrationScene 四份产物经 embedAsset 隔离 ID 拼成 2×2 卡片墙 | README 首图 `assets/hero.svg` 拼版生成器: 原样收 infographic-panels / lifecycle-agent-run / sequence-archify-style / value-chain 四个示例脚本的导出产物, 等比 2×2 拼版不拉伸 |
+| `sequence-builder` | `gallery/sequence-builder.ts` | 序列图声明式收口(buildSequenceScene): 泳道盒 nodeFit 反算 + 逐格列距账本与下标激活条 + plan.messages 二次覆写回执虚线, 替代 svginfo new 拷模板 |
+| `layered-builder` | `gallery/layered-builder.ts` | 分层架构 Builder 收口(buildLayeredScene): 3 层 11 节点 + 节点竖直自动选面与整层框锚点混合连线, 纯声明 Spec 直出 showcase 0/0, 页眉页脚走 DiagramChrome |
+| `lifecycle-builder` | `gallery/lifecycle-builder.ts` | 生命周期/阶段带声明式收口(buildLifecycleScene): 共享列空间三段带 + 走廊族自动路由 + plan.legendAnchor 叠加色例(showcase 0 error; 段带分隔线 long_edge 1 warning 同原模板刻意保留) |
 | `stat` | `infograph/stat.ts` | **大数字块 4 块排成 2×2**: 块宽高走 `statFit` 反算 + 格位走 `grid`(统一格取最大那块), 生成图里一个手写坐标都没有; delta 标记是路径小三角(mono 字体栈下 `▲` 实测出 tofu) |
 | `badge-list` | `infograph/badge-list.ts` | **编号徽章 + 列表行 5 行**: `listRowFit` 的返回面**直接喂** `packCol` 堆成一列; 徽章一图摆出 tone × variant 三档(颜色是语义槽, 哪步算"走完"归作者) |
 | `heading` | `infograph/heading.ts` | **标题梯级 + 分隔线**: kicker / 标题 / 副标题三档字号只在 `HEADING_LAYOUT` 写一次(量宽与画字同一份), 每块位置从上一块底边加缝推(`below`), 一个 y 都不手拍 |

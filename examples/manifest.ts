@@ -117,6 +117,12 @@ export const EXAMPLES: ExampleEntry[] = [
     what: '对称双翼对比资产成图: 镜像燕尾翼经 palette 换主题色, 左右 A/B 槽位 + 上下中轴 anchor 引出标注过 showcase' },
   { key: 'readme-hero', group: 'gallery', file: 'examples/gallery/readme-hero.ts',
     what: 'README 首图拼版生成器(assets/hero.svg): 原样复用 infographic-panels / lifecycle-agent-run / sequence-archify-style / value-chain 四张真实示例的导出产物, 经 embedAsset 隔离 ID 等比拼成 2×2 卡片墙' },
+  { key: 'sequence-builder', group: 'gallery', file: 'examples/gallery/sequence-builder.ts',
+    what: '序列图声明式收口(buildSequenceScene): 泳道盒 nodeFit 反算 + 逐格列距账本与下标激活条 + plan.messages 二次覆写回执虚线, 替代 svginfo new 拷模板' },
+  { key: 'layered-builder', group: 'gallery', file: 'examples/gallery/layered-builder.ts',
+    what: '分层架构 Builder 收口(buildLayeredScene): 3 层 11 节点 + 节点竖直自动选面与整层框锚点混合连线, 纯声明 Spec 直出 showcase 0/0, 页眉页脚走 DiagramChrome' },
+  { key: 'lifecycle-builder', group: 'gallery', file: 'examples/gallery/lifecycle-builder.ts',
+    what: '生命周期/阶段带声明式收口(buildLifecycleScene): 共享列空间三段带 + 走廊族自动路由 + plan.legendAnchor 叠加色例(showcase 0 error; 段带分隔线 long_edge 1 warning 同原模板刻意保留)' },
   // v0.2 排版层(260925): 三件 shapes 排版件 + 两件 blocks —— 五张都是描述符层直出
   // (拼 `svg()` 出图, 不过门禁: 它们画的是压在版式上的墨迹, 没有可审计的拓扑)
   { key: 'stat', group: 'gallery', file: 'examples/infograph/stat.ts',

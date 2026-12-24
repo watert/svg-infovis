@@ -56,7 +56,7 @@ export * from './shapes/embed.js';
 // 网格底纹(260920; 同日改名 `grid-pattern` 让位于 `geometry/grid` 的版式格子): 画布装饰层,
 // 由 `ExportOptions.grid` 显式开启 —— 不进 scene, 故不参与 audit
 export * from './shapes/grid-pattern.js';
-export * from './knives/measure.js';
+export * from './geometry/measure.js';
 export * from './knives/fit.js';
 // 多栏卡片墙布局器(issue 2 P1-4): 声明式栏/面板/行卡片 → 盒/框/列宽/行高/走廊读数。
 // 只排盒与框, 不猜边(边路由仍走 routeOrthogonal 的显式 via); 宽度超预算返回结构化诊断

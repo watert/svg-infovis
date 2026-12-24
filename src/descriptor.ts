@@ -47,6 +47,28 @@ export type DEmbed = { kind: 'embed'; x: number; y: number; w: number; h: number
 export type Descriptor =
   | DPath | DCircle | DRect | DText | DGroup | DPattern | DDefs | DEmbed | DAnimate | DStyle;
 
+/**
+ * 主题层能给的网格缺省 —— 去掉两位**作者决策**: `id`(同一张图铺多种网格才需要的区分)与
+ * `origin`(一块网格铺在哪儿)。主题铺的是"整张画布那一层", 起点恒为画布原点。
+ * 出口口径: `opts.grid` 的字段**逐个**盖在它上面, 所以主题给"底"、作者只写要改的那一两位。
+ *
+ * 契约下沉说明(261224): 字段集与 `shapes/grid-pattern` 的 `GridProps` 去掉 `id` / `origin` 后完全等价
+ * (`style` 即 `GridStyle` = `'line' | 'dot'`)。真身放在零形状层依赖的 `descriptor.ts`, 让 `theme.ts`
+ * 直接读本文件而不再类型反引 `shapes/grid-pattern`; `grid-pattern.ts` 再导出同一类型绑定保兼容。
+ */
+export type GridDefaults = {
+  /** 风格: line = 细线格(缺省), dot = 点阵 */
+  style?: 'line' | 'dot';
+  /** 格距(px), 两种风格共用, 缺省 10。线格取 8~12、点阵取 12~20 是实测顺眼的档 */
+  step?: number;
+  /** 线 / 点的颜色, 缺省中性灰; 主题层可经 `Theme.grid.color` 覆盖 */
+  color?: string;
+  /** 不透明度, 缺省 line 0.1 / dot 0.2; 受 serialize 1 位小数口径约束, 更细档位把 alpha 编进 `color` */
+  opacity?: number;
+  /** line = 视觉线宽(px, 缺省 1); dot = 点直径(px, 缺省 2) */
+  width?: number;
+};
+
 export const path = (d: string, attrs?: Attrs): DPath => ({ kind: 'path', d, attrs });
 export const circle = (cx: number, cy: number, r: number, attrs?: Attrs): DCircle => ({ kind: 'circle', cx, cy, r, attrs });
 export const rect = (x: number, y: number, w: number, h: number, rx?: number, attrs?: Attrs): DRect => ({ kind: 'rect', x, y, w, h, rx, attrs });

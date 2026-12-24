@@ -65,3 +65,22 @@ export {
   QUADRANT_SCENE_DEFAULTS, buildQuadrantScene,
   type QuadrantCellSpec, type QuadrantSceneSpec, type QuadrantCellPlan, type QuadrantChromePlan, type QuadrantPlan,
 } from './quadrant.js';
+// 腿一 Phase 4 (L0 增量): 存量 sequence / lifecycle / layered 模板 Builder 收口
+export {
+  SEQUENCE_DEFAULTS, buildSequenceScene, sequenceLifelineStyle,
+  type SequenceActorSpec, type SequenceMessageSpec, type SequenceActivationSpec,
+  type SequenceSceneSpec, type SequenceMessagePlan, type SequenceChromePlan, type SequencePlan,
+} from './sequence.js';
+export {
+  LIFECYCLE_DEFAULTS, buildLifecycleScene, lifecycleBandRuleStyle,
+  type LifecycleBandSpec, type LifecycleStateSpec, type LifecycleTransitionSpec,
+  type LifecycleSceneSpec, type LifecycleRouteFamily, type LifecycleChromePlan,
+  type LifecyclePlan, type LifecycleSide,
+} from './lifecycle.js';
+export {
+  LAYERED_SCENE_DEFAULTS, buildLayeredScene,
+  type LayeredFrameMode, type LayeredSideBasis,
+  type LayeredNodeSpec, type LayeredLayerSpec, type LayeredEdgeSpec,
+  type LayeredSceneSpec, type LayeredLayerPlan, type LayeredGapPlan,
+  type LayeredEdgePlan, type LayeredChromePlan, type LayeredPlan,
+} from './layered.js';

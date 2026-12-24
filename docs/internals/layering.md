@@ -58,6 +58,14 @@ date: 2026-09-26T01:10:00+08:00
 
 barrel **不要**再 `export *` 这两个文件。route / audit 的 `export *` 已经带出这些名字, 再来一条同名 `export *`, 这些名字会从 barrel 消失。判据在 `test/layering.test.ts` 的同一性断言。
 
+### 已收口(261224 · 契约归属三处错位 ①②③)
+
+0.4.0 公共面收口为 6 入口后, 内部文件搬家与类型归属调整降为 **L0 零破坏**。三处错位已归位, 主 barrel 导出符号集合逐项核对不变:
+
+- ① **`Scene` 协议契约回迁 `src/scene.ts`**:`Scene` / `SceneNode` / `SceneGroup` / `SceneEdge` / `SceneLabel` / `SceneText` / `SceneOwner` / `FrameSource` 的真身定义在 `src/scene.ts`;`knives/audit.ts` 用纯 `import type` + `export type { ... } from '../scene.js'` 反读并再导出**同一类型绑定**。`Diagnostic` / `AuditReport` 等判决类型与运行时常量 `SCENE_OWNER_KINDS` / `SCENE_TEXT_DEFAULTS` 仍住 `audit.ts`。缓存扩展节点改名为 `src/scene.ts` 的 `CachedSceneNode = SceneNode & { bounds_source?: BoundsSource }`(`SceneDoc` 使用);`src/index.ts` 原本就只具名导出 `scene` 的缓存 API、不 `export *`, 所以 barrel 的 `SceneNode` 仍指核心协议节点(与 audit 同一类型)。守卫见 `test/layering.test.ts` 新增的类型等价与 `typeOnly` 断言。
+- ② **`measure` 下沉 `src/geometry/measure.ts`**:只依赖同层 `vec` 与 `inline-text`, 符合 geometry 零刀/形状层准入(连纯类型依赖也无)。`src/knives/measure.ts` 改为 `export * from '../geometry/measure.js'` 薄转发壳;`src/index.ts` 原行原位改导 `./geometry/measure.js`(不重复 `export *` 转发壳), `./geometry` 聚合出口 `src/geometry/index.ts` 新增 `export * from './measure.js'`(纯加法)。
+- ③ **`GridDefaults` 下沉 `src/descriptor.ts`**:`theme.ts` 直接从 `./descriptor.js` 引类型, 不再反引 `shapes/`;`shapes/grid-pattern.ts` 保留 `export type { GridDefaults } from '../descriptor.js'` 同绑定再导出。
+
 ### 已知越层(现状, 不是设计意图 —— 别当规律抄)
 
 "无环"不等于"单向"。全仓**没有真正的 import 环**, 但下列反向依赖确实存在, 查依赖图时按"已备案"读:
@@ -66,15 +74,13 @@ barrel **不要**再 `export *` 这两个文件。route / audit 的 `export *` �
   `nodeOuterSize` / `ICON_DEFAULTS`): 盒反算与上屏共用同一份字号与外径公式, 是**有意的同源**,
   方向为 knives → shapes。
 - **`scene` → `knives/audit` / `knives/cluster`**(值导入 `groupLabelBox` / `GROUP_FIT_PAD` /
-  `declaredMemberIds` …): 缓存层依赖判决层。根因见下"契约归属"。
+  `declaredMemberIds` 等): 类型契约已回迁 `scene.ts`(`Diagnostic` 仅 `import type`), 但上述**运行时值导入仍在** —— `groupLabelBox` 还住在 `audit.ts`, `normalizeGroup` 与组派生框仍在运行时调它们, 尚未在本次收口(搬走 `groupLabelBox` 需连带改 `audit` / `shapes/group` 等其它文件)。
 - **`export` → `scene`**(值导入 `assertFreshForExport` / `sceneStatus`): 但 `src/index.ts` 里
   `export` 的 barrel 行号(86)**排在** `scene`(90)之前, 违反"读 barrel 的顺序即依赖顺序"。
   不会 TDZ 崩(引用在函数体内, 调用发生在运行时), 属**纪律擦伤**而非 bug。
 - **`geometry/inline-text` → `descriptor`**: geometry 内向根层回引。"geometry 是零依赖底层"这条对
-  `inline-text` 不成立(它 barrel 里排最前, 自称零依赖)。
-- **两处类型层擦边**(靠 `import type` + 注释守住运行时无环, 不算违规但要知道):
-  `theme` → `shapes/grid-pattern`(`GridDefaults`, 最底层反向依赖形状层的类型 —— 正解是该类型下沉到
-  `descriptor`); `shapes/edge` → `knives/audit`(`SceneLabel`, 为契约同源)。
+  `inline-text` 不成立(它 barrel 里排最前, 自称零依赖);新下沉的 `geometry/measure` 依赖 `vec` 与 `inline-text`, 本身不直接回引根层。
+- **一处剩余类型层擦边**(纯 `import type`、运行时无环): `shapes/edge` → `knives/audit`(`SceneLabel`, 为契约同源; `SceneLabel` 真身已在 `scene.ts`、由 audit 同绑定再导出, `shapes/edge.ts` 的 import 路径本次未改)。原 `theme` → `shapes/grid-pattern` 的类型擦边已随 ③ 消除。
 
 ## 准入门槛: 什么时候一个新件配得上进某一层
 
@@ -108,17 +114,14 @@ type Block = { shape: DGroup; bounds: Rect };   // 主出口恒返回这两位
 - 契约是结构型, **暂不设共享类型模块**: 少一个公共 import 点, 层还在长, 别急着立宪法。
 - 细则与现役成员表 → `blocks/README.md`(一处事实一处, 本篇不抄)。
 
-## 契约归属: 三处已知错位(现状记录, 动它们是破坏性变更)
+## 契约归属: ①②③ 已归位(261224), 附剩余边界
 
-- **`Scene` 契约住在 `knives/audit.ts`**, `scene.ts` 只做 `SceneNode = AuditSceneNode & { bounds_source? }`。
-  事实上的单一来源成立(渲染面与审计面读同一个类型), 但**住错了文件**: 场景契约该住在 `scene.ts`
-  或独立契约模块, 由 audit 反过来读它。现在 `scene` 因此运行时依赖 `audit`。
-- **`knives/measure` 位置可疑**: 纯函数、零依赖、被 6 个形状/块件消费(`badge` / `edge` / `group` /
-  `heading` / `stat` / `progress`)—— 按"≥2 消费者 + 无数值语义 + 纯函数"的判据, 它更像 `geometry/`
-  的原语, 住在 `knives/` 是历史位置。若因此换了公共入口归属 = **L3 破坏**(见 `public-api.md`); 6 入口收口后
-  内部模块搬家不再逐个改 `exports`, 只剩跨入口归属变更才碰公共面。收益中等, 别顺手改。
+- **`Scene` 契约已归位 `src/scene.ts`**:核心协议类型真身全在 `scene.ts`, `audit` 反读并同绑定再导出。
+  旧的 `scene.ts` 内扩展节点(`SceneNode & { bounds_source? }`)改由 `CachedSceneNode` 承载;audit 门禁里的 `SceneNode` 保持不带 `bounds_source` 的核心协议形状。剩余值依赖见上「已知越层」:`scene.ts` 仍运行时调 `audit` 的 `groupLabelBox` 与 `cluster` 的成员/派生函数, 与契约类型住哪已经无关。
+- **`measure` 已归位 `src/geometry/measure.ts`**:6 个形状/块件及 patterns 等现存消费者继续从旧路径 `knives/measure` import 也能拿到同一函数引用;新代码统一走 `geometry/measure` 或公共入口 `./geometry` / `.`。主 barrel 与 `./geometry` 的归属关系不变(主 barrel 本就已经导出 `measureText` 等 5 个运行时符号, 现在在 `./geometry` 聚合入口也能拿到)。
+- **`GridDefaults` 已归位 `src/descriptor.ts`**:`theme` 与 `grid-pattern` 读同一类型绑定, 无 `theme → shapes/` 残留。
 - **`guard` 是零依赖根层横切**, 但异常名 `ShapeInputError` 暗示 shapes 层, 实际 `geometry/pack` 与
-  `geometry/place` 也抛它。命名债, 不影响分层。
+  `geometry/place` 也抛它。命名债, 不影响分层(本次未动)。
 
 ## 机器判决: 本文的门槛由 `test/layering.test.ts` 守着
 
@@ -134,7 +137,7 @@ type Block = { shape: DGroup; bounds: Rect };   // 主出口恒返回这两位
 ⚠ **曾经被写成纪律、现已作废的一条**: "读 barrel 的顺序即依赖顺序, 被依赖的先出"。260926 一次探测就在
 `src/index.ts` 里抓出 11 处违反, 而它对运行时零影响(ESM 按模块图拓扑求值)—— 没人守的纪律等于没纪律,
 写进注释只会让人以为该找的都找过了。底层刀反向吃高层阈值那条(route 为了 `PIERCE_MIN` 值导入 audit)
-已经随尺子下沉收口。还没动的层次倒置是 Scene 契约仍住在 `audit.ts`, 见 `ROADMAP.md`。
+已经随尺子下沉收口。Scene 契约住 `audit.ts` 的类型归属错位已于 261224 收口(回迁 `scene.ts`、audit 反读);`scene` 对 `groupLabelBox` / `cluster` 的剩余运行时值导入见「已知越层」。
 
 ## 三条边界轴
 

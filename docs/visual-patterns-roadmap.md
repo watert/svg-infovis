@@ -72,7 +72,7 @@ date: 2026-12-24T10:50:00+08:00
 |---|---|---|---|
 | [x] | `panels` + `corridor` | `layoutPanels` 只吐 `plan`，仍要手写 40–60 行 map 成 `SceneNode`/`SceneGroup`/`SceneText` | 补薄封装 `buildPanelsScene` 进 `./patterns`，把 ~180 行脚本压成 ~40 行声明 |
 | [x] | `shapes/quadrant` | 只有墨迹与读数，拼一张完整 SWOT/九宫格要写 ~80 行胶水 | 补 `buildQuadrantScene` 进 `./patterns`，直接吐完整四象限/九宫格 `BuiltDiagram` |
-| [ ] | `templates/{sequence,layered,lifecycle}.ts` | 不在 `exports` 里，仓外需 `svginfo new` 拷 200 行改 | 评估将其核心骨架函数按 `BuiltDiagram` 口径收进 `./patterns`，`templates/` 退回 20 行演示壳 |
+| [x] | `templates/{sequence,layered,lifecycle}.ts` | 不在 `exports` 里，仓外需 `svginfo new` 拷 200 行改 | Phase 4 已收口 `buildSequenceScene` / `buildLayeredScene` / `buildLifecycleScene` 进 `./patterns`：`layered` 模板已退为薄兼容壳（产物逐字节不变）；`sequence` / `lifecycle` 模板因 `svginfo new` 裸字符串替换与 skill-shots / 行数守卫保留原文件，等价性单测钉死同输入输出与默认表一致 |
 | — | `blocks/{progress,pictogram}` | 独立子路径、不进 barrel、边界清晰 | 保持原样，不动 |
 
 > **数值语义红线（对齐 `docs/infograph-roadmap.md`）**：M1–M4 全部属于**无比例尺逻辑结构**（层宽 / 弧角均分或由作者显式指定档位）；若未来出现“按真实百分比编码面积/宽度的漏斗或环形图”，一律划入 `blocks/` 或走 echarts `embedAsset`，不混层。
@@ -183,5 +183,14 @@ buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
   - [x] `M3` 同心圆与闭环飞轮（`buildConcentricScene` / `buildFlywheelScene`，`src/patterns/radial.ts`；几何辅助 `annulusPath` / `arcSegmentPath` 同入口暴露）
   - [x] `M4` 阶梯（`buildStaircaseScene`，`src/patterns/staircase.ts`）
   - [x] 存量 `buildQuadrantScene` 收口（`src/patterns/quadrant.ts`，`Scene` + `SceneNode` 卡进门禁，不碰 `swot` / `dnd-alignment` 既有描述符出口）
-  - [ ] `templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动；本期未动 templates 公共形态）
+  - [x] `templates/{sequence,layered,lifecycle}` Builder 收口（261224 收口，随下一版 npm 待发；详见 Phase 4）
   - [x] 插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入
+
+---
+
+## 六、Phase 4 记录（261224，`./patterns` L0 收口存量骨架）
+
+- [x] `buildSequenceScene`（`src/patterns/sequence.ts`）：泳道 / 消息 / 下标闭区间激活条 + `DiagramChrome` 页眉页脚，辅助 `sequenceLifelineStyle`，默认表 `SEQUENCE_DEFAULTS`；示例 `examples/gallery/sequence-builder.ts`。
+- [x] `buildLifecycleScene`（`src/patterns/lifecycle.ts`）：共享列空间 `bands` + `states` + `transitions` 走廊族路由，辅助 `lifecycleBandRuleStyle`，默认表 `LIFECYCLE_DEFAULTS`；图例仍归作者在 `plan.legendAnchor` 自绘；示例 `examples/gallery/lifecycle-builder.ts`。
+- [x] `buildLayeredScene`（`src/patterns/layered.ts`）：`layers` 行声明 + 节点/层框混合锚点跨层连线 + 端口三护栏，`LAYERED_SCENE_DEFAULTS`；`templates/layered.ts` 已改薄适配壳（默认与 `--dark` 导出 SVG 逐字节不变）；示例 `examples/gallery/layered-builder.ts`。
+- 兼容边界：`templates/sequence.ts`（`svginfo new` 按裸字符串替换拷单文件）与 `templates/lifecycle.ts`（skill-shots / 模板行数守卫）保持源文件不动，由 `sequence.test.ts` / `lifecycle.test.ts` 断言与 Builder 同输入 `scene` 及导出 SVG 逐字节一致、默认表数值一致。

@@ -103,7 +103,7 @@ export default scene;
 | 同心圆、飞轮(飞轮标注缺省 `labelLayout` 为 `'orbit'`) | `./patterns` 的 `buildConcentricScene` · `buildFlywheelScene` | `examples/gallery/concentric-rings.ts` · `flywheel.ts` |
 | 四象限(SWOT)、九宫格 | `./patterns` 的 `buildQuadrantScene` 或主入口 `quadrantShape` | `examples/gallery/quadrant-builder.ts` · `swot.ts` |
 | 具象插画 + 文字引出标注(冰山、天平、拼图、双翼等) | `./patterns` 的 `embedIllustration` · `buildIllustrationScene`, 配合 `assets/illustrations/` | `examples/gallery/illustration-*.ts` |
-| 时序泳道、分层架构、生命周期阶段带 | 模板 `templates/{sequence,layered,lifecycle}.ts`, 或用 `npx svginfo new <name>` 生成起手文件 | `templates/` 目录 |
+| 时序泳道、分层架构、生命周期阶段带 | `./patterns` 的 `buildSequenceScene` / `buildLayeredScene` / `buildLifecycleScene`, 或仓内模板 `templates/` 与 `npx svginfo new <name>` | `examples/gallery/sequence-builder.ts` · `layered-builder.ts` · `lifecycle-builder.ts` |
 | 图标说明卡、数值块、进度条、图标阵列 | 主入口 `iconShape` 等 + `./blocks` 的 `progressBlock` / `stackedBarBlock` / `pictogramShape` | `examples/gallery/ontology-icons.ts` · `examples/infograph/` |
 | 在 ECharts 等外部 SVG 上叠加标注 | 主入口 `embedAsset` + `scene.embeds` | `examples/gallery/embed-panel.ts` |
 
@@ -114,7 +114,7 @@ export default scene;
 | 入口 | 包含内容 | 依赖与限制 |
 |---|---|---|
 | `.` | 主入口: 几何原语、shapes / descriptor / serialize、7 tone × 3 variant 主题、`nodeFit` / `routeOrthogonal` / `routeCorridor` / `layoutPanels`、`audit` / `exportScene` / `tryExport`、`embedAsset`、SMIL / CSS 动效 descriptor | 可在浏览器运行; 不含 `node:fs`, 无第三方运行时依赖 |
-| `./patterns` | 场景 Builder 与插画组装: `buildPanelsScene` · `buildValueChainScene` · `buildTrapezoidScene` · `buildHouseScene` · `buildConcentricScene` · `buildFlywheelScene` · `buildStaircaseScene` · `buildQuadrantScene` · `embedIllustration` · `buildIllustrationScene` | 不从 `.` 导出 |
+| `./patterns` | 场景 Builder 与插画组装: 面板、价值链、梯形/神庙、同心圆/飞轮、阶梯、象限、时序、分层、生命周期的声明式 Builder, 以及 `embedIllustration` / `buildIllustrationScene` | 不从 `.` 导出 |
 | `./blocks` | 带数值语义的组合块: 进度条、堆叠条、图标阵列, 返回契约 `{ shape, bounds }` | 数值由调用方声明, 不从 `.` 导出 |
 | `./icons/lucide` | `iconAsset` / `findIcon` 从磁盘读取图标素材 | 需安装 optional 依赖 `lucide-static`; 唯一含 `node:fs` 的入口, 不从 `.` 导出 |
 | `./geometry` | 纯几何函数: 向量、圆角路径、几何谓词、端口、格子、行列与锚点摆放 | 不含形状 descriptor 与门禁审计 |

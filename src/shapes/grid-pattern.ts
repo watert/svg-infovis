@@ -69,12 +69,9 @@ export type GridProps = {
   origin?: Pt;
 };
 
-/**
- * 主题层能给的网格缺省 —— 去掉两位**作者决策**: `id`(同一张图铺多种网格才需要的区分)与
- * `origin`(一块网格铺在哪儿)。主题铺的是"整张画布那一层", 起点恒为画布原点。
- * 出口口径: `opts.grid` 的字段**逐个**盖在它上面, 所以主题给"底"、作者只写要改的那一两位。
- */
-export type GridDefaults = Omit<GridProps, 'id' | 'origin'>;
+// `GridDefaults` 真身已下沉到 `descriptor.ts`(与 `Theme.grid` 共读同一契约, 避免 theme → shapes 类型倒挂);
+// 这里保留同绑定 type 再导出, 旧路径消费方零改动。
+export type { GridDefaults } from '../descriptor.js';
 
 /** 缺省 pattern id —— 同页多图串台时唯一的抓手, 见 `GridProps.id` */
 export const GRID_ID = 'md-grid';

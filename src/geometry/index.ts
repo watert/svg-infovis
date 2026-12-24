@@ -12,3 +12,4 @@ export * from './box.js';
 export * from './grid.js';
 export * from './pack.js';
 export * from './place.js';
+export * from './measure.js';

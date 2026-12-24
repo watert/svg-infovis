@@ -23,6 +23,22 @@ import { portPoint, sideDir } from '../src/geometry/port';
 import { PIERCE_MIN as auditPierce, STUB_MIN as auditStub, THRESHOLDS as auditThresholds } from '../src/knives/audit';
 import { portPoint as routePortPoint, sideDir as routeSideDir } from '../src/knives/route';
 import { PIERCE_MIN, STUB_MIN, THRESHOLDS } from '../src/knives/thresholds';
+import {
+  ADVANCE_PER_UNIT_EM as barrelAdvance, measureText as barrelMeasureText, textUnits as barrelTextUnits,
+} from '../src/index';
+import {
+  ADVANCE_PER_UNIT_EM, LINE_HEIGHT_EM, ESTIMATE_SAFETY_FACTOR, measureText, textUnits,
+} from '../src/geometry/measure';
+import {
+  ADVANCE_PER_UNIT_EM as knifeAdvance, ESTIMATE_SAFETY_FACTOR as knifeSafety, LINE_HEIGHT_EM as knifeLineEm,
+  measureText as knifeMeasureText, textUnits as knifeTextUnits,
+} from '../src/knives/measure';
+import type { Scene as AuditScene, SceneGroup as AuditSceneGroup, SceneNode as AuditSceneNode } from '../src/knives/audit';
+import type { Scene, SceneGroup, SceneNode } from '../src/scene';
+import type { GridDefaults } from '../src/descriptor';
+import type { GridDefaults as GridDefaultsFromPattern } from '../src/shapes/grid-pattern';
+
+type TypeEqual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
 const ROOT = join(import.meta.dir, '..');
 
@@ -170,6 +186,50 @@ describe('docs/internals/layering.md · 准入门槛的机器判决', () => {
     expect(barrelPierce).toBe(PIERCE_MIN);
     expect(barrelStub).toBe(STUB_MIN);
     expect(barrelThresholds).toBe(THRESHOLDS);
+  });
+
+  it('① Scene 契约归位 scene.ts: audit 反读并再导出同一类型绑定, 不新增 audit → scene 运行时边', () => {
+    const sceneEq: TypeEqual<Scene, AuditScene> = true;
+    const groupEq: TypeEqual<SceneGroup, AuditSceneGroup> = true;
+    const nodeEq: TypeEqual<SceneNode, AuditSceneNode> = true;
+    expect(sceneEq && groupEq && nodeEq).toBe(true);
+
+    const sceneSrc = readFileSync(join(ROOT, 'src/scene.ts'), 'utf8');
+    for (const name of ['Scene', 'SceneNode', 'SceneGroup', 'SceneEdge', 'SceneLabel', 'SceneText', 'SceneOwner']) {
+      expect(sceneSrc, `src/scene.ts 应直接定义 ${name}`).toContain(`export type ${name} = {`);
+    }
+    const auditFile = 'src/knives/audit.ts';
+    const sceneImports = importsOf(join(ROOT, auditFile)).filter((i) => resolve(auditFile, i.spec) === 'src/scene.ts');
+    expect(sceneImports.length, 'audit 应从 scene.ts import type 契约').toBeGreaterThan(0);
+    expect(sceneImports.every((i) => i.typeOnly), 'audit 对 scene 的 import 必须全为纯类型, 否则与 scene → audit 的 groupLabelBox 值导入成环').toBe(true);
+  });
+
+  it('② measure 真身在 geometry/measure: 转发壳与主/geometry barrel 全部同一绑定, 且不越层依赖', () => {
+    expect(knifeMeasureText).toBe(measureText);
+    expect(barrelMeasureText).toBe(measureText);
+    expect(knifeTextUnits).toBe(textUnits);
+    expect(barrelTextUnits).toBe(textUnits);
+    expect(knifeAdvance).toBe(ADVANCE_PER_UNIT_EM);
+    expect(barrelAdvance).toBe(ADVANCE_PER_UNIT_EM);
+    expect(knifeLineEm).toBe(LINE_HEIGHT_EM);
+    expect(knifeSafety).toBe(ESTIMATE_SAFETY_FACTOR);
+
+    const shellSrc = readFileSync(join(ROOT, 'src/knives/measure.ts'), 'utf8');
+    expect(shellSrc).toContain("export * from '../geometry/measure.js';");
+    expect(shellSrc).not.toContain('export function measureText');
+    const geomImports = importsOf(join(ROOT, 'src/geometry/measure.ts')).map((i) => resolve('src/geometry/measure.ts', i.spec));
+    expect(geomImports.length).toBeGreaterThan(0);
+    for (const to of geomImports) expect(to?.startsWith('src/geometry/')).toBe(true);
+  });
+
+  it('③ GridDefaults 真身在 descriptor.ts: theme 不再依赖 shapes/, grid-pattern 再导出同一类型', () => {
+    const eq: TypeEqual<GridDefaults, GridDefaultsFromPattern> = true;
+    expect(eq).toBe(true);
+    const themeImps = importsOf(join(ROOT, 'src/theme.ts')).map((i) => resolve('src/theme.ts', i.spec));
+    expect(themeImps.some((to) => to?.startsWith('src/shapes/')), 'theme 不应再 import shapes/ 下任何模块(含纯类型)').toBe(false);
+    expect(themeImps).toContain('src/descriptor.ts');
+    const gpSrc = readFileSync(join(ROOT, 'src/shapes/grid-pattern.ts'), 'utf8');
+    expect(gpSrc).toContain("export type { GridDefaults } from '../descriptor.js';");
   });
 
   it('③ blocks/ 只组合 src/ 的刀(零第三方、零 node:、不走 barrel)', () => {

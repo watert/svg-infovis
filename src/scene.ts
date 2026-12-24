@@ -36,11 +36,332 @@
 // 废弃理由与"为何最后选了 `measure` 估宽"见 docs/blink-archive.md 与 docs/internals/architecture.md。
 // =====================================================================
 
-import { type Rect, codepointSort, rectBottom, rectRight, round1 } from './geometry/vec.js';
-import { type Diagnostic, type Scene, type SceneGroup, type SceneNode as AuditSceneNode, groupLabelBox } from './knives/audit.js';
+import { type Pt, type Rect, codepointSort, rectBottom, rectRight, round1 } from './geometry/vec.js';
+import { type Diagnostic, groupLabelBox } from './knives/audit.js';
 import { GROUP_FIT_PAD, type ClusterTier, declaredMemberIds, isDeclaredFrame, memberRef } from './knives/cluster.js';
+// Scene 协议字段引用的语义/素材/形状词表全部走纯 `import type`: 不为类型契约新增任何运行时模块边
+import type { Tone, Variant } from './theme.js';
+import type { NodeAlign, NodeShapeKind } from './shapes/node.js';
+import type { NodeIcon } from './shapes/icon.js';
+import type { SceneEmbed } from './shapes/embed.js';
+import type { GroupLabelPlacement } from './shapes/group.js';
 
 // --- 契约类型 ----------------------------------------------------------
+
+// Scene 协议核心类型(Scene / SceneNode / SceneGroup / SceneEdge / SceneLabel / SceneText / SceneOwner / FrameSource)
+// 真身定义在本文件(261224 由 `knives/audit.ts` 回迁): 渲染面、审计面与作者读的都是这同一份类型,
+// `knives/audit.ts` 只做 `import type` + `export type` 反读与再导出, 不再另立一份 Scene 契约。
+
+export type SceneNode = {
+  id: string;
+  rect: Rect;
+  /** 主标签(可含 `\n`: 逐行照画 —— 宽按最长行算、高按行数给, 三处同源) */
+  label?: string;
+  /**
+   * 次标签(小两号、更淡, 主标签行块下方, **同样支持 `\n`**)。**进 scene 才能被 `label_fit` 审到** ——
+   * 与 `texts` / `group.labelRect` 同一条教训: 看不见的东西没法审。
+   *
+   * ⚠ 盒高这一侧没有门禁(`label_fit` 只判宽): 盒一律走 `nodeFit` 反算, 别手写 rect。
+   */
+  sub?: string;
+  /** 主标签字号(缺省 13, 必须与 `nodeShape` 的缺省同源, 否则门禁量的是另一个盒子) */
+  fontSize?: number;
+  radius?: number;
+  /**
+   * 节点肤色 —— **语义位, 不是样式参数**(260918 进 scene)。
+   *
+   * 判据: 参照实现的设计是"组件 schema 里**零样式词汇**, 颜色由节点 `type` 推出";
+   * core 没有 `type`, **`tone` 就是那个语义位的替身**(类型 → 肤色), 所以它该跟几何一起进 scene
+   * —— 与"scene 自解释"一致。样式参数(字号 / 圆角 / 单点 fill·stroke)继续留在调用方的覆盖表。
+   *
+   * 为什么必须进 (`作者写了却不上屏` 同族第四次): 过去 `tone` 只能靠 `ExportOptions.nodeStyles`
+   * 逐 id 注入, 于是**作者在数据表里写的 tone 是死数据** —— archify 复刻实测两张 SVG 只有 7 个色值、
+   * 全是 slate 灰阶, 一处 emerald / amber / rose / violet / teal 都没有; 连带 `NOTES §7.1`
+   * "7 槽 tone 跟 archify type 一一对应"这个对齐点在产物层面是假的。
+   *
+   * 不进审计: 颜色不是几何事实(决策 14) —— 这里**不加任何门禁**, tone 只被渲染面读。
+   */
+  tone?: Tone;
+  /**
+   * 描边(`outline`, 缺省)还是实色底(`solid`)。**与 tone 同属那个语义位**:
+   * 主题约定里 `solid` 只用来表达强调, 而"这一格是强调"是作者的**语义声明**(参照实现里就是
+   * 另一种组件 type), 不是事后调色 —— 半个语义位留在覆盖表里, 只会让"哪一格该抢眼"重新变成
+   * 一处看不见的决策。所以它跟 `tone` 一起进 scene, 由作者在 scene 里点。
+   */
+  variant?: Variant;
+  /**
+   * 节点**形状**: `rect` 圆角矩形(缺省) / `diamond` 菱形(判定) / `cylinder` 圆柱(数据存储)。
+   * 与 `tone` / `variant` 同属那个**语义槽**(这一格在图上是什么角色) —— 三种形态的几何 bbox
+   * 恒等于 `rect`, 但"我是菱形"这件事推不出来, 只能由作者点。
+   *
+   * 为什么必须进 scene(260919, "作者写了却不上屏"同族第五次): 形状过去只能靠
+   * `ExportOptions.nodeStyles[id].shape` 进图, 于是复刻图那类"在数据表里声明形状"的写法里,
+   * 菱形 / 圆柱是**死数据** —— 与 `tone` 当年一模一样。覆盖表仍是逐 id 逃生口(优先级更高)。
+   * 不进审计: 形状是语义不是几何事实(决策 14), 这里不加门禁, 只被渲染面读。
+   */
+  shape?: NodeShapeKind;
+  /**
+   * 整节点淡化(0~1)。**语义槽**(260919): ghost 处理("这格已废弃")的一半, 与 `struck` 配套。
+   * 与 `tone` / `variant` 同族进 scene, 不进审计(不是几何事实), 只被渲染面读。
+   */
+  opacity?: number;
+  /**
+   * 废除叉(红 X 压盒)。**语义槽**(260919): "这格被废除"是图在说什么 —— 与 `tone` 同族,
+   * 进 scene 由出口统一渲染(裸装饰函数没有合法注入点: `sceneChildren` 是渲染面唯一映射)。
+   * 不进审计: 叉是装饰线, 故意压在节点身上, 净空门禁不该管它。
+   */
+  struck?: boolean;
+  /**
+   * **主标签的字重**(缺省 `NODE_TEXT_LAYOUT.weight` = 600 标题档)。
+   *
+   * 为什么进 scene: 「这一格是标题还是正文」是**语义**, 而它同时是一个**几何量** ——
+   * 400 与 600 的估算宽差 3%, 于是 `label_fit` 量宽、`nodeFit` / `cardFit` 算盒、`nodeShape`
+   * 画字三方必须读同一个数。作者不写 = 老行为(600), 既有 scene 一个字节不变。
+   */
+  weight?: number;
+  /**
+   * **标签的水平对齐**(缺省 `center` 居中; `start` = 左对齐)。**排版语义槽**, 与 `tone` 同族。
+   *
+   * 存在理由(260920 卡片): "Object Type: Airport / Object: JFK / Properties: ..." 这类
+   * 逐行说明块必须**左对齐**(居中会让每行的起点参差, 而说明文字是按行读的)。
+   * ⚠ 它**不是纯样式**: 左对齐时文字起点是 `rect.x + padX`, 而 `label_fit` 判的是
+   * "文字宽 > 盒宽 − 2 × 该档呼吸位" —— 两边的内边距必须是同一个数, 由出口按档位填
+   * (`ExportOptions.level` 只有出口知道, 几何层不预扣呼吸位)。
+   */
+  align?: NodeAlign;
+  /**
+   * **图标**(画在盒正上方的素材)。**语义槽**: "这一格是什么东西"的视觉替身 —— 与 `tone` 同族。
+   * 进 scene 的是解析好的原语表(`iconAsset(name)` 的产物), 于是**渲染路径不读盘**:
+   * 只要 scene 在, 换台机器 / 换运行时也出同一张图。
+   *
+   * 不进审计: 它是压在版式上的墨迹(同 `struck` 叉线 / 网格底纹那一档), 不是参与排版的对象。
+   * 想让图标与别的格子保持距离, 用 `cardFit` 反算的 `block` 留位 —— 那是作者决策。
+   * (这条缺口登记在 `ROADMAP.md`「后续方向」: 图标目前只进 `contentBounds`, 不进任何净空判据。)
+   */
+  icon?: NodeIcon;
+};
+/**
+ * 边。`tone` 是**语义槽**(这条边属于哪一族: 主干 / 可选步骤 / 异常回流), 与 `SceneNode.tone`
+ * 同一口径 —— 渲染面读 scene, `edgeStyles[id].tone` 是逐 id 逃生口(显式给了值才顶掉)。
+ * 取色槽(为什么落 outline 描边槽)见 `edgeShape`。
+ */
+export type SceneEdge = {
+  id: string;
+  points: Pt[];
+  from?: string;
+  to?: string;
+  label?: string;
+  tone?: Tone;
+  /**
+   * **纯视觉基准线豁免**(260920): 这条边不是"关系", 而是版式基准线(泳道线 / 坐标系轴线 /
+   * 扫描线那一类)—— 贯穿全图、撞上节点是它的常态, 用途就是当背景。
+   *
+   * 命名与语义都随 `SceneGroup.noCheck`(同一天落地, 同一套话语体系: tsconfig `noCheck` /
+   * eslint disable)—— **不是"别审我", 是"这一位不属于那条判据的适用面"**。
+   *
+   * **豁免面必须最小, 且要说清为什么**(照抄 group 那条纪律, 否则就成了"一开全关"的滑坡):
+   *   · 跳 **`edge_node_clearance`**(穿盒)—— 基准线被自己的装饰覆盖是常态而非事故
+   *     (活体: 序列图的激活条骑在泳道线上, 条是不透明填充, 那截"线在盒内"图上根本看不见)
+   *   · 其余**一律照旧**: 正交 / 折回 / 自重叠 / 端点贴盒 / 端口拥挤 / 共线重叠 —— 一条基准线
+   *     同样该正交、同样不该叠自己; 这些判据与"它是不是关系边"无关
+   *   · 可读性判定(`label_clearance` / `text_clearance` / `text_overlap`)**也不让步** ——
+   *     标签压着泳道线照样报(视觉分区不豁免可读性, 与 group 那条一字不差)
+   *
+   * ⚠ 豁免加在**边**上, 不加在装饰物(节点)上, 这是刻意的: 若改成"给激活条开豁免",
+   * 连带会放过"跨列消息横穿中间泳道的激活条"—— 那才是真事故(线横在色条上)。加在泳道线上,
+   * 恰好只豁免"泳道线穿过自己的装饰"这一点。
+   */
+  noCheck?: boolean;
+  /**
+   * **悬空端点豁免**(261205): 这条边的某一端(或两端)**刻意**不落在任何东西上 ——
+   * 引线 / 装饰引导线 / 指向画布外的指示线那一类。
+   *
+   * 命名与值域都随 anatomy 的 `data-free`(它认 `""` / `"both"` / `"start"` / `"end"`),
+   * 语义与 `noCheck` 同一套话语体系: **不是"别审我", 是"这一位不属于那条判据的适用面"**。
+   * 区别在于粒度 —— `noCheck` 豁免整条边(基准线穿过节点是它的常态), `free` 只豁免**端点**这一件事,
+   * 边的正交 / 折回 / 重叠照旧全审。
+   *
+   * ⚠ 豁免面必须最小: 只跳 `loose_end` 这一条, 其余判据一字不让。写 `true` / `'both'` 之前先问
+   * 一句"这条线的两头真的都该悬在空气里吗" —— 多数真事故(箭头指过来没有落点)看起来就像这样。
+   */
+  free?: true | 'start' | 'end' | 'both';
+};
+/**
+ * 标签 = **几何 + 文字**。两个字段各有分工:
+ * · `at`/`width`/`height`: 审计用的检测矩形(同时也是上屏遮罩片的矩形 —— 同一份数字, 不许各算一遍)
+ * · `text`: 要画的文字。**缺省不上屏** —— 只给位置的 label 是"占位"(几何上存在、图上没有),
+ *   数量统计在 `metrics.phantom_labels` 里; 不要让它静默地只活在审计里
+ */
+export type SceneLabel = {
+  id: string; at: Pt; width: number; height: number; ownerEdge?: string; text?: string; fontSize?: number;
+  /**
+   * **绕 `at` 旋转的角度**(度, 屏幕顺时针为正; 缺省 0 = 不旋转)。
+   *
+   * 存在理由(260920 ontology 图): 边标签沿着**自己的那条线**排 —— 竖线旁的 "Flown By" 得竖着读,
+   * 斜线旁的 "Hub For" 得斜着读。这是"这段文字属于哪条边"的排版表达, 不是装饰。
+   *
+   * 口径(审计与渲染共用 `labelRect`): 检测矩形取**旋转后矩形的轴对齐包围盒**
+   * (`w|cos| + h|sin|` × `w|sin| + h|cos|`, 中心仍是 `at`)。90° 的整数倍下它是**精确**的
+   * (宽高互换); 其它角度下它是**保守**的(比真墨迹大, 门禁宁可多报不放过)。
+   * 这条必须写在这里: 门禁只认轴对齐矩形, 若还拿未旋转的 w×h 去量, 一条 45° 的标签
+   * 会以"很窄"的身份通过所有净空判定 —— 而它斜着占的位置是两倍大。
+   */
+  rotate?: number;
+  /**
+   * 标签**肤色**(语义槽, 与 `SceneNode.tone` / `SceneEdge.tone` 同一口径): 这块标签属于哪一族,
+   * 字色就跟着哪一族走 —— 出口取 `tones[tone].text`(**文字槽**, 不是边线用的 border 槽:
+   * 线是描边、字是填充, 各吃各槽; 浅色系的 border 当字色看不清)。
+   *
+   * 缺省不写 = 中立标签, 字色回落 `theme.label`。它由 `edgeLabel()` **构建期烘进来**
+   * (边有 tone 则标签继承), 渲染期不回头去 join `scene.edges`。
+   */
+  tone?: Tone;
+  /** 遮罩底色的**显式覆盖**(缺省不写 ⇒ 出口用 `theme.canvas`, 遮罩与画布同色即隐形) */
+  bg?: string;
+  /** 文字色的**显式覆盖**(优先级高于 `tone`, 缺省不写 ⇒ 出口按 `tone` → `theme.label` 取值) */
+  color?: string;
+};
+/**
+ * 自由文本块(旁注 / 组框说明这类**不属于任何节点标签**的说明文字)。
+ * `rect` 是文本**实际占据的包围盒**(渲染就居中于它, 不另算位置) —— core 不猜文本尺寸;
+ * 宽度走 `measureText` 估算或量框实测。`anchor` 只管水平对齐(垂直一律居中):
+ * 左对齐(`start`)的包围盒左端就是文字左端。`text` 缺省不上屏, 计入 `metrics.phantom_texts`。
+ */
+export type SceneText = {
+  id: string; rect: Rect; text?: string; fontSize?: number;
+  anchor?: 'start' | 'middle' | 'end';
+  /**
+   * 字重(缺省 400)。**排版语义**(260919): "这是标题/这是警示注" —— 与 `fontSize` 同族,
+   * 进 scene; 度量(`measureText`)与渲染必须同源, 否则 label_fit 量的是另一个宽度的字。
+   */
+  weight?: number;
+  /** 文字色(缺省 `theme.label`)。同族语义: 红字警示注 / 强调标题这类"这段话什么角色" */
+  color?: string;
+  /**
+   * **归属位**(260923): 这段自由文本在图上**属于谁**。
+   *
+   * 与 `SceneLabel.ownerEdge` 完全对位 —— owner 只做两件事: **声明归属** + **收窄豁免面**;
+   * **不做落位**(位置仍由构建期算好写进 `rect`, 这是"决策在作者的数据里"那条边界)。
+   * 不做自动落位 / 不做 owner 继承: 要动位置就动 `rect`。
+   *
+   * 唯一豁免面: `text_clearance` 里**命中 owner 的那一条边**(组 / 节点不豁免任何东西 ——
+   * 压在它们的框线上算不算事故还没定, 别提前给空位)。压在节点盒上照旧报 `text_overlap`。
+   *
+   * ⚠ 引用必须真实存在: 幽灵归属(deleted 的边还留着 owner)会让豁免静静失效 ——
+   * 由 `owner_ref` 门禁拦下(它就是这么一条: 结构校验, error 级, 拦出口)。
+   */
+  owner?: SceneOwner;
+};
+/** `SceneText.owner` 的取值 —— 指向本 scene 里的一个对象(引用, 不是内联几何) */
+export type SceneOwner = { kind: 'node' | 'edge' | 'group'; id: string };
+
+/** 框的来源: `'members'`(缺省, 派生量) / `'declared'`(作者声明的 frame) */
+export type FrameSource = 'members' | 'declared';
+
+export type SceneGroup = {
+  id: string; rect: Rect; label?: string;
+  /**
+   * 标签的包围盒。**有它才有净空保护** —— 只给 label 字符串时 audit 算不出它在哪,
+   * 于是就看不到它(组框标题就是这么漏的)。
+   *
+   * 两种给法(缺省行为与过去一字不差):
+   * · **不声明** `labelPlacement` / `labelInset` → 这里就是作者手写的值(`groupLabelRect()` 生成, 别手估)
+   * · **声明了**归属位 → 本字段由 core 从同一个 `labelAnchor` 派生(`groupLabelBox`), 手写值不占优
+   */
+  labelRect?: Rect;
+  /**
+   * 框的来源声明 —— 「框由作者定」是**第三种表达**, 与 `contains`(成员声明) / `clusterTier`(语义档)并列:
+   * · 不写 / `'members'`: 框是**派生量** —— `deriveGroupRect` / `fitGroupFrames` 按成员并集 + pad 重算
+   * · `'declared'`: 框是**作者声明的 frame**(泳道横铺全宽 / region 到 x = N 为止), `rect` 就是框本身,
+   *   派生一律跳过 —— 作者给的值不许被成员并集覆盖
+   *
+   * **为什么只声明来源、不再给一个 Rect**: 框的位置本就只该有一份(`rect`), 这里声明的是"这份 rect
+   * 谁说了算" —— 与 `SceneNode.bounds_source` 同一手法。再给第二个 Rect 就是第二个几何真相,
+   * 而"同一个东西算两遍"正是本仓最贵的那类事故(NaN 静默丢元素 / fit 与审计不同源 / 组框标签双源)。
+   *
+   * **为什么必须有这一位**: archify 复刻实测量出 15 条 `cluster_border_clearance`, 其中 12 条是
+   * 节点距泳道框线**恰好 18px** —— 那不是作者摆错, 而是**成员派生框的几何必然**(成员并集 + pad
+   * 派出来的框, 成员必然贴框线)。archify 的泳道是**横跨画布的一等公民**, 成员的并集从来不是它。
+   * 这里缺的不是阈值, 是表达。
+   */
+  frame?: FrameSource;
+  /** 组框标签字号(缺省 11, 见 `shapes/group` 的 `GROUP_DEFAULTS`)。进 scene 才谈得上同源: 渲染与审计的标签盒都要用它 */
+  fontSize?: number;
+  /**
+   * 组框肤色(语义位, 与 `SceneNode.tone` 同一口径; `groupShape` 本就吃这个参数)。
+   * 组框的"哪一层/哪一类区域"同样是类型语义 —— 不写就走主题中性组框槽(`groupStroke` / `groupText`),
+   * 显式给了才取 `tones[tone]`(issue 4 P0-1); **不再**默认落 slate 族。
+   */
+  tone?: Tone;
+  /**
+   * 组框标签的**归属位**: `inner`(缺省, 框内左上; Archify 观感) / `outer`(框上方外侧, 组内被折线占满时用)。
+   * 声明了它(或 `labelInset`)之后, `labelRect` 由 core 用 `groupLabelRect` **派生** —— 作者只写一次
+   * placement, 审计(`textBlocks` 读到的那份矩形)与渲染(`groupShape` 按同一 placement 落位)从此同源。
+   *
+   * **为什么这条字段是结构修**(同族第四次): 过去 `labelPlacement` 只有 `groupShape` 认, `SceneGroup`
+   * 上没有它 —— 作者只能自己调 `groupLabelRect({ labelPlacement: 'outer' })` 手算 `labelRect` 塞进 scene
+   * (审计面), 而渲染走 `groupShape` 的缺省 `inner`(渲染面), 出口从不读 `labelRect`。结果: 审计在为
+   * **没画出来的那个框**判定, 真画出来的那个框没人审(复刻图实测 `text_overlap` ×2 + `text_clearance` ×1
+   * 全是幽灵)。判据见决策 16: **渲染面必须是 scene 的满射**。
+   */
+  labelPlacement?: GroupLabelPlacement;
+  /** 标签位移(相对框左上角); 与 `groupShape` 的 `labelInset` 同一语义、同一缺省(inner `[14,18]` / outer `[0,-12]`)。同样触发 labelRect 派生 */
+  labelInset?: [number, number];
+  /**
+   * **成员声明**(membership 声明制, 260918): 这个框装了谁 —— 节点 id 或**子框 id** 都行
+   * (「子框整个跑到父框外」就是靠后者抓到的)。
+   *
+   * 两种写法语义**不同**, 别混:
+   * · `contains: [...]` —— 作者声明。audit 拿它跟几何对账(成员在不在框里 / 框交不交叉),
+   *   `density` 的度量也以它为准
+   * · 不写 —— 没有声明。四条组自洽门禁**一概不管**(没有声明就没有"声明与几何的矛盾"可谈);
+   *   `density` 的启发式回落"几何包含反推", 差集由 `metrics.undeclared_groups` 暴露
+   *
+   * 归属是**决策**, 权威在 HTML; 这里声明只是把它带进场景好让门禁审得到。
+   */
+  contains?: string[];
+  /**
+   * 纯视觉分区豁免(260920, 命名随 tsconfig `noCheck` / eslint disable 的话语体系):
+   * band / region 这类**纯版式框** —— archify 的 phase 分隔带是活体案例 —— 框线被泳道线
+   * 横穿是它的常态, 而「框 = 这些属于一伙」的语义判读对它不成立。置位后:
+   *   · 四条组自洽门禁**整体跳过**(它不进 cluster 度量, `undeclared_groups` 也不计)
+   *   · density 启发式不管它(空框走廊 / 混组层都是对"分组"说的话)
+   *   · `text_overlap` 里它的框线**不再是文本的障碍**(标签压 band 边线是合法构图)
+   * 仍然生效的: `single_svg`(它也在画布内) 与它**标签**的 `text_clearance`(文字压线照样报 ——
+   * 视觉分区不豁免可读性)。**别写 `contains`**: 声明了成员却不审, 差集不可见, 违反纪律 8。
+   */
+  noCheck?: boolean;
+};
+export type Scene = {
+  width: number; height: number;
+  nodes: SceneNode[];
+  edges: SceneEdge[];
+  labels?: SceneLabel[];
+  groups?: SceneGroup[];
+  /**
+   * 旁注类自由文本。**过去它们不进 scene, 于是 audit 物理上看不见** ——
+   * 260917 实测: 架构图的折线从组框标题身上穿过去, 全部门禁照样 pass。
+   * 看不到的东西没法审, 所以文本块必须先成为 scene 的第一类元素。
+   */
+  texts?: SceneText[];
+  /**
+   * **外部素材**(260920): 整幅别人画的画 —— echarts 出的图表这种"这一格的数据"。
+   * 与 `SceneNode.icon` 同族(一次"素材上屏"的声明), 素材在构建期已由 `embedAsset()` 收拾干净,
+   * 渲染路径不读盘不解析 SVG。
+   *
+   * **明确不加任何门禁**: 素材是压在版式上的墨迹(同图标 / 网格底纹 / `struck` 叉线那一档),
+   * 不是参与排版的对象。它只进 `contentBounds`(auto-fit 不裁素材)与 `single_svg`(画布装不下
+   * 照样是事实 —— 那一档本来就在逐集合枚举, 见 `checkSingleCanvas`)。
+   * "边 / 标签压在图表上"这条缺口登记在 `ROADMAP.md`「后续方向」, 要收口得先按纪律 9 举证 + 纪律 11 给旋钮。
+   */
+  embeds?: SceneEmbed[];
+  /**
+   * 组语义档(默认 `'set'`)。**显式选**: `set` = 平铺集合(允许共享成员 / 正交 scope 交叉),
+   * `tree` = opt-in 的层级 ownership(额外启用 `cluster_nesting_contradiction`)。
+   * `audit` 的选项可临时覆盖它。
+   */
+  clusterTier?: ClusterTier;
+};
 
 /**
  * bounds 的来源。三层含义必须分开: **谁写的** / **能不能被重测覆盖** / **能不能进交付图**。
@@ -70,15 +391,11 @@ export type StaleReason =
   | 'counter-degraded';
 
 /**
- * scene 节点 = audit 的节点形状 + `bounds_source`。
+ * 缓存层节点 = 本文件核心协议 `SceneNode` + 可选 `bounds_source`。
  * 只加这一个可选字段是为了让 `SceneDoc` 仍能原样喂 `audit` / `exportScene`(见 test 的结构兼容用例)
- * —— 缓存戳与来源只属于"缓存"这层, 不进 audit 的几何契约。
- *
- * 反过来的方向也成立: 几何与**语义**(如 `tone` / `variant` / `shape`, 见 `audit.ts` 的 `SceneNode`)
- * 是同一份 scene 契约, 所以加在 audit 侧 —— 渲染面与审计面读的必须是**同一个类型**,
- * 否则又会长出"两边各记一份"的老病。边侧同理(`SceneEdge.tone`)。
+ * —— 缓存戳与来源只属于"缓存"这层, 不进核心几何契约; `knives/audit.ts` 的 `SceneNode` 保持无缓存戳形态。
  */
-export type SceneNode = AuditSceneNode & { bounds_source?: BoundsSource };
+export type CachedSceneNode = SceneNode & { bounds_source?: BoundsSource };
 
 /**
  * 缓存有效期: 一条单调时间线(双计数器) + 一对源指纹。
@@ -95,11 +412,11 @@ export type SceneStamp = {
   scene_hash?: string;
 };
 
-/** HTML 下游的几何缓存文档: 与 audit 的 `Scene` 结构兼容, 多出 stamp 与逐节点来源 */
-export type SceneDoc = Omit<Scene, 'nodes'> & SceneStamp & { nodes: SceneNode[] };
+/** HTML 下游的几何缓存文档: 与核心 `Scene` 结构兼容, 多出 stamp 与逐节点来源 */
+export type SceneDoc = Omit<Scene, 'nodes'> & SceneStamp & { nodes: CachedSceneNode[] };
 
 /** `createScene` 的入参: 几何 + 可选缓存戳(传回一份已有 SceneDoc 不会把版本号清零) */
-export type SceneInput = Omit<Scene, 'nodes'> & Partial<SceneStamp> & { nodes: SceneNode[] };
+export type SceneInput = Omit<Scene, 'nodes'> & Partial<SceneStamp> & { nodes: CachedSceneNode[] };
 
 export type CreateSceneOptions = {
   /** 从磁盘恢复缓存时的初始修订号; 缺省沿用入参自带的(没有则 0) */
@@ -453,7 +770,7 @@ export function applyBounds(
   const force = opts.force ?? false;
   const warnings: Diagnostic[] = [];
   const applied: string[] = [];
-  const replaced = new Map<number, SceneNode>();
+  const replaced = new Map<number, CachedSceneNode>();
 
   // 同一次调用里同一个 id 出现多次: 后写覆盖前写(按 patch 顺序最后一次生效)
   const lastPatch = new Map<string, { patch: BoundsPatch; index: number }>();
@@ -489,14 +806,14 @@ export function applyBounds(
 }
 
 /** 来源缺省: 沿用节点原有来源(缺失按 estimate); 仅当 force 从 manual 手里抢过控制权时取 layout */
-function resolveSource(patch: BoundsPatch, node: SceneNode): BoundsSource {
+function resolveSource(patch: BoundsPatch, node: CachedSceneNode): BoundsSource {
   if (patch.source) return patch.source;
   if (node.bounds_source === 'manual') return 'layout';
   return node.bounds_source ?? 'estimate';
 }
 
 /** 手改值被保护: 这条 warning 的修法就是"要么什么都别做, 要么显式 force" */
-function manualBoundsProtected(node: SceneNode): Diagnostic {
+function manualBoundsProtected(node: CachedSceneNode): Diagnostic {
   return {
     code: 'manual_bounds_protected',
     severity: 'warning',

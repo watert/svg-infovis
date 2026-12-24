@@ -12,9 +12,7 @@
 //     回退 `border`(旧主题对象缺 edge 仍可用, L0+ 可选字段向后兼容)
 // =====================================================================
 
-import { type Descriptor, rect } from './descriptor.js';
-// 主题层网格缺省的**形状**来自 grid-pattern 的零件(纯类型导入: 它不认识主题, 运行时无环)
-import type { GridDefaults } from './shapes/grid-pattern.js';
+import { type Descriptor, type GridDefaults, rect } from './descriptor.js';
 
 export type Tone = 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' | 'violet' | 'teal';
 export type Mode = 'light' | 'dark' | 'paper';
