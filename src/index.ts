@@ -56,6 +56,9 @@ export * from './shapes/embed.js';
 export * from './shapes/grid-pattern.js';
 export * from './knives/measure.js';
 export * from './knives/fit.js';
+// 多栏卡片墙布局器(issue 2 P1-4): 声明式栏/面板/行卡片 → 盒/框/列宽/行高/走廊读数。
+// 只排盒与框, 不猜边(边路由仍走 routeOrthogonal 的显式 via); 宽度超预算返回结构化诊断
+export * from './knives/panels.js';
 export * from './knives/route.js';
 // 盒查询: 面 / 锚 / 内缩 / 并集 / 摆放。面上的点在 `geometry/port`(route 再导出同一绑定),
 // 本文件不经 route。`port` 不单独 `export *`, 见文件头。

@@ -96,6 +96,7 @@
 | `sequence-archify-style` | `../templates/sequence-archify-style.ts` | 模板 + 后处理能到什么程度: paper + mono + 语义分色 + phase 带 + 激活条 |
 | `layered-demo` | `../templates/layered.ts` | 模板层示范: 层框 + 整层锚点的跨层注入 → 15 节点装配链路排成三段分层图 |
 | `lifecycle-demo` | `../templates/lifecycle.ts` | 模板层示范: 三段带 × 10 状态 + 分岔 / 合流 / 回流, 图例由调用方经 `decorate` 补 |
+| `panels-demo` | `../templates/panels.ts` | 模板层示范: 多栏卡片墙 —— 声明式栏 / 面板 / 行卡片经 core `layoutPanels` 算盒 + 面板 `frame: declared` + 跨栏边显式 `via` 走廊(虚构主题, 布局器不自动路由) |
 
 ## 三个常跑的命令
 

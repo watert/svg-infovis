@@ -43,6 +43,7 @@
 | `sequence.ts` | 序列 / 泳道(带 lifeline 的有序消息) | `buildSequence(spec)` → scene / `emitSequence(spec)` → 产物 | `SEQ_DEFAULTS` |
 | `layered.ts` | 分层带(带框图: 每层的层距由一维账本解出来) | `buildLayered(spec)` → scene / `emitLayered(spec)` → 产物 | `LAYERED_DEFAULTS` |
 | `lifecycle.ts` | 状态机 / 阶段带(共享列空间: 段带跨度 + 带间走廊 + 回边) | `buildLifecycle(spec)` → scene / `emitLifecycle(spec)` → 产物 | `LIFECYCLE_DEFAULTS` |
+| `panels.ts` | 多栏卡片墙(双栏 / 多栏面板 × 栏 × 行卡片; 布局核心在 core `layoutPanels`) | `layoutPanels(spec)` → `{ ok, plan }`(core 刀)/ 示例直跑 `bun run templates/panels.ts` | `PANELS_DEFAULTS`(`src/knives/panels.ts`) |
 
 ### `sequence.ts` · 契约
 
@@ -219,6 +220,57 @@ bun run templates/lifecycle.ts --out=/tmp/life.svg [--dark]
 **两处 core 缺口(未动, 记账)**: ① 没有"层内自动换行"政策(`nodeFit` 按行数给高, 单行更长只能推宽、
 推不动带间距离) ② `assignLanes` 本模板未用(走廊错开现由模板自己的 `laneStep` 排; 它在模板层的第一个
 消费者是 `layered.ts` 260922)。详见文末「已知 core 缺口」。
+
+### `panels.ts` · 契约
+
+> 这一套的**布局数学住在 core**(`src/knives/panels.ts`, 子路径 `@watert/svg-infovis/knives/panels`), 不在
+> 模板层 —— 栏宽 / 行高 / 面板框 / 走廊都是"一处事实一处"的通用推导, 作者不套模板也能直接调; `templates/panels.ts`
+> 是可跑示例(多栏卡片墙的起手写法 + 显式连线 + 出口), 复用 `scripts/runner.ts` 与 `isMainModule` 惯例。
+
+```ts
+const r = layoutPanels({
+  maxWidth: 900,                                           // 根宽预算(必填): 自然总宽 > 它 → ok:false 诊断
+  panels: [{
+    id: 'left', label: '一、到店与备料', frame: 'declared',   // declared: 自动预留标题带 + BORDER_CLEARANCE
+    columns: [{ id: 'c0' }, { id: 'c1', width: 120 }],     // 栏宽: 声明值是**下限**, 缺省自适应 = 该栏卡 max
+    rows: [{ id: 'r0', cards: [
+      { id: 'beans', col: 'c0', label: '**生豆到店**', sub: '周一下午 · 两袋' },  // 卡在哪栏是作者决策
+    ] }],
+  }],
+  level: 'showcase',                                       // 审计档位(决定 nodeFit 的内边距档)
+  // 旋钮(全有缺省, 见 PANELS_DEFAULTS): margin / panelPad / panelGap / colGap / rowGap / minCardW / minCardH
+});
+if (!r.ok) throw new Error(r.diagnostics[0].message);      // 点名最宽卡 / 面板 / 栏 + 超出 px, 不截断
+r.plan.cards['beans'];                                     // 每张卡的 rect
+r.plan.frames['left'];                                     // 每个面板的 frame rect(可直接进 SceneGroup)
+r.plan.columns; r.plan.rows; r.plan.corridors;            // 列宽 / 行高 / 走廊坐标读数(panel / column / row)
+```
+
+**决策(调用方给全)**: 面板序 / 栏序 / 行序 / 卡落在哪一栏 / 谁连谁 / 每条边从哪个面出 / 中段走廊怎么走
+(`via` 由作者从 `plan.corridors` 读坐标显式给) · 语义槽(`tone` `variant`) ·
+**骨架(布局器该算)**: 卡片盒 = max(`minW/minH`, `nodeFit`) · 列宽 = 该栏 max(声明宽, 卡盒) ·
+行高 = 该行 max(盒高)(同行统一高) · 面板 `frame:'declared'` 顶距 = `groupLabelRect` 底边 + `BORDER_CLEARANCE`
+(侧/底内距同样不低于 `BORDER_CLEARANCE`) · 多面板底对齐(同 top y、frame 高取 max) · 走廊读数 ·
+**不猜意图**: 不自动加边 / 不自动选端口 / 不自动换行 / 不猜方向; `frame` 只在作者写 `'declared'` 时才预留标题带。
+
+命令行(内置示例直跑, 当冒烟用):
+
+```bash
+bun run templates/panels.ts --out=/tmp/panels.svg [--dark]
+```
+
+内置示例 = 虚构主题(社区面包房的周末出炉链): 左 3 栏 × 3 行备料 + 右 2 栏 × 3 行取货回流, 11 条边全部作者显式
+声明(1 条跨栏边走 `plan.corridors` 读出的面板走廊中轴)。**门禁口径**: showcase 档 **0 error**; 剩 **3 条
+`mixed_cluster_row`** warning(双面板并排跨同样三层, 与 `infographic-panels` 的同名白名单同族), 白名单写死在
+`test/panels-layout.test.ts`, 多出一条新警示就红。
+
+**四条实测纪律**(从 `examples/gallery/infographic-panels.ts` 抽出来, 改这个文件前先读):
+
+1. **盒尺寸 max(下限, nodeFit); 列宽 / 行高取 max** —— 逐格用 fit、列宽写死, 右缘必然参差。布局器已守住;
+   `minW/minH` 只是下限, 不是最终尺寸。
+2. **端口给比例 `t`, 绝不给绝对 `at`** —— 盒高被 `nodeFit` 顶开时 `at` 会落到盒外(引擎 clamp 后吐出残折, 门禁不报)。
+3. **面板 `frame: 'declared'`** —— 不声明就被 `fitGroupFrames` 按成员并集反推, 作者定的版式当场作废。
+4. **两条边从同一张面出发**: 错开面或显式 `via`, 否则引擎把两段画在同一根竖线上(实测 12px 共线重叠 → `edge_overlap`)。
 
 ## 什么时候该新写一个模板
 
