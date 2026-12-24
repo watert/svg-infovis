@@ -3,8 +3,8 @@
 > 画图先读这一页 —— 起手代码、缺省值、选型、交付验收都在这。**但它不是全部**: 开局只读 `SKILL.md` 顶部「起手最小阅读包」里对应图型的 1–2 份, 下面的 refs 地图是**碰到才查**的索引(禁止开局通读 pitfalls / diagnostics / examples)。
 > 图型骨架 [`refs/recipes.md`](./refs/recipes.md) · 三层入口与 `Scene` 契约 [`refs/contract.md`](./refs/contract.md) · 门禁码全表 [`refs/diagnostics.md`](./refs/diagnostics.md) · **踩过的坑 [`refs/pitfalls.md`](./refs/pitfalls.md)** · **样式字段与签名 [`refs/styling.md`](./refs/styling.md)** · **摆位机械 [`refs/layout.md`](./refs/layout.md)** · **要动才读 [`refs/motion.md`](./refs/motion.md)** · 真图在 [`examples/`](./examples/README.md)
 > `src/` 是给改内核的人读的 —— **出图时**翻它只会多一份会漂的副本; **改内核时**它才是唯一权威。
-> 函数与子路径一览在 `README.md`(逐条 `docs/api-index.md`, 仓内), 何时用 / 改内核的纪律在 `SKILL.md`。
-> ⚠ 本文里出现的 `templates/…` `examples/…` `test/…` 这类路径: 只有 **`templates/` 随 npm 包发**(能读, 但没有包名子路径 —— 起手走 `svginfo new <name>`), `examples/` 与 `test/` **只在 clone 的本仓里存在**。你现在是哪一档、能跑哪条命令, 见 `SKILL.md` 的「三条路」表。
+> 函数与公共入口地图在 `README.md`(6 个硬边界入口; 函数级索引 `docs/api-index.md`, 仓内), 何时用 / 改内核的纪律在 `SKILL.md`。
+> ⚠ 本文里出现的 `templates/…` `examples/…` `test/…` 这类路径: 只有 **`templates/` 随 npm 包发**(能读, 但没有包名入口 —— 起手走 `svginfo new <name>`), `examples/` 与 `test/` **只在 clone 的本仓里存在**。你现在是哪一档、能跑哪条命令, 见 `SKILL.md` 的「三条路」表。
 
 ## 30 秒起手
 
@@ -45,7 +45,7 @@ bun run d.ts                                                   # → /tmp/d.svg
 ## 仓外单文件场景: 最小导出骨架
 
 场景文件放在**没有 `node_modules` 的任意目录**也能交给 `svginfo` 跑 —— CLI 自动把裸包名
-`@watert/svg-infovis` 及其 `exports` 子路径(如 `@watert/svg-infovis/knives/fit`)解析到本包,
+`@watert/svg-infovis` 及其 `exports` 的 6 个公共入口(如 `./blocks` / `./geometry` / `./icons/lucide`)解析到本包,
 不必手写 `isMainModule` / `ExportBlockedError` 捕获:
 
 ```ts
@@ -83,7 +83,7 @@ svginfo inspect my-scene.ts --showcase --metrics  # 读数板(不出图); --fit 
 | 你要讲的是 | 用哪种图型 | 关系怎么画 |
 |---|---|---|
 | 分层 / 泳道里的归属 | 三层带(分组框) —— **分层带 ✅ 有骨架, 别手写: `templates/layered.ts`** | 框 = 归属 |
-| **并排几栏的卡片墙 / 架构总览(多栏 × 行卡片)** | **多栏卡片墙 —— 布局走 core `layoutPanels`(`@watert/svg-infovis/knives/panels`), 可跑示例 `templates/panels.ts`; 契约见 `refs/layout.md`** | **边仍由作者显式: 面板内走 `routeOrthogonal`, 跨栏多条边走 core `routeCorridor`(`@watert/svg-infovis/knives/corridor`; 显式声明边 + 目标 corridor → lane / 端口 t / 标签落位; 配方见 `refs/recipes.md` §15)** |
+| **并排几栏的卡片墙 / 架构总览(多栏 × 行卡片)** | **多栏卡片墙 —— 布局走 core `layoutPanels`(`@watert/svg-infovis` 根入口导出), 可跑示例 `templates/panels.ts`; 契约见 `refs/layout.md`** | **边仍由作者显式: 面板内走 `routeOrthogonal`, 跨栏多条边走 core `routeCorridor`(同样从 `@watert/svg-infovis` 根入口导出; 显式声明边 + 目标 corridor → lane / 端口 t / 标签落位; 配方见 `refs/recipes.md` §15)** |
 | 版本演进 / 事件序列 | 时间线(单列同轴, 盒居中对齐) —— 若这条链带**段落 / 岔路 / 回流**, 那是阶段带: ✅ 有骨架, 别手写 `templates/lifecycle.ts` | 边 = 下一步 |
 | 模块依赖 / 调用关系 | 依赖图(hub 居中 + 叶在外圈) | 边 = 调用 |
 | 一源多目标 | fan-out(**先选画法**: 共享端点为**默认** —— 端口无语义就什么都不写; 端口有语义才 `assignLanes`, 骨架见 `refs/recipes.md` §4) | 边 = 分叉(共享端点长出主干 + 总线) |
@@ -153,7 +153,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 
 两处素材都**不进净空门禁**, 也不是库本体的依赖 —— 它们是"作者脚本跑一次、把结果写进 scene 的纯数据"(产物里不含任何外部素材):
 
-- **图标**: 来自 optional 依赖 `lucide-static`(ISC; kebab-case 名, lazy 单图标读盘, 不 vendoring 进仓; **只有 `./icons/lucide` 与 CLI 的 `icons` 档读它, 不装也能用库本体**)。取素材走 `iconAsset('plane')`(⚠ 从 `.../icons/lucide` 引, 它不在 barrel); 按概念找名 `findIcon('airplane')`(读包内 `tags.json`)。
+- **图标**: 来自 optional 依赖 `lucide-static`(ISC; kebab-case 名, lazy 单图标读盘, 不 vendoring 进仓; **只有 `./icons/lucide` 入口与 CLI 的 `icons` 档读它, 不装也能用库本体**)。取素材走 `iconAsset('plane')`(⚠ 从 `@watert/svg-infovis/icons/lucide` 引, 它不在 barrel); 按概念找名 `findIcon('airplane')`(读包内 `tags.json`)。
 - **图表底板**: `assets/embeds/echarts-{bar,line,pie,scatter}.svg` 四张现成素材, 喂 `embedAsset` 进 `scene.embeds`(版式与坑见 `refs/recipes.md` §12; 来源与许可见 `assets/embeds/LICENSE-APACHE-2`)。
 
 ## 坐标纪律(`fit` 会平移, 不会缩放)
@@ -181,7 +181,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 **没有自动换行**(core 不猜意图), 也不会替你断句。作者按**目标列宽**插 `\n`, 宽度用现有能力反算:
 
 - 目标列宽定了 → 用 `measureText(整行)` / `nodeFit` 逐行试, 超了就自己在合适的位置换行;**不要**手数"一行几个字"
-- 要一次折行 / 算预算 → `wrapToWidth({ text, maxWidth, fontSize, weight })`(显式 opt-in 构建期辅助, 不改渲染与门禁): 与 `measureText` 同一口径, 返回 `lines`(join `\n` 直接喂 `nodeFit`)、逐行 `lineInfo[].width` / `slack`(负 = 溢出)、`overflow` / `overflowBy` / `overflowLines`。中文逐字断、英文不拆词、`**粗**` 等标记段整段不拆; 超长不可断词不截不丢, 单独成行并报 `overflow`。`fitCardText({ text, maxWidth, level })` 是卡片封装: `maxWidth` 是**盒宽预算**(内宽 = 预算 − 2×`padding`), 折行 + 建议 `w / h` 与 `nodeFit` 同式; 出口都在 `./knives/fit` 子路径(barrel 也有)
+- 要一次折行 / 算预算 → `wrapToWidth({ text, maxWidth, fontSize, weight })`(显式 opt-in 构建期辅助, 不改渲染与门禁): 与 `measureText` 同一口径, 返回 `lines`(join `\n` 直接喂 `nodeFit`)、逐行 `lineInfo[].width` / `slack`(负 = 溢出)、`overflow` / `overflowBy` / `overflowLines`。中文逐字断、英文不拆词、`**粗**` 等标记段整段不拆; 超长不可断词不截不丢, 单独成行并报 `overflow`。`fitCardText({ text, maxWidth, level })` 是卡片封装: `maxWidth` 是**盒宽预算**(内宽 = 预算 − 2×`padding`), 折行 + 建议 `w / h` 与 `nodeFit` 同式; 出口都在根入口 `@watert/svg-infovis`(barrel 导出)
 - "13px 单行 8~10 个汉字"只是**一种**换算示例(≈104~130px 列宽), 不是规则。换字号 / 换列宽就重新算, 别把 8~10 当常量
 - 一个汉字在 `measureText` 里是 **1em**(全角), 半角 0.6em —— 中英混排的宽度差异就是从这儿来的
 - ⚠ 渲染与度量吃**同一份** run 表: 你插的 `\n` 会被 `label_fit` / `nodeFit` 认到, 所以"量出来装得下"与"画出来装得下"是一件事。**不要**用 `\u200b` / 软换行糊过去
@@ -208,7 +208,7 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 
 什么时候读它: 要给某一格 / 某条边 / 某个框写**单点例外**, 或拿不准「这个字段该写哪张表、缺省是多少」。⚠ 最贵的一条就在那份开头: 这三张表是 `ExportOptions` 的字段, **写进 `Scene` 不报错也不生效**。
 
-**组框标题盒别手估**: `groupLabelRect`(barrel `@watert/svg-infovis` 导出, 子路径 `.../shapes/group`; 无 `label` 返回 `null`)与 `groupShape` 同源 —— 返回值直接当 `SceneGroup.labelRect`, 或声明 `labelPlacement` / `labelInset` 让 audit 派生(声明后手写 rect 不占优)。组标题进线会报 `text_clearance`(standard 2 / showcase 4, 无 `owner` 豁免): 首选改腰线, 次选 `labelPlacement` inner↔outer; 压节点 / 文本 / 组框线走 `text_overlap`。
+**组框标题盒别手估**: `groupLabelRect`(根入口 `@watert/svg-infovis` 导出; 无 `label` 返回 `null`)与 `groupShape` 同源 —— 返回值直接当 `SceneGroup.labelRect`, 或声明 `labelPlacement` / `labelInset` 让 audit 派生(声明后手写 rect 不占优)。组标题进线会报 `text_clearance`(standard 2 / showcase 4, 无 `owner` 豁免): 首选改腰线, 次选 `labelPlacement` inner↔outer; 压节点 / 文本 / 组框线走 `text_overlap`。
 
 ## 主题色速查(`THEMES`)
 

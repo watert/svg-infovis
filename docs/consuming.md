@@ -7,7 +7,7 @@ date: 2026-09-26T23:05:00+08:00
 
 # 装包消费 · 须知
 
-这一页只回答"装上以后要注意什么"。是什么 / 怎么起手见 `../README.md` 与 `../QUICKREF.md`; 子路径清单见 `api-index.md`。
+这一页只回答"装上以后要注意什么"。是什么 / 怎么起手见 `../README.md` 与 `../QUICKREF.md`; 公共入口与函数地图见 `api-index.md`。
 
 ## 运行时: 优先 bun
 
@@ -24,7 +24,7 @@ date: 2026-09-26T23:05:00+08:00
 
 ## 唯一的第三方依赖: `lucide-static`(optional)
 
-- 图标素材来自 npm 依赖 [`lucide-static`](https://www.npmjs.com/package/lucide-static)(ISC 许可), 声明为 **optional dependency**: 不装它也能用库本体与 barrel, 只有 `svg-infovis/icons/lucide` 与 `svginfo icons` 需要它
+- 图标素材来自 npm 依赖 [`lucide-static`](https://www.npmjs.com/package/lucide-static)(ISC 许可), 声明为 **optional dependency**: 不装它也能用库本体与 barrel, 只有 `./icons/lucide` 入口(`@watert/svg-infovis/icons/lucide`)与 `svginfo icons` 需要它
 - 读法是 **lazy 单图标读盘**(`require.resolve('lucide-static/icons/<name>.svg')`), 不 vendoring SVG 进仓, 也不走 barrel 全量 eager load
 - 按概念找名走 `findIcon('airplane')` —— 读包内 `tags.json`(name → tags, 含同义词)
 - 解析器 `parseIconSvg` 只认七种几何原语、零 `<g>` / 零 `transform`, 见到即抛(静默跳过 = 画出少几笔的图标)

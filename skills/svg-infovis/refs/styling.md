@@ -68,7 +68,7 @@ date: 2026-12-01T18:40:00+08:00
 | `stroke` | 无 `tone` 走 `theme.groupStroke` · 有 `tone` 走 `tones[tone].border` | 单点例外 |
 | `theme` | `THEMES.light` | |
 
-**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从 barrel `@watert/svg-infovis` 导出(子路径 `@watert/svg-infovis/shapes/group`), 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 11 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
+**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从根入口 `@watert/svg-infovis` 导出, 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 11 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
 
 **进 scene 才被审计看见**: 要么把 `groupLabelRect()` 的结果填进 `SceneGroup.labelRect`, 要么直接声明 `labelPlacement` / `labelInset` —— audit 的 `groupLabelBox` 会用同一个 `groupLabelRect` **派生**审计矩形(声明后手写的 `labelRect` 不占优), 渲染与审计逐像素同源。组标题进 `textBlocks` 后: `text_clearance` 拿它跟**每条边**比净空(`labelClearance`: standard 2 / showcase 4; standard warning → showcase error; 组标题没有 `owner` 豁免), `text_overlap` 再查它压节点 / 别的文本 / 非 `noCheck` 组框线(在框内正常, 骑框线才算)。压线修法首选改那条边的腰线(`lane-shift`), 次选改 `labelPlacement`(inner ↔ outer)或 `labelInset` —— 派生标题手改 `labelRect` 不上屏。
 

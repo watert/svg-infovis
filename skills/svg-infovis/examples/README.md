@@ -112,13 +112,17 @@ date: 2026-10-10T23:40:00+08:00
 | 副本里写的 | 换成 |
 |---|---|
 | `'../src/index'` · `'../../src/index'` | `'@watert/svg-infovis'` |
-| `'../../src/<子路径>'`(如 `'../../src/shapes/quadrant'`) | `'@watert/svg-infovis/<子路径>'`(白名单内; 逐条见 `docs/api-index.md`) |
-| `'../../src/runtime'` · `'../src/runtime'` | `'@watert/svg-infovis/runtime'` |
+| `'../../src/geometry/*'`(纯几何原语) | `'@watert/svg-infovis/geometry'` |
+| `'../../src/blocks/*'` | `'@watert/svg-infovis/blocks'` |
+| `'../../src/icons/lucide'` | `'@watert/svg-infovis/icons/lucide'`(唯一含 `node:fs` 的入口) |
+| `'../../src/runtime'` · `'../src/runtime'` | `'@watert/svg-infovis'`(`isMainModule` 已从 barrel 导出, 原 `./runtime` 子路径已并掉) |
+| 其余 `'../../src/<子路径>'`(如 `'../../src/shapes/quadrant'` / `'../../src/knives/fit'`) | `'@watert/svg-infovis'`(原 53 条业务子路径已收口, 不再逐个导出; 归属见 `docs/api-index.md`) |
 | `'../scripts/runner'` · `'../../scripts/runner'` | 包内**没有**这条导出 —— 出口换成 QUICKREF「30 秒起手」那几行, 或克隆本仓 |
 | `'./sequence'`(模板) | `svginfo new seq` 拷一份起手, 或读包内 `templates/sequence.ts` |
 
-装包消费时 `src/` `templates/` `scripts/` `blocks/` `assets/` **都在包里**(能读), 但**不在 `exports` 白名单**里 ——
-不能用包名 import 它们。三层入口与引法的完整口径见 [`../refs/contract.md`](../refs/contract.md)。
+装包消费时 `src/` `templates/` `scripts/` `assets/` **都在包里**(能读), 但**不是包名入口**; 公共面只有 6 个硬边界入口
+(`.` / `./patterns`(Phase 1 落地中) / `./blocks` / `./icons/lucide` / `./geometry` / `./package.json`, 以 `package.json` 的 `exports` 为准),
+不能用包名直接 import `src/` 里的文件或 `templates/` / `scripts/` / `assets/`。三层入口与引法的完整口径见 [`../refs/contract.md`](../refs/contract.md)。
 
 ## 想要一份**能跑**的: `svginfo new`(一行 import 都不用改)
 
@@ -130,7 +134,7 @@ svginfo run my-fig.ts -o my-fig.svg               # 真出图(门禁不过也给
 svginfo inspect my-fig.ts --showcase --metrics    # ⚠ 见下: 起手件**不是** scene 模块
 ```
 
-- 拷出来那份的 import 已经指向 `@watert/svg-infovis` 与 `.../runtime` —— 与上面那张换算表**是同一件事**,
+- 拷出来那份的 import 已经指向 `@watert/svg-infovis`(含 `isMainModule`, 不再有 `./runtime` 子路径) —— 与上面那张换算表**是同一件事**,
   只是由命令做掉, 所以**一行都不用手改**。这就是"改一个参数就能跑"的那个最小输入。
 - `svginfo new` 只从 `templates/sequence.ts` 起手(序列图); 另两类图型(分层带 / 阶段带)读包内
   `templates/{layered,lifecycle}.ts` 照抄, 或克隆本仓跑 `examples/`。

@@ -27,10 +27,7 @@ date: 2026-09-22T18:00:00+08:00
 **起手骨架**: 层序是作者决策, 写成一个数组; 层内那一排交给 `packRow`(盒宽由 `nodeFit` 反算, 缝是作者给的 46); 组框**只声明 `contains`, `rect` 给个占位** —— `fitGroupFrames` 按成员并集 + `GROUP_FIT_PAD`(28) 重算。
 
 ```ts
-import { nodeFit } from '.../knives/fit';
-import { routeOrthogonal } from '.../knives/route';
-import { packRow } from '.../geometry/pack';
-import { fitGroupFrames } from '.../scene';
+import { fitGroupFrames, nodeFit, packRow, routeOrthogonal } from '@watert/svg-infovis';
 
 const LAYERS = [
   { id: '装配层', y: 60, labels: ['EMPTY', 'dsh-base patch'] },
@@ -76,7 +73,7 @@ const { scene } = fitGroupFrames({ width: 900, height: 800, nodes, edges, groups
 **起手骨架**: 单列同轴 —— 每个节点按**自己的盒宽**回到同一个 `CX`, 两端端口对称 ⇒ 边是直线(`bends = 0`), 不折。
 
 ```ts
-import { placeRect } from '.../geometry/box';
+import { placeRect } from '@watert/svg-infovis';
 
 const CX = 300, STEP = 120;
 const boxes = [], nodes = [], labels = [];
@@ -378,10 +375,8 @@ run 生命周期 / 订单状态机 / 交付流程。**骨架 = 横向主链 + �
    (参照实现用 `before.h + 52`)。
 
 ```ts
-import { cardFit, placeCard } from '.../knives/fit';
-import { iconAsset } from '.../icons/lucide';            // ⚠ 不在 barrel, 走子路径(它 import 'node:fs')
-import { iconInkRect } from '.../shapes/icon';
-import { pairLabels, routePair } from '.../knives/route-pair';
+import { cardFit, iconInkRect, pairLabels, placeCard, routePair } from '@watert/svg-infovis';
+import { iconAsset } from '@watert/svg-infovis/icons/lucide';            // ⚠ 唯一含 node:fs 的入口, 不进 barrel
 
 const LINES = ['Object Type: **Flight**', 'Object: JFK -> SFO', 'Properties: Departure, Arrival'];
 const fit = cardFit({ lines: LINES, fontSize: 12, level: 'showcase', padding: [14, 12], iconSize: 110, iconGap: 14 });
@@ -419,7 +414,7 @@ const labels = pairLabels(pair, ['Departed From', 'Arrived To'], { offset: 16 })
 ```ts
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { embedAsset } from '.../embed/svg-asset';
+import { embedAsset } from '@watert/svg-infovis';
 
 // ⚠ 素材路径必须 fileURLToPath(不能用 new URL(...).pathname): 路径含空格或 ~ 时 pathname 会 percent-encode → ENOENT
 const asset = embedAsset(readFileSync(fileURLToPath(new URL('.../assets/embeds/echarts-line.svg', import.meta.url)), 'utf8'), { name: 'chart' });
@@ -480,9 +475,7 @@ const scene = {
 **起手骨架**: 内容先反算格子尺寸, 区域从格子推, 格位 / 分区线 / 极标签全走一件 `quadrantShape`:
 
 ```ts
-import { quadrantGeometry, quadrantShape } from '.../shapes/quadrant';
-import { nodeShape } from '.../shapes/node';
-import { nodeFit } from '.../knives/fit';
+import { nodeFit, nodeShape, quadrantGeometry, quadrantShape } from '@watert/svg-infovis';
 
 // ① 尺寸账: 内容 → 格 → 区域(不落坐标)
 const fits = CELLS.map((c) => nodeFit({ label: `**${c.title}**`, sub: c.items.join('\n'), fontSize: 13, level: 'showcase', padding: [18, 16] }));
@@ -525,12 +518,12 @@ quadrantShape({ rect: plot, cols: 2, rows: 2, rules: { arrows: true },
 **适用**: 用 `layoutPanels` 排多栏卡片墙, 同一条面板走廊(`plan.corridors` 里 `scope:'panel'`)要走 **N 条**跨栏边。
 只给 1 条边时取 `corridor.cx` 即可; 多条边**不能全用 `cx`** —— 竖段共线会报 `edge_overlap`(error), 各自贴同一条 y 的横段也会共线。
 ⚠ **`routeCorridor` 只用于紧邻走廊的内侧列卡片互联**: 外侧列卡片出线会穿透同排的内侧列卡片, 会被前置校验直接拦成 `corridor_edge_blocked`; 外侧列跨栏需显式走顶部 / 底部外绕(`routeOrthogonal` 的 `via`)或把卡片列位调到内侧列。
-**多条边直接交给 core 的 `routeCorridor`**(`@watert/svg-infovis/knives/corridor`): 作者仍显式声明每条边与目标 corridor, 函数只算确定性几何(lane / 端口 `t` / 标签落位), 不猜走廊 / 不猜拓扑。
+**多条边直接交给 core 的 `routeCorridor`**(根入口 `@watert/svg-infovis` 导出): 作者仍显式声明每条边与目标 corridor, 函数只算确定性几何(lane / 端口 `t` / 标签落位), 不猜走廊 / 不猜拓扑。
 
 **可抄配方**(`CROSS` 是作者声明的跨栏边表, 每条给 `{ id, from, to, label?, tone?, dash? }`):
 
 ```ts
-import { routeCorridor } from '@watert/svg-infovis/knives/corridor';
+import { routeCorridor } from '@watert/svg-infovis';
 
 const gap = plan.corridors.find((c) => c.scope === 'panel' && c.from === 'left' && c.to === 'right')!;
 const CROSS = [

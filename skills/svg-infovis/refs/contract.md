@@ -31,8 +31,7 @@ date: 2026-09-26T23:55:00+08:00
 
 ```ts
 // ① 描述符层 —— 直出 descriptor, 不经 scene、不过门禁
-import { svg, text } from '@watert/svg-infovis/descriptor';
-import { toSVG } from '@watert/svg-infovis/serialize';
+import { svg, text, toSVG } from '@watert/svg-infovis';
 process.stdout.write(toSVG(svg(320, 120, [text(24, 60, 'Hello', { 'font-size': 30 })])));
 ```
 
@@ -69,8 +68,9 @@ svginfo new seq                          # 拷 templates/sequence.ts 起手
 - **装包消费**: `import { exportScene } from '@watert/svg-infovis'`(起手照抄 QUICKREF「30 秒起手」);
 - **仓内开发**: 相对引 `./src/index.ts`(仓内那些 `bun run examples/...` 也只在这里成立)。
 
-⚠ `src/` `templates/` `scripts/` `blocks/` `assets/` **随包发布**(能**读**), 但**不在 `exports` 白名单里** ——
-不能用包名 import 它们。模板的可用路径是 `svginfo new <name>` 拷一份, 或直接读包内 `templates/*.ts`。
+⚠ `src/` `templates/` `scripts/` `assets/` **随包发布**(能**读**), 但**不是包名入口** —— 不能用包名 import 它们;
+`blocks/` 的公开面是聚合入口 `@watert/svg-infovis/blocks`(不直接 import 源文件)。
+模板的可用路径是 `svginfo new <name>` 拷一份, 或直接读包内 `templates/*.ts`。
 
 ## 二、`Scene` 的数据契约
 
@@ -212,4 +212,4 @@ console.log(audit(scene).diagnostics);              // 只审: 坐标是**原坐
 5. **一处事实一处** —— 同一个数不许算两遍(盒宽、标签宽、画布一律走反算); 文档同样, 一个事实一个家。
 6. **能填参就别手写** —— 序列 / 分层 / 阶段带已有可跑骨架; 你只需要给**决策表**。手排是兜底, 不是默认。
 7. **出图别翻源码** —— `src/` 是给改内核的人读的。出图遇到问题先查 QUICKREF, 图型查 `refs/recipes.md`,
-   函数与子路径查 `README.md` / `docs/api-index.md`; **三处都没有才是内核缺口**, 记进 `ROADMAP.md`, 不要现猜。
+   函数与公共入口查 `README.md` / `docs/api-index.md`; **三处都没有才是内核缺口**, 记进 `ROADMAP.md`, 不要现猜。

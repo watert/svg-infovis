@@ -119,7 +119,7 @@ bun run --cwd website prerender                       # 全部出图入口跑一
 3. **门禁没过时草稿照给** —— 诊断与图是互补的两半, 少一半只能盲改。草稿带 `data-draft="1"`, 机器可查。
 
 这三条**不再由每个示例各守一遍**: 260920 起全部收进 `scripts/runner.ts`(薄 runner)。示例的顶层保持纯几何
-—— 出图调用一律在 `isMainModule(import.meta.url)` 里(`src/runtime.ts` 的 `./runtime` 子路径; **不用**
+—— 出图调用一律在 `isMainModule(import.meta.url)` 里(`isMainModule` 从根入口 `@watert/svg-infovis` 引, barrel 已导出; **不用**
 `import.meta.main` —— 它在 node 下是 `undefined`, CLI 会静默不出图), 于是 `inspect` / 将来的 web 展示 import 任何示例都不会往 stdout 吐图。
 
 > 为什么 runner 住在 `scripts/` 而不是这里: 消费它的不只有 examples —— `templates/sequence-archify-style.ts`
