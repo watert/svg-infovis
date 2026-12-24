@@ -84,15 +84,24 @@ describe('scene-tone · 肤色进 scene(语义位), 覆盖表仍是逃生口', (
     expect(nonSlate(svg)).toEqual([]);
   });
 
-  it('缺省落位: scene 不给 tone 与"覆盖表显式给 slate + outline"逐字节相同', () => {
-    // 这就是"既有行为零回归"的单元级焊法: 新路径的缺省必须落在旧路径(覆盖表)的同一点上
+  it('缺省落位: 节点不给 tone 与"覆盖表显式给 slate + outline"逐字节相同; 组框无 tone 走主题槽(issue 4 P0-1)', () => {
+    // 节点: 新路径的缺省仍落在 slate + outline 的同一点上
     const bare = exportScene(scene(), { skipAudit: true }).svg;
     const explicit = exportScene(scene(), {
       skipAudit: true,
       nodeStyles: Object.fromEntries(TONED.map((_, i) => [`n${i}`, { tone: 'slate' as const, variant: 'outline' as const }])),
-      groupStyles: { g: { tone: 'slate' as const } },
+      // 组框: 无 tone 读 `theme.groupStroke / groupText`, 显式补回同一对色才与缺省同字节
+      groupStyles: { g: { stroke: THEMES.light.groupStroke, labelFill: THEMES.light.groupText } },
     }).svg;
     expect(explicit).toBe(bare);
+    // 反证: 组框显式给 tone slate 走 `tones.slate.border`(与无 tone 不同)
+    const slateGroup = exportScene(scene(), {
+      skipAudit: true,
+      nodeStyles: Object.fromEntries(TONED.map((_, i) => [`n${i}`, { tone: 'slate' as const, variant: 'outline' as const }])),
+      groupStyles: { g: { tone: 'slate' as const } },
+    }).svg;
+    expect(slateGroup).not.toBe(bare);
+    expect(slateGroup).toContain(`stroke="${T.slate.border}"`);
   });
 
   it('覆盖优先级: 节点同时给 scene.tone 与 nodeStyles[id].tone → 覆盖表赢', () => {

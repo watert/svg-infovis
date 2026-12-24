@@ -52,10 +52,12 @@ describe('sequence 模板 · 内置示例', () => {
     //  ⑤ 261205 换一次(无障碍语义层落地): `opts.title` 给了之后根 `<svg>` 多了 `role="img"` 与一行
     //     `<title>` 子元素(`toSVG` 统一派生, 缺省不吐 ⇒ 别的 golden 一个字节都不动)。逐行 diff 只见到
     //     这两处, 元素数与全部坐标一字未动; 语义元素插在根的头一个子元素位(AT 按位置取用)。
+    //  ⑥ 260924 issue 4 换一次(默认观感): light outline `border` 300 → 400 档(节点描边 #cbd5e1 → #94a3b8),
+    //     组框缺省 dash `6 5` → `2 4` / 线宽 1.5 → 1 / 标题 12 → 11。坐标未动, 只变描边色与组框样式。
     // 各轮的判据与 diff 都在本文件 + `label-box-size` / `label-rotate` / `semantic-slots` / `text-center` 里钉着。)
     const { scene, opts } = build(DEMO_SEQUENCE);
     expect(createHash('sha256').update(tryExport(scene, opts).svg).digest('hex'))
-      .toBe('986aa148a3bb87fb8a83ec87604bd01ed47cb0b6f36994afdf738f60a3de3a01');
+      .toBe('a615ac47822672b6b92175681113b0b7466398d318c9e8c2d3d85a525fd8d026');
   });
 
   it('全绿出图: 0 error / 0 warning, 产物无 NaN', () => {

@@ -5,7 +5,7 @@
 // =====================================================================
 
 import { describe, expect, test } from 'bun:test';
-import { THEMES, groupLabelRect, groupShape, svg, textBlocks, toSVG } from '../src/index';
+import { GROUP_DEFAULTS, THEMES, groupLabelRect, groupShape, svg, textBlocks, toSVG } from '../src/index';
 import type { Rect } from '../src/geometry/vec.ts';
 
 const BOX: Rect = { x: 100, y: 200, w: 400, h: 120 };
@@ -42,7 +42,7 @@ describe('shapes/group · 标签定位', () => {
 
   test('labelInset 整体覆盖缺省(两种 placement 语义一致)', () => {
     const r = groupLabelRect({ ...BOX, label: LABEL, labelPlacement: 'outer', labelInset: [30, -40] })!;
-    const fs = 12;
+    const fs = GROUP_DEFAULTS.fontSize;
     expect(r.x).toBe(BOX.x + 30);
     // baseline = y + iy 的行中心; 盒顶 = baseline - 0.8em
     expect(r.y).toBeCloseTo(BOX.y - 40 + fs * 0.35 - fs * 0.8, 5);
@@ -55,7 +55,8 @@ describe('shapes/group · 标签定位', () => {
       const rect = groupLabelRect(p)!;
       const xy = renderedTextXY(groupShape(p))!;
       expect(xy.x).toBeCloseTo(rect.x, 1); // text 的 x 就是盒左缘
-      expect(xy.y).toBeCloseTo(rect.y + 0.8 * 12, 1); // text 的 y 是基线 = 盒顶 + 0.8em
+      // text 的 y 是基线 = 盒顶 + 0.8em; 序列化把坐标收到 1 位小数, 所以容差 0.1
+      expect(Math.abs(xy.y - (rect.y + 0.8 * GROUP_DEFAULTS.fontSize))).toBeLessThanOrEqual(0.1);
     }
   });
 

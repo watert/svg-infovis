@@ -183,8 +183,10 @@ describe('knives/panels · 声明式页眉 / 页脚 chrome', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) throw new Error('unreachable');
     // 改 chrome 之前的旧版输出哈希: 没声明 chrome 就一个字都不许变
+    // (issue 4 P0-1 换过一次: 组框标题缺省字号 12 → 11, `labelRect` / `topReserve` 随 groupLabelRect 同源变化;
+    //  结构不变, 只换数与字号 —— 不是 chrome 改动本体)
     const hash = createHash('sha256').update(JSON.stringify(r)).digest('hex');
-    expect(hash).toBe('8a3c2914a590fb4f20dcd8ceaba5004ff78b140d2093eba273cd3bb07e548192');
+    expect(hash).toBe('01caa4b41d7dfa31b46e47198bd6f963d6089c01fa4938dde493dd65cf84ed09');
     expect('chrome' in r.plan).toBe(false);
     // 基准坐标: frame 顶 = margin, 画布高 = margin×2 + maxFrameH
     expect(r.plan.frames.p.y).toBe(PANELS_DEFAULTS.margin);

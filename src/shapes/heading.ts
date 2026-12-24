@@ -253,11 +253,11 @@ export type DividerProps = {
   y: number;
   /** 线长(必须为正: 0 长的线图上什么都没有, 那是漏写不是"不画") */
   w: number;
-  /** 线色覆盖(单点例外; 缺省: 有 `tone` 取该 tone 的**描边槽**, 否则 `theme.groupStroke` = 版式线色) */
+  /** 线色覆盖(单点例外; 缺省: 有 `tone` 取该 tone 的**线专用槽** `edge ?? border`, 否则 `theme.groupStroke` = 版式线色) */
   color?: string;
   /**
-   * 分隔线肤色(语义槽): 线走 `tones[tone].border`、标签走 `tones[tone].text` ——
-   * 与 `edgeLabel` 的 tone 分工同源(线是描边、字是填充, 浅色系 border 当字色看不清)。
+   * 分隔线肤色(语义槽): 线走 `tones[tone].edge ?? border`(线专用槽, issue 4 P1-4)、
+   * 标签走 `tones[tone].text` —— 与 `edgeLabel` 的 tone 分工同源(线是描边、字是填充)。
    */
   tone?: Tone;
   /** 线宽(px, 缺省 `DIVIDER_LAYOUT.width` = 1) */
@@ -315,7 +315,7 @@ export function dividerShape(p: DividerProps): DGroup {
     }
   }
   const theme = p.theme ?? DEFAULT_THEME;
-  const color = p.color ?? (p.tone ? theme.tones[p.tone].border : theme.groupStroke);
+  const color = p.color ?? (p.tone ? (theme.tones[p.tone].edge ?? theme.tones[p.tone].border) : theme.groupStroke);
   const x2 = p.x + p.w;
   const children: Descriptor[] = [
     path(`M ${fmt(p.x)} ${fmt(p.y)} L ${fmt(x2)} ${fmt(p.y)}`, {

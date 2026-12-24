@@ -154,7 +154,7 @@ describe('inspect CLI · 三条出口纪律', () => {
     expect(on.code).toBe(0);
     expect(on.out).not.toContain('[error]');           // ← 这条挂了 = fit 没接到审计前面
     expect(on.out.startsWith('# --fit:')).toBe(true);  // 说明行在读数**头部**: 读者先知道"这份是 fit 后的"
-    expect(on.out).toContain('场景读数 · 354×84 ·');    // describeScene 吃的是 fit 后那份(322+16*2 × 52+16*2)
+    expect(on.out).toContain('场景读数 · 370×100 ·');   // describeScene 吃的是 fit 后那份(322+24*2 × 52+24*2)
     expect(on.err).toContain('✓ 门禁通过(showcase)');
   });
 
@@ -166,8 +166,8 @@ describe('inspect CLI · 三条出口纪律', () => {
 
     const fitted = run([ok, '--fit']);
     expect(fitted.code).toBe(0);                       // 判决不变(差集只有原点)
-    expect(fitted.out).toContain('x     17 y     17'); // 内容左缘贴到 padding 16 + bleed 1: 40 → 17
-    expect(plain.out).not.toContain('x     17 y     17');
+    expect(fitted.out).toContain('x     25 y     25'); // 内容左缘贴到 padding 24 + bleed 1: 40 → 25
+    expect(plain.out).not.toContain('x     25 y     25');
   });
 
   it('--fit 的参数取**模块导出的 FIT**(作者声明的口径), 没声明才走 export 缺省', () => {

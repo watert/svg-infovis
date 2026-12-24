@@ -84,7 +84,8 @@ describe('auto-fit · 按内容重定画布与出血补偿', () => {
     expect(r.report.pass).toBe(true);
     expect(r.draft).toBe(false);
     const want = contentBounds(overflowingScene, { bleed: 1 });
-    expect(sizeOf(r.svg)).toEqual({ w: Math.round((want!.w + 32) * 10) / 10, h: Math.round((want!.h + 32) * 10) / 10 });
+    // fit 缺省 padding 24(issue 4 P2-6): 画布 = 内容盒 + 2×24
+    expect(sizeOf(r.svg)).toEqual({ w: Math.round((want!.w + 48) * 10) / 10, h: Math.round((want!.h + 48) * 10) / 10 });
     expect(r.svg).toContain('viewBox="0 0 ');
   });
 

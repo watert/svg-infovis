@@ -7,9 +7,9 @@
       "copy": "skills/svg-infovis/examples/sequence-archify-style.ts",
       "png": "skills/svg-infovis/examples/sequence-archify-style.png",
       "pngWidth": 1200,
-      "pngHeight": 1070,
-      "pngBytes": 42092,
-      "renderSha256": "0a5f94b7855e703133b59edb93155757752106e09f00593463a2ae694da1daf1"
+      "pngHeight": 1073,
+      "pngBytes": 47891,
+      "renderSha256": "de38eedbf446531677cbfc9d4f9cfac28a5d8373dfe8b925888af6d3156e6517"
     },
     {
       "key": "lifecycle-agent-run",
@@ -18,18 +18,18 @@
       "png": "skills/svg-infovis/examples/lifecycle-agent-run.png",
       "pngWidth": 1200,
       "pngHeight": 733,
-      "pngBytes": 22517,
-      "renderSha256": "f7ed59f113b70b22844c029ba05009a943e6fafe576454bd1c78228be18b796f"
+      "pngBytes": 23142,
+      "renderSha256": "80ccbcc74839cb9e0a129c47b4d5b2263c92eeb1d77554b2e8ca29ced50c6263"
     },
     {
       "key": "academic-figure",
       "source": "examples/gallery/academic-figure.ts",
       "copy": "skills/svg-infovis/examples/academic-figure.ts",
       "png": "skills/svg-infovis/examples/academic-figure.png",
-      "pngWidth": 1250,
-      "pngHeight": 713,
-      "pngBytes": 28017,
-      "renderSha256": "27d8780dd1abca4d2983e4fab846208648bd25dc56b461a63d8b025491d8c20e"
+      "pngWidth": 1266,
+      "pngHeight": 729,
+      "pngBytes": 27244,
+      "renderSha256": "bf85c73eef150c291a0d92ce007c7654b31ea8c13687263f7dff043f2d5e98c2"
     },
     {
       "key": "decision-tree-effort",
@@ -37,9 +37,9 @@
       "copy": "skills/svg-infovis/examples/decision-tree-effort.ts",
       "png": "skills/svg-infovis/examples/decision-tree-effort.png",
       "pngWidth": 1200,
-      "pngHeight": 1281,
-      "pngBytes": 63545,
-      "renderSha256": "414ba6a369275413b86c155d5bb9fd738b91b65df8ecb610398f41aa3f6eb9bd"
+      "pngHeight": 1279,
+      "pngBytes": 62991,
+      "renderSha256": "32f203b1c6bf30d4c19006bd75de6fcbe3f4a082a29ae1bf59aa488f7b66ef30"
     },
     {
       "key": "swot",
@@ -48,7 +48,7 @@
       "png": "skills/svg-infovis/examples/swot.png",
       "pngWidth": 1200,
       "pngHeight": 767,
-      "pngBytes": 37009,
+      "pngBytes": 36701,
       "renderSha256": "5f29c4959091c1b38a75236e492599e9bfa4c58819ccc4c13f7432d29bee7db1"
     },
     {
@@ -58,7 +58,7 @@
       "png": "skills/svg-infovis/examples/dnd-alignment.png",
       "pngWidth": 1200,
       "pngHeight": 800,
-      "pngBytes": 32524,
+      "pngBytes": 32754,
       "renderSha256": "93b970408df6f120ca8d4c1f80214f4607f9e6d0117a161c1b2cd8c15975d4da"
     },
     {
@@ -68,8 +68,8 @@
       "png": "skills/svg-infovis/examples/infographic-panels.png",
       "pngWidth": 1270,
       "pngHeight": 670,
-      "pngBytes": 30952,
-      "renderSha256": "4a8ea0f14305ace589c87791275e1e6c604d6875d4fae2b3ef63a3666a7a1a66"
+      "pngBytes": 30973,
+      "renderSha256": "0fe67e27876f716cc745850fca03dc1749e84a717bd326b97d8a67740dfb97b8"
     }
   ]
 }

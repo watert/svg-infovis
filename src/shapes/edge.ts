@@ -43,7 +43,7 @@ export type EdgeProps = {
   /**
    * 边肤色 —— **语义槽, 不是样式参数**(与 `SceneNode.tone` 同一口径): 它说的是"这条边属于
    * 哪一族"(选项路径 / 可选步骤 / 异常回流), 该跟几何一起进 scene, 见 `SceneEdge.tone`。
-   * 单点样式例外(比如违规红)仍走 `color`。取色槽的选择见 `edgeShape` 的说明。
+   * 单点样式例外(比如违规红)仍走 `color`。线色取 `tones[tone].edge ?? border`(线专用槽, 见 `edgeShape`)。
    */
   tone?: Tone;
   theme?: Theme;
@@ -285,11 +285,13 @@ function markerDescriptor(m: EndpointMarker, color: string, theme: Theme): Descr
 }
 
 /**
- * 边的取色: `color`(单点覆盖, 最高) → `tone`(语义槽) → `theme.edge`(中性线色)。
+ * 边的取色(issue 4 P1-4 更新): `color`(单点覆盖, 最高) → `tones[tone].edge ?? tones[tone].border`
+ * (线专用槽, 可选字段向后兼容旧主题对象) → `theme.edge`(中性线色)。
  *
- * `tone` 取的是 **outline 描边槽 `tones[tone].border`**: 与节点 outline 的描边同槽, 于是
- * "这条线是 violet 的"与"那格节点是 violet 的"在图上读起来是同一族色。缺省不给 tone 时仍走
- * `theme.edge`(主题的中性线色, **不是** slate.border) —— 所以既有产物的缺省一个字节都不变。
+ * 为什么线不再取 `border`: 线比盒子细, 同族里要更深一档才站得住 —— `border` 是给白底 outline 盒子
+ * 用的(light 400 档), 线取它时带 tone 的边会比缺省中性线 `theme.edge`(500 档)还淡(issue 4 评审:
+ * "眼睛先抓线、盒子像幽灵"的反面 —— 线反而该是同一族里最实的)。`edge` 专管线(分隔线 / 分区线
+ * 同走它), 三主题各自配齐; 缺省不给 tone 时仍走 `theme.edge`(主题中性线色, **不是** slate.border)。
  *
  * 为什么这里必须认 tone(260919, "作者写了却不上屏"同族第五次): `EdgeProps` 一直有这个字段,
  * 而 `edgeShape` 只认 `color`, 于是复刻脚本里 `edgeStyles: { tone }` 是**死数据** ——
@@ -298,7 +300,7 @@ function markerDescriptor(m: EndpointMarker, color: string, theme: Theme): Descr
 export function edgeShape(p: EdgeProps): Descriptor {
   assertFinitePoints('edgeShape', p.points, '一条边至少要两点; 若传入的是 SceneEdge, 记得 `{ points: e.points }`');
   const theme = p.theme ?? DEFAULT_THEME;
-  const color = p.color ?? (p.tone ? theme.tones[p.tone].border : theme.edge);
+  const color = p.color ?? (p.tone ? (theme.tones[p.tone].edge ?? theme.tones[p.tone].border) : theme.edge);
   const g = edgeGeometry(p);
   const children: Descriptor[] = [
     path(g.d, {

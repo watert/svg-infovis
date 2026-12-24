@@ -89,19 +89,19 @@ describe('semantic-slots · shape / tone / 标签字色从 scene 上屏, 覆盖�
     expect(explicit).toBe(exportScene(bare, { skipAudit: true }).svg);
   });
 
-  it('① SceneEdge.tone 上屏: 点 violet 的那条出 violet 线, 不表态的仍是主题中性线色', () => {
+  it('① SceneEdge.tone 上屏: 点 violet 的那条出 violet 线专用槽(edge), 不表态的仍是主题中性线色', () => {
     const [e1, e2] = edgeStrokes(sceneChildren(TONED_EDGES));
-    expect(e1).toBe(T.violet.border);
+    expect(e1).toBe(T.violet.edge);
     // 缺省走 `theme.edge` 而不是 slate.border —— 既有产物的默认线色一个字节都不许变
     expect(e2).toBe(THEMES.light.edge);
   });
 
   it('③ 覆盖优先级: edgeStyles[id].tone 顶掉 scene.tone; 未表态不算覆盖; `color` 仍最高优先', () => {
     const byTable = edgeStrokes(sceneChildren(TONED_EDGES, { edgeStyles: { e1: { tone: 'rose' } } }));
-    expect(byTable[0]).toBe(T.rose.border);
+    expect(byTable[0]).toBe(T.rose.edge);
     expect(byTable[1]).toBe(THEMES.light.edge);
     const vague = edgeStrokes(sceneChildren(TONED_EDGES, { edgeStyles: { e1: { tone: undefined } } }));
-    expect(vague[0]).toBe(T.violet.border);
+    expect(vague[0]).toBe(T.violet.edge);
     // 单点样式例外(违规红)照旧压过语义槽
     const forced = edgeStrokes(sceneChildren(TONED_EDGES, { edgeStyles: { e1: { color: '#dc2626' } } }));
     expect(forced[0]).toBe('#dc2626');
@@ -114,7 +114,7 @@ describe('semantic-slots · shape / tone / 标签字色从 scene 上屏, 覆盖�
     expect(shapes.svg).toContain('data-form="cylinder"');
     const edges = exportScene(TONED_EDGES);
     expect(edges.report.pass).toBe(true);
-    expect(edges.svg).toContain(T.violet.border);
+    expect(edges.svg).toContain(T.violet.edge!);
     expect(edges.svg).toContain(THEMES.light.edge); // 中性那条仍在
   });
 
