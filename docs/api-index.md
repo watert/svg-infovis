@@ -84,7 +84,7 @@ date: 2026-09-26T23:05:00+08:00
 
 - `./scene` — scene 构造 / 组框派生 / 缓存新鲜度(源指纹优先, 计数兜底)
 - `./export` — `tryExport`(迭代回路, 永不抛) / `exportScene`(fail-closed 交付) / `sceneChildren`(渲染面 = 审计面)
-- `./theme` — 7 tone × light / dark / paper × outline / tint / solid
+- `./theme` — 7 tone × light / dark / paper × outline / tint / solid; `TonePalette` 含 `border` / `surface` / `text` / `solidBg` / `solidText` / `solidBorder` / `tint` + 线专用可选槽 `edge`(带 `tone` 的边 / 分隔线 / 分区线取它, 旧主题缺它回退 `border`; 三主题均已配齐, light / dark 取 500 档, paper 同 border); `groupStroke` / `groupText` 是未给 `tone` 的组框与版式线(`dividerShape` / `quadrantShape` / `heading`)的槽
 - `./guard` — shape 入参守卫(`ShapeInputError` / `resolveKnobs`, 把 NaN 拦在源头)
 - `./runtime` — `isMainModule(import.meta.url)`: 可移植的"这个模块是入口吗"判定(bun 的 `import.meta.main` 在 node 下是 `undefined`)
 

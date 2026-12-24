@@ -44,7 +44,7 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 | **报出一条诊断, 不知这个码什么意思 / 要不要紧 / 往哪修** | [`refs/diagnostics.md`](./refs/diagnostics.md) —— **24 个门禁码全表**(按档位 / 含义 / 修法), 外加不进门禁的四族 |
 | **想先看一张真图长什么样** | [`examples/`](./examples/README.md) —— 八张参考图 + 源码副本(序列 / 阶段带 / 学术风 / 判定流 / 四象限 / 九宫格 / 双栏信息图 / 纯缺省观感), 配上读 |
 | **图看着不对劲(门禁全绿但丑 / 门禁报了个看不懂的 code / 想少返工一次)** | [`refs/pitfalls.md`](./refs/pitfalls.md) —— 56 条实测翻车: 症状在左、正解在中、代价在右。**它不是风格建议, 是账单** |
-| **要写单点例外(这一格换个色 / 这条边虚线)** | [`refs/styling.md`](./refs/styling.md) —— `nodeStyles` / `edgeStyles` / `groupStyles` 三张独立字段表 + `headingShape` / `textNote` / `edgeLabel` / `groupShape` 四个入口 |
+| **要写单点例外(这一格换个色 / 这条边虚线)** | [`refs/styling.md`](./refs/styling.md) —— `nodeStyles` / `edgeStyles` / `groupStyles` 三张独立字段表 + `headingShape` / `textNote` / `edgeLabel` / `groupShape` 四个入口; 末尾「默认观感与何时覆盖」(宿主底色 / padding / solid 配额 / 图标尺寸 / 边标签 `bg`) |
 | **要摆盒子 / 差了几像素说不清哪个边距写反 / 多栏卡片墙 `layoutPanels` 字段契约** | [`refs/layout.md`](./refs/layout.md) —— `grid` 还是 `pack`、九点锚名、`offset` / `pad` / `expandRect` 三套方向、`bounds()` 声明 vs `fitGroupFrames` 派生, 以及 `layoutPanels` 的 `PanelsSpec` / `PanelsPlan` / `PanelCorridor` 字段契约 |
 | **这张图要动** | [`refs/motion.md`](./refs/motion.md) —— 声明式 SMIL / 内嵌 `<style>`, 零 JS。静态出图不用读 |
 | 选图型、抄骨架 | [`refs/recipes.md`](./refs/recipes.md)。序列 / 分层 / 阶段带别手写, 用 `templates/{sequence,layered,lifecycle}.ts`(仓内; 也可 `svginfo new <name>` 拷一份起手) |

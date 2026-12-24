@@ -25,7 +25,7 @@ date: 2026-12-01T18:40:00+08:00
 | `weight` | **600** | **卡片正文要给 400**, 且必须与 `cardFit().weight` 同源(400 / 600 的估宽差 **3%**) |
 | `align` · `padX` | `center` · **0** | 左对齐时 x = `rect.x + padX`;几何层**不预扣呼吸位**(那是门禁的事) |
 | `fontSize` | **13** | 与 `nodeFit` / `nodeShape` 共用 `NODE_TEXT_LAYOUT.fontSize` |
-| `icon` | — | 画在盒**正上方**, **不进任何净空门禁**(要让开距离靠 `cardFit` 的 `block` 留位) |
+| `icon` | — | 画在盒**正上方**, **不进任何净空门禁**(要让开距离靠 `cardFit` 的 `block` 留位); 缺省边长 `ICON_DEFAULTS.size` **32** / 间隙 **12** |
 | `tone` | `slate` | 7 档语义槽 |
 | `variant` | `outline` | `outline` 描边 / `tint` 浅色强调底 / `solid` 实色底 |
 | `fill` · `stroke` · `textColor` · `strokeWidth` · `dash` | 走 tone + variant | 单点例外 |
@@ -33,20 +33,20 @@ date: 2026-12-01T18:40:00+08:00
 | `struck` | `false` | 红 X 压在文字**之后**(连字一起划掉); 叉不进净空审计 |
 | `theme` | `THEMES.light` | 一般由出口统一给, 别逐节点写 |
 
-⚠ **`variant: 'tint'` 的描边取 `tones[tone].solidBorder`, 不是 `border`** —— `toneStyle()` 里 `border` 是给白底 `outline` 用的浅色, 压不住 tint 底, 所以 tint 描边借深一档的 `solidBorder`。以 `slate` 为例: tint 描边是 light `#334155` / dark `#64748b` / paper `#1f2937`(不是主题色表那列 `border` 的 `#cbd5e1` / `#475569` / `#111827`); 取色统一走 `toneStyle(theme, tone, variant)`, 别自己拼。
+⚠ **`variant: 'tint'` 的描边取 `tones[tone].solidBorder`, 不是 `border`** —— `toneStyle()` 里 `border` 是给白底 `outline` 用的浅色, 压不住 tint 底, 所以 tint 描边借深一档的 `solidBorder`。以 `slate` 为例: tint 描边是 light `#334155` / dark `#64748b` / paper `#1f2937`(不是主题色表那列 `border` 的 `#94a3b8` / `#475569` / `#111827`); 取色统一走 `toneStyle(theme, tone, variant)`, 别自己拼。
 
 **`edgeStyles`** —— 值类型 `Omit<EdgeProps, 'points'>`
 
 | 字段 | 缺省 | 备注 |
 |---|---|---|
-| `radius` | **8** | 折点圆角 |
+| `radius` | **10** | 折点圆角。出口取 `edgeRadius ?? 10`(`src/export.ts`); 直调 `edgeGeometry` 缺省 8 |
 | `start` | **`none`** | 起点标记 |
 | `end` | **`arrow-triangle`** | ⚠ 画**基准线 / 泳道线 / 分隔线**必须显式 `none`, 否则右端长出一个三角 |
 | `markerSize` | **7** | 端点标记尺寸 |
 | `width` | **1.5** | 线宽 |
-| `color` | 主题 `edge`(带 `tone` 则取 `tones[tone].border`) | 单点例外(precise 红 / 违规色) |
+| `color` | 主题 `edge`(带 `tone` 则取 `tones[tone].edge ?? tones[tone].border`) | 单点例外(precise 红 / 违规色) |
 | `dash` | — | 虚线 |
-| `tone` | — | 语义槽(`SceneEdge.tone` 才是作者该写的那一位, 这张表只是逃生口) |
+| `tone` | — | 语义槽: 带 `tone` 的边取该族**线专用槽** `edge`(light/dark 500 档, paper 同 border; 不再借浅色盒描边 `border` 当线色, 旧主题缺 `edge` 才回退 `border`)。`SceneEdge.tone` 才是作者该写的那一位, 这张表只是逃生口 |
 | `theme` | `THEMES.light` | |
 
 **`groupStyles`** —— 值类型 `Omit<GroupProps, 'x' | 'y' | 'w' | 'h'>`
@@ -57,16 +57,31 @@ date: 2026-12-01T18:40:00+08:00
 | `radius` | **14** | 圆角 |
 | `labelPlacement` | **`inner`** | `inner` 框内左上 / `outer` 框**上方外侧**(组内被折线占满时用它) |
 | `labelInset` | inner `[14, 18]` · outer `[0, -12]` | 相对**框左上角**; 传了就整体覆盖缺省, 别在调用方各写一份 |
-| `fontSize` | **12** | 组框标题字号(比节点主标签小一档) |
+| `fontSize` | **11** | 组框标题字号(退成 kicker 档, 比节点主标签小) |
 | `labelWeight` | **600** | 改它会**同步影响** `groupLabelRect` 的宽度估算 |
-| `labelFill` | 走 `tone` 的文字色 | 单点例外 |
-| `tone` | `slate` | 组框**只取描边与文字**, 不填实底(免得盖住里面的节点) |
-| `stroke` · `fill` · `dash` · `strokeWidth` | 走 tone | 单点例外 |
+| `labelFill` | 有 `tone` 走 `tones[tone].text` · 无 `tone` 走 `theme.groupText` | 单点例外 |
+| `tone` | —(不给) | **未给** `tone` → 读 `theme.groupStroke` / `theme.groupText`(主题中性组框槽); **显式给** `tone` → 走 `tones[tone].border` / `.text`(保住语义色族)。组框**只取描边与文字**, 不填实底(免得盖住里面的节点) |
+| `dash` | **`'2 4'`** | 细虚线(实线给 `'none'`) |
+| `strokeWidth` | **1** | 细线宽 |
+| `fill` | `none` | 组框不填实底; 单点例外 |
+| `stroke` | 无 `tone` 走 `theme.groupStroke` · 有 `tone` 走 `tones[tone].border` | 单点例外 |
 | `theme` | `THEMES.light` | |
 
-**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从 barrel `@watert/svg-infovis` 导出(子路径 `@watert/svg-infovis/shapes/group`), 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 12 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
+**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从 barrel `@watert/svg-infovis` 导出(子路径 `@watert/svg-infovis/shapes/group`), 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 11 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
 
 **进 scene 才被审计看见**: 要么把 `groupLabelRect()` 的结果填进 `SceneGroup.labelRect`, 要么直接声明 `labelPlacement` / `labelInset` —— audit 的 `groupLabelBox` 会用同一个 `groupLabelRect` **派生**审计矩形(声明后手写的 `labelRect` 不占优), 渲染与审计逐像素同源。组标题进 `textBlocks` 后: `text_clearance` 拿它跟**每条边**比净空(`labelClearance`: standard 2 / showcase 4; standard warning → showcase error; 组标题没有 `owner` 豁免), `text_overlap` 再查它压节点 / 别的文本 / 非 `noCheck` 组框线(在框内正常, 骑框线才算)。压线修法首选改那条边的腰线(`lane-shift`), 次选改 `labelPlacement`(inner ↔ outer)或 `labelInset` —— 派生标题手改 `labelRect` 不上屏。
+
+## 默认观感与何时覆盖
+
+缺省主题按"纯白画布 + light + showcase"调过; 换宿主或想松一点时按下面覆盖, **别动门禁阈值**:
+
+- **宿主底色非纯白**: 传 `theme: { ...THEMES.light, canvas: '<宿主底色>' }` —— 画布底层默认保留(`canvasLayer`), 别默认透明; 真要透明底自行去掉画布层, 并说明 rsvg / PDF 管线不吃 CSS `background` 的代价。
+- **想松的卡片**: 显式传 `nodeFit({ padding })`, 别改 `THRESHOLDS`(门禁阈值是判决尺子, 不是版式旋钮)。
+- **强调配额**: `solid` 超过一个就该考虑 `tint`; 全图零 `solid` 但有组框时, 写明主角是哪个(组框本身不是主角)。
+- **图标卡片**: 图标建议 24–32(`ICON_DEFAULTS.size` = 32); 图标仍**不进净空门禁**, 与别的格子留距离靠 `cardFit` 的 `block`。
+- **paper 中文**: mono 字体栈缺 CJK, 中文走 fallback(字体栈已知取舍); 要整图统一就换 light / dark 或显式 `fontFamily`。
+- **边标签遮罩**: 缺省与 `theme.canvas` 同色(隐形); 落在非画布底(tint 节点 / 深色面板 / 分隔线)上会露一块补丁 —— 这些位置必须显式给 `bg`。
+- **组框**: 缺省读 `theme.groupStroke` / `theme.groupText`(中性细虚线 `2 4` / 1px / 11 号 600); 要族色才显式给 `tone`。
 
 ## 常用签名(四个高频入口)
 
