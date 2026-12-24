@@ -15,8 +15,10 @@ import { createHash } from 'node:crypto';
 import {
   LANE_STEP_MIN,
   ShapeInputError,
+  THRESHOLDS,
   audit,
   labelBoxSize,
+  labelRect,
   layoutPanels,
   routeCorridor as routeCorridorFromBarrel,
   tryExport,
@@ -323,5 +325,137 @@ describe('knives/corridor · 多边跨栏走廊路由助手', () => {
     const rowCorridor = { ...corridor, scope: 'row' as const };
     expect(() => routeCorridor({ corridor: rowCorridor, cards: plan.cards, edges: [] }))
       .toThrow(ShapeInputError);
+  });
+
+  it('⑧ 外侧列卡片不紧邻走廊 → corridor_edge_blocked 点名边 / 卡 / 挡住的卡, 不吐半成品', () => {
+    // 左面板 c0 外侧 → c1 贴走廊; 右面板 c0 贴走廊 → c1 外侧
+    const twoCol: PanelsSpec = {
+      maxWidth: 900, panelGap: 72, level: LEVEL,
+      panels: [
+        {
+          id: 'left', frame: 'declared', label: '左',
+          columns: [{ id: 'c0' }, { id: 'c1' }],
+          rows: [
+            { id: 'r0', cards: [{ id: 'lo0', col: 'c0', label: '左外零' }, { id: 'li0', col: 'c1', label: '左内零' }] },
+            { id: 'r1', cards: [{ id: 'lo1', col: 'c0', label: '左外一' }, { id: 'li1', col: 'c1', label: '左内一' }] },
+          ],
+        },
+        {
+          id: 'right', frame: 'declared', label: '右',
+          columns: [{ id: 'c0' }, { id: 'c1' }],
+          rows: [
+            { id: 'r0', cards: [{ id: 'ri0', col: 'c0', label: '右内零' }, { id: 'ro0', col: 'c1', label: '右外零' }] },
+            { id: 'r1', cards: [{ id: 'ri1', col: 'c0', label: '右内一' }, { id: 'ro1', col: 'c1', label: '右外一' }] },
+          ],
+        },
+      ],
+    };
+    const laid = layoutPanels(twoCol);
+    if (!laid.ok) throw new Error(laid.diagnostics.map((d) => d.message).join('\n'));
+    const corridor = laid.plan.corridors.find((c) => c.scope === 'panel')!;
+    const cards = laid.plan.cards;
+
+    // 源在外侧列: 水平出线会穿透同排的内侧列卡片 li0
+    const src = routeCorridor({ corridor, cards, edges: [{ id: 'outer-src', from: 'lo0', to: 'ri0' }] });
+    expect(src.ok).toBe(false);
+    if (src.ok) throw new Error('本该失败');
+    expect(src.plan).toBeNull();
+    const ds = src.diagnostics[0];
+    expect(ds.code).toBe('corridor_edge_blocked');
+    expect(ds.edge).toBe('outer-src');
+    expect(ds.card).toBe('lo0');
+    expect(ds.blockers).toEqual(['li0']);
+    expect(ds.message).toContain('li0');
+    expect(ds.message).toContain('内侧列');
+    expect(ds.supportedFixes.length).toBeGreaterThan(0);
+    expect(ds.supportedFixes.join(' ')).toContain('外绕');
+
+    // 目标在外侧列: 水平入线会被同排右面板内侧列卡片 ri0 挡住
+    const dst = routeCorridor({ corridor, cards, edges: [{ id: 'outer-dst', from: 'li0', to: 'ro0' }] });
+    expect(dst.ok).toBe(false);
+    if (dst.ok) throw new Error('本该失败');
+    expect(dst.plan).toBeNull();
+    const dd = dst.diagnostics[0];
+    expect(dd.code).toBe('corridor_edge_blocked');
+    expect(dd.edge).toBe('outer-dst');
+    expect(dd.card).toBe('ro0');
+    expect(dd.blockers).toEqual(['ri0']);
+
+    // 内侧列 ↔ 内侧列: 合法, 仍是原来的确定性路由
+    const ok = routeCorridor({
+      corridor, cards,
+      edges: [{ id: 'inner', from: 'li0', to: 'ri1', label: '内侧互通' }],
+    });
+    expect(ok.ok).toBe(true);
+    if (!ok.ok) throw new Error('内侧列互联本该 ok');
+    expect(ok.plan.routes[0].straight).toBe(false);
+  });
+
+  it('⑨ 跨 2 行竖段标签与中间行直连标签同走廊 → 竖段标签避让到空段中心, 两标签不撞且审计无标签冲突', () => {
+    // panelGap 90: 两条跨行边分到左右 lane(距中轴 ±37.5), 竖段标签与居中直连标签框净空不足
+    const plan = buildPlan(90);
+    const corridor = corridorOf(plan);
+    const edges = [
+      { id: 'over', from: 'a0', to: 'b2', label: '跨越两行', tone: 'blue' as const },
+      { id: 'mid', from: 'a1', to: 'b1', label: '中间直连', tone: 'amber' as const },
+      { id: 'back', from: 'a2', to: 'b0' },
+    ];
+    const res = routeCorridor({ corridor, cards: plan.cards, edges, level: LEVEL });
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error('本该 ok');
+    const over = res.plan.routes.find((r) => r.id === 'over')!;
+    const mid = res.plan.routes.find((r) => r.id === 'mid')!;
+    expect(over.label!.rotate).toBe(-90);
+    expect(over.label!.at.x).toBe(over.lane as number);
+    // 默认中点正好撞在中间行直连标签上 → 竖段标签被挪开(仍在竖段内)
+    expect(over.label!.at.y).not.toBe(mid.label!.at.y);
+    const boxOver = labelRect(over.label!);
+    const segMin = Math.min(over.points[0].y, over.points[3].y);
+    const segMax = Math.max(over.points[0].y, over.points[3].y);
+    expect(boxOver.y).toBeGreaterThanOrEqual(segMin);
+    expect(boxOver.y + boxOver.h).toBeLessThanOrEqual(segMax);
+    // 真实框 + showcase 净空: 两标签不相犯
+    const gap = THRESHOLDS[LEVEL].labelClearance;
+    const boxMid = labelRect(mid.label!);
+    const clear = boxOver.x + boxOver.w + gap <= boxMid.x
+      || boxMid.x + boxMid.w + gap <= boxOver.x
+      || boxOver.y + boxOver.h + gap <= boxMid.y
+      || boxMid.y + boxMid.h + gap <= boxOver.y;
+    expect(clear).toBe(true);
+    // 上生成 scene 跑审计: 无 label_clearance / text_overlap
+    const scene = {
+      width: plan.width, height: plan.height,
+      nodes: Object.entries(plan.cards).map(([id, rect]) => ({ id, rect })),
+      edges: res.plan.routes.map((r) => ({ id: r.id, from: r.from, to: r.to, points: r.points })),
+      labels: res.plan.labels,
+    };
+    const report = audit(scene, { level: LEVEL });
+    const labelIssues = report.diagnostics.filter((d) => d.code === 'label_clearance' || d.code === 'text_overlap');
+    expect(labelIssues).toEqual([]);
+    // 确定性: 同输入同输出
+    const res2 = routeCorridor({ corridor, cards: plan.cards, edges, level: LEVEL });
+    expect(JSON.stringify(res2)).toBe(JSON.stringify(res));
+  });
+
+  it('⑩ 竖段整段放不下避让位 → corridor_label_blocked 结构化诊断(提示 panelGap / 精简标签)', () => {
+    const plan = buildPlan(90);
+    const corridor = corridorOf(plan);
+    const res = routeCorridor({
+      corridor, cards: plan.cards, level: LEVEL,
+      edges: [
+        { id: 'over-long', from: 'a0', to: 'b2', label: '很长的跨栏标签文字会占满竖段' },
+        { id: 'mid', from: 'a1', to: 'b1', label: '中间直连' },
+        { id: 'back', from: 'a2', to: 'b0' },
+      ],
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('本该失败');
+    expect(res.plan).toBeNull();
+    const d = res.diagnostics[0];
+    expect(d.code).toBe('corridor_label_blocked');
+    expect(d.edge).toBe('over-long');
+    expect(d.message).toContain('panelGap');
+    expect(d.message).toContain('精简');
+    expect(d.supportedFixes.length).toBeGreaterThan(0);
   });
 });

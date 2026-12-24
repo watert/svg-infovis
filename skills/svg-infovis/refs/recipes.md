@@ -524,6 +524,7 @@ quadrantShape({ rect: plot, cols: 2, rows: 2, rules: { arrows: true },
 
 **适用**: 用 `layoutPanels` 排多栏卡片墙, 同一条面板走廊(`plan.corridors` 里 `scope:'panel'`)要走 **N 条**跨栏边。
 只给 1 条边时取 `corridor.cx` 即可; 多条边**不能全用 `cx`** —— 竖段共线会报 `edge_overlap`(error), 各自贴同一条 y 的横段也会共线。
+⚠ **`routeCorridor` 只用于紧邻走廊的内侧列卡片互联**: 外侧列卡片出线会穿透同排的内侧列卡片, 会被前置校验直接拦成 `corridor_edge_blocked`; 外侧列跨栏需显式走顶部 / 底部外绕(`routeOrthogonal` 的 `via`)或把卡片列位调到内侧列。
 **多条边直接交给 core 的 `routeCorridor`**(`@watert/svg-infovis/knives/corridor`): 作者仍显式声明每条边与目标 corridor, 函数只算确定性几何(lane / 端口 `t` / 标签落位), 不猜走廊 / 不猜拓扑。
 
 **可抄配方**(`CROSS` 是作者声明的跨栏边表, 每条给 `{ id, from, to, label?, tone?, dash? }`):
@@ -550,8 +551,9 @@ labels.push(...routed.plan.labels);   // 已按 edgeLabel / labelBoxSize 口径�
 - **同行直连**: 两端端口 y 对齐 → 0 折弯直线, 不占 lane。
 - **跨行分 lane**: 按 `LANE_STEP_MIN`(15px)在 `corridor.rect` 内分配独立竖向 lane; 按 `(from 端口 y, to 端口 y, id)` 升序从左到右排布, 减少交叉; 两侧留安全边距(≥ `LANE_STEP_MIN / 2`, 且 ≥ 标签遮罩半高)。
 - **共享端行错开 `t`**: 同一端行 y(含不同卡片)的端口居中摊开, 相邻偏移差 `LANE_STEP_MIN`; 同一条边两端在同一行时共用偏移(保持直线)。横段不再共线 → 消除 `edge_overlap`。
-- **标签落位**: 复用 `edgeLabel` / `labelBoxSize` 同一份口径。竖线段上的标签**显式旋转 -90°**(`labelAngle` 对竖线的归一化口径), 遮罩横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压两侧面板竖框线; 直线边标签横排落走廊中轴。⚠ `edgeLabel` 缺省落位是折线中点 + 横排, 竖线段上直接用它会让遮罩横跨走廊、压断框线。
-- **空间不足 fail-closed**: 返回 `{ ok:false, plan:null, diagnostics }`(诊断码 `corridor_lane_overflow` / `corridor_label_overflow` / `corridor_port_overflow` / `corridor_route_infeasible`), 提示调大 `panelGap`(或栏间 `colGap`), 不静默硬塞。
+- **标签落位**: 复用 `edgeLabel` / `labelBoxSize` 同一份口径。竖线段上的标签**显式旋转 -90°**(`labelAngle` 对竖线的归一化口径), 遮罩横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压两侧面板竖框线; 直线边标签横排落走廊中轴。⚠ `edgeLabel` 缺省落位是折线中点 + 横排, 竖线段上直接用它会让遮罩横跨走廊、压断框线。竖段标签默认落竖段中点; 若与同走廊其它标签框(直线标签 / 其它竖段标签, 按 `labelBoxSize` 真实框 + `labelClearance` 净空)冲突, 在竖段内避开禁带、落到上/下空段的确定中心(不写启发式搜索, 不跑出竖段、不压框线); 整段都放不下返回 `corridor_label_blocked`(调大 `panelGap` / `rowGap` 或精简标签)。
+- **内列前置校验**: 源 / 目标卡片必须在紧邻走廊的内侧列(按实际端口 y 判, 共享端行错开后不误报); 否则返回 `corridor_edge_blocked`(点名 edge / card / blockers), 不吐半成品 plan。
+- **空间不足 fail-closed**: 返回 `{ ok:false, plan:null, diagnostics }`(诊断码 `corridor_lane_overflow` / `corridor_label_overflow` / `corridor_port_overflow` / `corridor_route_infeasible` / `corridor_edge_blocked` / `corridor_label_blocked`), 提示调大 `panelGap`(或栏间 `colGap`), 不静默硬塞。
 
 **为什么**(手写配方时代踩出来的三条, 现在由 `routeCorridor` 守住):
 

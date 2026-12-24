@@ -11,9 +11,14 @@
 //   · 同行(两端端口 y 对齐)自动走 0 折弯直线; 跨行边按 `LANE_STEP_MIN` 在 `corridor.rect`
 //     内分配独立竖向 lane(按起终点位置有序排布, 减少交叉)
 //   · 多条边共享同一端行 y 时自动错开端口比例 `t`(按行分组居中摊开), 避开横段共线重叠
+//   · 只用于**紧邻走廊的内侧列卡片互联**: 外侧列卡片出线会穿透内侧列卡片(留到 audit 才炸
+//     5 条穿盒 error, issue 6 实测) —— 路由前按"卡面 → 走廊边"的水平带做确定性校验, 命中直接
+//     返回 `corridor_edge_blocked`(点名边 / 卡 / 挡住的卡), 不吐半成品 plan
 //   · 带标签时按 `edgeLabel` / `labelBoxSize` 同一份口径落位: 竖线段上的标签**显式旋转**
 //     (`labelAngle` = -90), 让遮罩的横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压面板竖框线;
-//     直线边标签落在走廊中轴。走廊宽 / 标签余量不够时返回结构化诊断(提示调大 panelGap),
+//     直线边标签落在走廊中轴。竖段标签默认落中点; 与其它标签(直线标签 / 其它竖段标签)净空
+//     冲突时, 在竖段内按解析区间选不冲突的确定位置(不启发式搜索), 整段放不下返回
+//     `corridor_label_blocked`。走廊宽 / 标签余量不够时返回结构化诊断(提示调大 panelGap),
 //     绝不静默硬塞
 //
 // 与 `routeOrthogonal` / `assignLanes` 的关系:
@@ -28,7 +33,7 @@ import { type Pt, type Rect, round1 } from '../geometry/vec.js';
 import { type Side, portPoint } from '../geometry/port.js';
 import { type Tone } from '../theme.js';
 import { edgeLabel, labelAngle, labelBoxSize } from '../shapes/edge.js';
-import type { SceneLabel } from './audit.js';
+import { type SceneLabel, labelRect } from './audit.js';
 import { LANE_STEP_MIN } from './lanes.js';
 import { type PanelCorridor } from './panels.js';
 import { routeOrthogonal } from './route.js';
@@ -68,7 +73,9 @@ export type CorridorDiagnosticCode =
   | 'corridor_lane_overflow'
   | 'corridor_label_overflow'
   | 'corridor_port_overflow'
-  | 'corridor_route_infeasible';
+  | 'corridor_route_infeasible'
+  | 'corridor_edge_blocked'
+  | 'corridor_label_blocked';
 
 /** 结构化诊断: 点名走廊 / 边 / 卡片 + 需要多少 px / 现在多少 px + 可动的旋钮 */
 export type CorridorDiagnostic = {
@@ -78,8 +85,10 @@ export type CorridorDiagnostic = {
   corridor: { scope: PanelCorridor['scope']; from: string; to: string };
   /** 相关边 id(若适用) */
   edge?: string;
-  /** 相关卡片 id(端口溢出时) */
+  /** 相关卡片 id(端口溢出时为端点卡; 出线被挡时为不在内侧列的那张端点卡) */
   card?: string;
+  /** 挡在水平出线带上的卡片 id(按距离升序 + id 码点序; 仅 `corridor_edge_blocked`) */
+  blockers?: string[];
   /** 需要的最小尺寸(px) */
   needed: number;
   /** 当前可用尺寸(px) */
@@ -235,6 +244,181 @@ function staggerPorts(ends: EndRef[], corridor: PanelCorridor): CorridorDiagnost
   return diags;
 }
 
+// --- 前置校验: 端点卡片必须紧邻走廊(水平出线带不穿同侧其它卡) --------
+//
+// 为什么做成几何判定而不是"信作者": 实测(issue 6)把外侧列(col 0)卡片直接传给 routeCorridor,
+// 水平出线穿透内侧列(col 1)卡片, 本函数静默吐折点直到 audit 一次性炸 5 条穿盒 error。
+// 判据只看**实际端口 y**(共享端行已按 t 错开, 不能拿行中心误报):
+//   · 端点卡片面朝走廊的一侧 → corridor.rect 对应边 形成水平带
+//   · 与这条带横向正重叠、且纵向包住实际端口 y 的其它卡片(排除该边自身 from/to)= 阻挡卡
+type EndBlockCheck = {
+  edgeId: string;
+  end: 'from' | 'to';
+  cardId: string;
+  from: string;
+  to: string;
+  rect: Rect;
+  side: Side;
+  /** 实际端口点(已含共享端行偏移) */
+  port: Pt;
+};
+
+const cmpId = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+function edgeBlockDiags(
+  checks: readonly EndBlockCheck[],
+  corridor: PanelCorridor,
+  cards: Record<string, Rect>,
+): CorridorDiagnostic[] {
+  const diags: CorridorDiagnostic[] = [];
+  const c = corridor.rect;
+  const ids = Object.keys(cards).sort(cmpId);
+  for (const k of checks) {
+    const faceX = k.side === 'right' ? k.rect.x + k.rect.w : k.rect.x;
+    const corridorX = k.side === 'right' ? c.x : c.x + c.w;
+    const bandLo = Math.min(faceX, corridorX);
+    const bandHi = Math.max(faceX, corridorX);
+    const run = bandHi - bandLo;
+    if (run <= EPS) continue;
+    const blockers: Array<{ id: string; dist: number }> = [];
+    for (const id of ids) {
+      if (id === k.from || id === k.to) continue;
+      const r = cards[id];
+      // 纵向: 实际端口 y 落在这张卡内部才算挡住水平段(擦边不算)
+      if (!(k.port.y > r.y + EPS && k.port.y < r.y + r.h - EPS)) continue;
+      // 横向: 卡片与"卡面 → 走廊边"的水平带正重叠
+      if (Math.min(r.x + r.w, bandHi) - Math.max(r.x, bandLo) <= EPS) continue;
+      const near = k.side === 'right' ? r.x : r.x + r.w;
+      blockers.push({ id, dist: Math.abs(near - faceX) });
+    }
+    if (!blockers.length) continue;
+    blockers.sort((a, b) => a.dist - b.dist || cmpId(a.id, b.id));
+    const blockerIds = blockers.map((b) => b.id);
+    const endName = k.end === 'from' ? '起点' : '终点';
+    const faceName = k.side === 'right' ? '右面' : '左面';
+    const direction = k.end === 'from' ? '出线' : '入线';
+    diags.push({
+      code: 'corridor_edge_blocked',
+      message: `边 ${k.edgeId} 的${endName}卡片 ${k.cardId} 不在紧邻走廊的内侧列: 其${faceName}水平${direction}要到走廊会被卡片 ${blockerIds.join(' / ')} 挡住(端口 y=${round1(k.port.y)} 落在该卡纵向范围内) —— routeCorridor 只接受紧邻走廊的内侧列卡片互联; 改从内侧列卡片出/入、调整卡片列位, 或用 routeOrthogonal 显式 via 走顶部/底部外绕`,
+      corridor: corridorTag(corridor),
+      edge: k.edgeId,
+      card: k.cardId,
+      blockers: blockerIds,
+      needed: round1(run),
+      available: round1(Math.min(run, blockers[0].dist)),
+      supportedFixes: [
+        `把边 ${k.edgeId} 的${endName}换成紧邻走廊的内侧列卡片(改 from / to)`,
+        `把卡片 ${k.cardId} 挪到内侧列(改 layoutPanels 的 columns / card.col 后重排)`,
+        '若这条边必须从外侧列出发: 不要喂 routeCorridor, 用 routeOrthogonal 的显式 via 走顶部/底部外绕',
+      ],
+    });
+  }
+  return diags;
+}
+
+// --- 竖段标签落位: 默认中点冲突时按净空区间确定避让 -------------------
+
+type LabelSize = { width: number; height: number };
+
+/** 两盒在给定净空下互不相犯(至少一轴间距 ≥ gap) */
+function boxesClear(a: Rect, b: Rect, gap: number): boolean {
+  return a.x + a.w + gap <= b.x + EPS
+    || b.x + b.w + gap <= a.x + EPS
+    || a.y + a.h + gap <= b.y + EPS
+    || b.y + b.h + gap <= a.y + EPS;
+}
+
+/** 旋转后标签的轴对齐检测矩形(复用 audit 的 labelRect —— 审计与路由同一份框) */
+const probeLabelRect = (x: number, y: number, size: LabelSize, rotate: number): Rect =>
+  labelRect({ id: 'probe', at: { x, y }, width: size.width, height: size.height, rotate });
+
+/**
+ * 竖段标签的确定落位: 默认中点 → 与其它标签框净空冲突时在竖段内避让 → 整段放不下返回 null。
+ *
+ * 不写启发式搜索: 标签 rotate -90° 后, 在固定 lane x 上对任一障碍框的 y 冲突区是一段**开区间**
+ * (障碍长 + 2×净空 + 标签沿 y 占位); 把它们与竖段可用中心区间求差得到空段, 按"离默认中点最近 /
+ * 平手取上段"排序后取空段中心(即上段 / 下段空段中心)。0.05 的取整余量用来兜 `round1` 抖动,
+ * 落点最后仍过一次真实框校验(不跑出竖段、不压走廊两侧面板框线、净空达标)。
+ */
+function placeVerticalLabel(args: {
+  x: number;
+  segMinY: number;
+  segMaxY: number;
+  defaultY: number;
+  size: LabelSize;
+  rotate: number;
+  obstacles: readonly Rect[];
+  clearance: number;
+  corridorRect: Rect;
+}): { y: number } | null {
+  const { x, segMinY, segMaxY, defaultY, size, rotate, obstacles, clearance, corridorRect } = args;
+  if (segMaxY - segMinY <= EPS) return null;
+  const fitsAt = (y: number): boolean => {
+    const box = probeLabelRect(x, y, size, rotate);
+    if (box.y < segMinY - EPS || box.y + box.h > segMaxY + EPS) return false;
+    if (box.x < corridorRect.x - EPS || box.x + box.w > corridorRect.x + corridorRect.w + EPS) return false;
+    for (const o of obstacles) if (!boxesClear(box, o, clearance)) return false;
+    return true;
+  };
+  // 默认中点(保旧行为): 不冲突就原样落位
+  const defaultCand = round1(defaultY);
+  if (fitsAt(defaultCand)) return { y: defaultCand };
+
+  // 竖段里标签沿 y 的占位 = 遮罩宽(rotate -90° 宽高互换); 0.05 覆盖 round1 抖动
+  const half = size.width / 2;
+  const slack = 0.05;
+  const lo = segMinY + half + slack;
+  const hi = segMaxY - half - slack;
+  if (lo > hi + EPS) return null;
+  const probe = probeLabelRect(x, defaultY, size, rotate);
+  const gap = clearance + slack;
+  const blocked: Array<[number, number]> = [];
+  for (const o of obstacles) {
+    const sepX = probe.x + probe.w + gap <= o.x + EPS || o.x + o.w + gap <= probe.x + EPS;
+    if (sepX) continue;
+    // 本标签中心 y 落在 (low, high) 内就与障碍框净空不足
+    const low = o.y - gap - half;
+    const high = o.y + o.h + gap + half;
+    const a = Math.max(low, lo);
+    const b = Math.min(high, hi);
+    if (b > a + EPS) blocked.push([a, b]);
+  }
+  // 合并禁带(闭区间表示并集; 区间外即净空达标)
+  blocked.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const merged: Array<[number, number]> = [];
+  for (const [a, b] of blocked) {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1] + EPS) last[1] = Math.max(last[1], b);
+    else merged.push([a, b]);
+  }
+  // 可用中心区间 [lo, hi] 扣掉禁带 → 若干空段
+  const free: Array<[number, number]> = [];
+  let cursor = lo;
+  for (const [a, b] of merged) {
+    if (a > cursor + EPS) free.push([cursor, a]);
+    cursor = Math.max(cursor, b);
+  }
+  if (cursor < hi - EPS) free.push([cursor, hi]);
+  if (!free.length) return null;
+  const ordered = free
+    .map(([f0, f1]) => ({ f0, f1, center: (f0 + f1) / 2 }))
+    .sort((p, q) => Math.abs(p.center - defaultY) - Math.abs(q.center - defaultY) || p.center - q.center);
+  for (const f of ordered) {
+    // 候选: 空段中心(取整到 0.1) + 空段内最近的两个十分位边界(至多 3 个, 不扫全段)
+    const tMin = Math.ceil(f.f0 * 10 - 1e-6);
+    const tMax = Math.floor(f.f1 * 10 + 1e-6);
+    if (tMin > tMax) continue;
+    const tCenter = Math.min(tMax, Math.max(tMin, Math.round(f.center * 10)));
+    const cands = [...new Set([tCenter, tMin, tMax])];
+    for (const t of cands) {
+      const y = round1(t / 10);
+      if (y < f.f0 - EPS || y > f.f1 + EPS) continue;
+      if (fitsAt(y)) return { y };
+    }
+  }
+  return null;
+}
+
 // --- 主入口 -------------------------------------------------------------
 
 /**
@@ -246,7 +430,11 @@ function staggerPorts(ends: EndRef[], corridor: PanelCorridor): CorridorDiagnost
  *   ③ 跨行边 → 按 (from 端口 y, to 端口 y, id) 升序分配 lane, lane 从左到右铺在
  *      `corridor.rect` 内(两侧留安全边距, 相邻间距 ≥ `LANE_STEP_MIN`)
  *   ④ 标签: 竖线段上的标签显式旋转 -90°(横向占位 = 遮罩高), 直线边标签落走廊中轴
- *   ⑤ 空间不足(装不下 lane / 标签 / 端口) → `ok:false` + 结构化诊断, 不静默硬塞
+ *   ⑤ 前置校验: 源 / 目标卡片必须紧邻走廊的内侧列(按实际端口 y 判水平带是否被同侧卡片挡住)
+ *      → 命中返回 `corridor_edge_blocked`(点名 edge / card / blockers), 不吐半成品 plan
+ *   ⑥ 空间不足(装不下 lane / 标签 / 端口) → `ok:false` + 结构化诊断, 不静默硬塞
+ *   ⑦ 竖段标签: 默认中点; 与同走廊其它标签框净空冲突时在竖段内解析避让(空段中心),
+ *      整段放不下返回 `corridor_label_blocked`
  */
 export function routeCorridor(spec: CorridorRouteSpec): CorridorRouteResult {
   const corridor = spec?.corridor;
@@ -363,6 +551,20 @@ export function routeCorridor(spec: CorridorRouteSpec): CorridorRouteResult {
     const toPt = portPoint(p.toRect, { side: p.toSide, t: toT });
     return { p, fromT, toT, fromPt, toPt, straight: Math.abs(fromPt.y - toPt.y) <= EPS };
   });
+  // --- ③.5 前置校验: 端点卡片必须紧邻走廊(水平出线带穿卡 → 当场诊断) ----
+  const blockDiags = edgeBlockDiags(
+    routed.flatMap((r) => {
+      const edge = r.p.edge;
+      const shared = { edgeId: edge.id, from: edge.from, to: edge.to };
+      return [
+        { ...shared, end: 'from' as const, cardId: edge.from, rect: r.p.fromRect, side: r.p.fromSide, port: r.fromPt },
+        { ...shared, end: 'to' as const, cardId: edge.to, rect: r.p.toRect, side: r.p.toSide, port: r.toPt },
+      ];
+    }),
+    corridor, cards,
+  );
+  if (blockDiags.length) return { ok: false, plan: null, diagnostics: blockDiags };
+
   const cross = routed.filter((r) => !r.straight);
   const straight = routed.filter((r) => r.straight);
   const N = cross.length;
@@ -476,7 +678,6 @@ export function routeCorridor(spec: CorridorRouteSpec): CorridorRouteResult {
 
   // --- ⑦ 逐条路由(喂 routeOrthogonal 的显式 via, 不改单边行为) -----------
   const routes: CorridorRoute[] = [];
-  const labels: SceneLabel[] = [];
   const routeDiags: CorridorDiagnostic[] = [];
   routed.forEach((r, i) => {
     const edge = r.p.edge;
@@ -517,39 +718,92 @@ export function routeCorridor(spec: CorridorRouteSpec): CorridorRouteResult {
         });
       }
     }
-    let label: SceneLabel | undefined;
-    if (edge.label !== undefined) {
-      if (r.straight) {
-        // 直线边: 标签落走廊中轴(横排), 宽度已在上面校验过 ≤ 走廊宽
-        label = edgeLabel(
-          { id: edge.id, points, tone: edge.tone },
-          edge.label,
-          { at: { x: round1(rect.x + rect.w / 2), y: round1(r.fromPt.y) } },
-        );
-      } else {
-        // 竖线段: 显式旋转 -90°(labelAngle 对竖线的归一化口径), 横向占位 = 遮罩高
-        const laneX = lane as number;
-        const midY = round1((r.fromPt.y + r.toPt.y) / 2);
-        const rotate = labelAngle([{ x: laneX, y: r.fromPt.y }, { x: laneX, y: r.toPt.y }]);
-        label = edgeLabel(
-          { id: edge.id, points, tone: edge.tone },
-          edge.label,
-          { at: { x: laneX, y: midY }, rotate },
-        );
-      }
-      labels.push(label);
-    }
     routes.push({
       id: edge.id, from: edge.from, to: edge.to,
       points, bends, straight: r.straight, lane,
       fromT: r.fromT, toT: r.toT,
       fromSide: r.p.fromSide, toSide: r.p.toSide,
-      ...(label ? { label } : {}),
       ...(edge.tone !== undefined ? { tone: edge.tone } : {}),
       ...(edge.dash !== undefined ? { dash: edge.dash } : {}),
     });
   });
   if (routeDiags.length) return { ok: false, plan: null, diagnostics: routeDiags };
+
+  // --- ⑧ 标签落位(直线落走廊中轴; 竖段默认中点, 与其它标签冲突时在竖段内避让) ---
+  const labelByIdx = new Map<number, SceneLabel>();
+  const obstacleRects: Rect[] = [];
+  // 直线标签位置固定, 先把它们全部落位(竖段标签避让时把直线标签当障碍)
+  routed.forEach((r, i) => {
+    const edge = r.p.edge;
+    if (edge.label === undefined || !r.straight) return;
+    const label = edgeLabel(
+      { id: edge.id, points: routes[i].points, tone: edge.tone },
+      edge.label,
+      { at: { x: round1(rect.x + rect.w / 2), y: round1(r.fromPt.y) } },
+    );
+    labelByIdx.set(i, label);
+    obstacleRects.push(labelRect(label));
+  });
+  // 竖段标签按 lane 从左到右(平手按 edge id 码点序)确定处理顺序, 前一条落位成为后一条的障碍
+  const verticalOrder = routed
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => !r.straight && r.p.edge.label !== undefined)
+    .sort((a, b) => (laneOf.get(a.i) as number) - (laneOf.get(b.i) as number) || cmpId(a.r.p.edge.id, b.r.p.edge.id));
+  const labelDiags: CorridorDiagnostic[] = [];
+  for (const { r, i } of verticalOrder) {
+    const edge = r.p.edge;
+    if (edge.label === undefined) continue;
+    const size = labelSize.get(i)!;
+    const laneX = laneOf.get(i) as number;
+    const pts = routes[i].points;
+    // 实际竖段(取折点列 y, 已 round1); 跨行边折点列为 [端口, 上折点, 下折点, 端口]
+    const segA = pts[1].y;
+    const segB = pts[2].y;
+    const segMinY = Math.min(segA, segB);
+    const segMaxY = Math.max(segA, segB);
+    const defaultY = round1((r.fromPt.y + r.toPt.y) / 2);
+    const rotate = labelAngle([{ x: laneX, y: r.fromPt.y }, { x: laneX, y: r.toPt.y }]);
+    const placed = placeVerticalLabel({
+      x: laneX, segMinY, segMaxY, defaultY, size, rotate,
+      obstacles: obstacleRects, clearance, corridorRect: rect,
+    });
+    if (!placed) {
+      const segLen = round1(segMaxY - segMinY);
+      const needed = round1(size.width + 2 * clearance);
+      labelDiags.push({
+        code: 'corridor_label_blocked',
+        message: `边 ${edge.id} 的竖段标签 "${edge.label}" 在竖段 ${segLen}px 内找不到避开其它标签的落位(标签沿竖段占 ${round1(size.width)}px + 净空 ${clearance}px, 默认中点与直线标签 / 其它竖段标签冲突且上/下空段都放不下) —— 调大 panelGap / rowGap 拉长竖段或拉开 lane, 或精简标签文案`,
+        corridor: corridorTag(corridor),
+        edge: edge.id,
+        needed,
+        available: segLen,
+        supportedFixes: [
+          '把 panelGap / rowGap 调大(竖段更长、lane 间距更开)',
+          `精简边 ${edge.id} 的标签文案(竖段上标签沿 y 占位 = 遮罩宽)`,
+          '把标签挪到别的边 / 合并成一条主干边(拓扑决策)',
+        ],
+      });
+      continue;
+    }
+    const label = edgeLabel(
+      { id: edge.id, points: pts, tone: edge.tone },
+      edge.label,
+      { at: { x: laneX, y: placed.y }, rotate },
+    );
+    labelByIdx.set(i, label);
+    obstacleRects.push(labelRect(label));
+  }
+  if (labelDiags.length) return { ok: false, plan: null, diagnostics: labelDiags };
+
+  // 标签 / route 的 label 字段按入参边顺序组装(plan.labels 与带 label 的边同序)
+  const labels: SceneLabel[] = [];
+  routes.forEach((route, i) => {
+    const label = labelByIdx.get(i);
+    if (label) {
+      route.label = label;
+      labels.push(label);
+    }
+  });
 
   const plan: CorridorPlan = {
     corridor,

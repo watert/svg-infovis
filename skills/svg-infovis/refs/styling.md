@@ -34,6 +34,7 @@ date: 2026-12-01T18:40:00+08:00
 | `theme` | `THEMES.light` | 一般由出口统一给, 别逐节点写 |
 
 ⚠ **`variant: 'tint'` 的描边取 `tones[tone].solidBorder`, 不是 `border`** —— `toneStyle()` 里 `border` 是给白底 `outline` 用的浅色, 压不住 tint 底, 所以 tint 描边借深一档的 `solidBorder`。以 `slate` 为例: tint 描边是 light `#334155` / dark `#64748b` / paper `#1f2937`(不是主题色表那列 `border` 的 `#94a3b8` / `#475569` / `#111827`); 取色统一走 `toneStyle(theme, tone, variant)`, 别自己拼。
+⚠ **节点次标签 `sub` 的透明度按 variant 分档**: `outline` / `tint` 仍带 `opacity: 0.72` 淡化; **`solid` 档不降透明度**(与主标签同用 `solidText`, 层级靠字号 −2 与字重 400 守) —— 深底白字(blue 等)与 `amber` 浅底深字都不被 0.72 压低对比度。
 
 **`edgeStyles`** —— 值类型 `Omit<EdgeProps, 'points'>`
 

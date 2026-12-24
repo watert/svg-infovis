@@ -54,10 +54,13 @@ describe('sequence 模板 · 内置示例', () => {
     //     这两处, 元素数与全部坐标一字未动; 语义元素插在根的头一个子元素位(AT 按位置取用)。
     //  ⑥ 260924 issue 4 换一次(默认观感): light outline `border` 300 → 400 档(节点描边 #cbd5e1 → #94a3b8),
     //     组框缺省 dash `6 5` → `2 4` / 线宽 1.5 → 1 / 标题 12 → 11。坐标未动, 只变描边色与组框样式。
+    //  ⑦ 261224 issue 6 换一次(solid 副标题对比度 L1 口径): `variant: 'solid'` 节点的 `sub` 行不再叠
+    //     `opacity: 0.72`(见 `test/solid-sub-contrast.test.ts`) —— 本模板的 `gw`(blue solid + sub
+    //     '鉴权 + 路由')因此少一个 opacity 属性, 其余全部字节一字未动(坐标 / 元素数 / 字色不变)。
     // 各轮的判据与 diff 都在本文件 + `label-box-size` / `label-rotate` / `semantic-slots` / `text-center` 里钉着。)
     const { scene, opts } = build(DEMO_SEQUENCE);
     expect(createHash('sha256').update(tryExport(scene, opts).svg).digest('hex'))
-      .toBe('a615ac47822672b6b92175681113b0b7466398d318c9e8c2d3d85a525fd8d026');
+      .toBe('3561cbc1453f57624904706bc0ac8b64eb2f358027fce9290f126be1e4f768d2');
   });
 
   it('全绿出图: 0 error / 0 warning, 产物无 NaN', () => {

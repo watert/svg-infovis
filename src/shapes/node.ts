@@ -62,7 +62,7 @@ export type NodeProps = {
   h: number;
   /** 主标签(可含 `\n`: 逐行照画, 行块对盒中心对称) */
   label?: string;
-  /** 次标签(小两号、更淡, 主标签行块下方)。**同样支持 `\n`** —— 与 `label` 同一行距口径 */
+  /** 次标签(小两号; outline / tint 带 0.72 淡化, solid 档不降透明度, 主标签行块下方)。**同样支持 `\n`** —— 与 `label` 同一行距口径 */
   sub?: string;
   radius?: number;
   /** 形状(缺省 `rect`)。**几何 bbox 恒等于 rect** —— 三种形态都顶满盒子, 见 NodeGeometry.rect */
@@ -387,6 +387,10 @@ export function nodeShape(p: NodeProps): DGroup {
   // 没有任何东西会响 —— 盒按一行给、字按 N 行画, 门禁只判宽, 全绿出厂。
   if (p.label) {
     const gap = size * NODE_TEXT_LAYOUT.lineGapEm;
+    // solid 档的次标签不降透明度(issue 6): solidText 是深底白字 / amber 浅底深字, 再叠 0.72 会把对比度压低
+    // (light/dark 下 blue → 3.44:1, emerald → 2.67:1); 层级改由字号 −2 与字重 400 守住。
+    // outline / tint 仍保持 0.72 淡化口径(老产物字节不变)。
+    const dimSub = p.variant !== 'solid';
     const rows: Array<{ content: string; rowSize: number; dim?: boolean }> = [
       ...p.label.split('\n').map((content) => ({ content, rowSize: size })),
       ...(p.sub ? p.sub.split('\n').map((content) => ({ content, rowSize: subSize, dim: true as const })) : []),
@@ -411,7 +415,7 @@ export function nodeShape(p: NodeProps): DGroup {
         x: anchorX, y, content: row.content, weight: rowWeight, theme,
         attrs: {
           ...anchorAttrs(anchor), 'font-size': row.rowSize, fill: ink,
-          ...(row.dim ? { opacity: 0.72 } : {}), 'font-family': 'inherit',
+          ...(row.dim && dimSub ? { opacity: 0.72 } : {}), 'font-family': 'inherit',
         },
       }));
     });
