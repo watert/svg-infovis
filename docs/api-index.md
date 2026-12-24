@@ -16,7 +16,7 @@ date: 2026-12-24T12:00:00+08:00
 | 入口 | 放什么 | 含 `node:fs` / optional 依赖 | 何时用 |
 |---|---|---|---|
 | `.` | 主 barrel: 描述符与序列化 / 主题 / 守卫 / 几何 / 形状与排版件 / 刀刃(路由·布局·审计) / `scene` 与 `export` / `isMainModule` | 否(浏览器安全) | **绝大多数消费方**直接从这里引 |
-| `./patterns` | 高层声明式场景 Builder / 插画组装; **Phase 1 / 0.4.0 落地中**(不进 barrel, 预留未来整块迁出伴生包; 路线见 `../visual-patterns-roadmap.md`) | 落地中, 以源码为准 | 等 Phase 1 落地后用于整图声明式组装; 落地前不承诺具体函数名 |
+| `./patterns` | 高层声明式场景 Builder / 插画组装(0.4.0 起公开; 不进 barrel, 预留未来整块迁出伴生包; 路线见 `../visual-patterns-roadmap.md`) | `buildPanelsScene` / `buildValueChainScene` / `embedIllustration` / `buildIllustrationScene` + `BuiltDiagram` | 用声明式 Spec 组装整图 / 拼具象隐喻插画资产时 |
 | `./blocks` | 带数值语义的组合块: `progressBlock` / `stackedBarBlock` / `pictogramShape`(+ `pictogramFit`) | 否 | 进度条 / 堆叠条 / 图标阵列; 刻意不进 barrel |
 | `./icons/lucide` | 图标素材读盘(`iconAsset` / `iconNames` / `findIcon` / `iconAssets` / `iconFromSvg` / `iconFromFile`) | **是**(唯一含 `node:fs`; optional 依赖 `lucide-static`) | 需要图标素材时; 与浏览器入口隔离 |
 | `./geometry` | 纯几何原语聚合(原 10 条 `geometry/*`): 向量 / 圆角路径 / 谓词 / 行块与行内标记 / 端口与盒 / 格子 / 摆放 | 否 | 只要纯几何、不要形状与审计侧时 |
@@ -95,11 +95,14 @@ date: 2026-12-24T12:00:00+08:00
 
 > ⚠ 想读盘取图标素材(`iconAsset` / `findIcon` 等)请走独立入口 `./icons/lucide` —— 它含 `node:fs`, 刻意不在主 barrel。
 
-## `./patterns` — 高层声明式场景 Builder(Phase 1 / 0.4.0 落地中)
+## `./patterns` — 高层声明式场景 Builder + 插画组装(独立聚合入口, **不进 barrel**)
 
-- **定位**: 高层声明式 Builder / 插画组装入口, **不进 barrel**, 预留未来整块迁出伴生包。
-- **现状**: Phase 1 / 0.4.0 **落地中**; 路线、契约方向与候选清单见 `../visual-patterns-roadmap.md`。落地前不承诺具体函数名; 已落地内容以源码与 `package.json` 为准。
-- **何时用**: 要在其落地后写 25–40 行纯业务 Spec 直接组装整图、并拿到底层 `Scene` / 导出选项 / `plan` 读数时。
+所有 Builder 共享 `BuiltDiagram<TPlan> = { scene, options, plan }` 契约；路线与后续期次见 `../visual-patterns-roadmap.md`。
+
+- **契约**: `BuiltDiagram<TPlan>` · `DiagramChrome`(`title?` / `sub?` / `footer?` / `theme?` / `maxWidth?` / `level?`) · `PATTERNS_DEFAULTS`
+- **卡片墙 Builder**: `buildPanelsScene(spec: PanelsSceneSpec): BuiltDiagram<PanelsPlan>` —— `layoutPanels` + `routeCorridor` + `chrome` 的声明式薄封装(面板 / 栏卡 / 组标题 / 内边 / 跨栏边分组 / 样式覆盖); 等价范本 `templates/panels.ts`
+- **M1 箭形价值链**: `chevronRowGeometry` / `CHEVRON_LAYOUT` 几何原语 + `buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>`(纯箭形链或下方挂齐列子卡片, 宽走 `nodeFit` 反算); 示例 `examples/gallery/value-chain.ts`
+- **插画资产包协议**: `embedIllustration(svgText, meta, { rect, idPrefix?, palette? })`(无字静态 SVG + `meta.json`: `embedAsset` fail-closed 守卫 / 禁 `<text>`/`<tspan>` / viewBox 对账 / `paletteSlots` 字面替换 / `xMidYMid meet` 锚点与槽位坐标投影) 与 `buildIllustrationScene(svgText, meta, { title?, callouts?, footer?, ... })`; 种子资产 `assets/illustrations/{iceberg,balance-scale}/{<name>.svg,.meta.json,.guide.md}`; 示例 `examples/gallery/illustration-kit.ts`
 
 ## `./blocks` — 带数值语义的组合块(独立入口, **不进 barrel**)
 

@@ -21,7 +21,7 @@
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { buildIllustrationScene } from './src/embed/illustration';
+import { buildIllustrationScene } from '@watert/svg-infovis/patterns';
 import { runScene } from './scripts/runner';
 const svg = readFileSync('assets/illustrations/balance-scale/balance-scale.svg', 'utf8');
 const meta = JSON.parse(readFileSync('assets/illustrations/balance-scale/balance-scale.meta.json', 'utf8'));

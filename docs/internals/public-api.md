@@ -21,7 +21,7 @@ date: 2026-12-24T12:00:00+08:00
 | 入口 | 放什么 | 边界 |
 |---|---|---|
 | `.` | 主 barrel: 描述符与序列化 / 主题 / 守卫 / 几何 / 形状 / 刀刃 / `scene` 与 `export` / `isMainModule` | 浏览器安全、零 `node:fs`; 绝大多数消费方只走它 |
-| `./patterns` | 高层声明式场景 Builder / 插画组装(**Phase 1 / 0.4.0 落地中**) | 不进 barrel, 预留未来整块迁出伴生包 |
+| `./patterns` | 高层声明式场景 Builder / 插画组装(`buildPanelsScene` / `buildValueChainScene` / `embedIllustration` / `buildIllustrationScene`) | 不进 barrel, 预留未来整块迁出伴生包 |
 | `./blocks` | 带数值语义的组合块(进度条 / 堆叠条 / 图标阵列) | 不进 barrel; 合并原 `blocks/progress` 与 `blocks/pictogram` |
 | `./icons/lucide` | 图标素材读盘 | **唯一含 `node:fs`** + optional 依赖 `lucide-static`; 与浏览器入口隔离 |
 | `./geometry` | 纯几何原语聚合(原 10 条 `geometry/*`) | 只要纯几何、不要形状与审计侧时用 |
@@ -40,7 +40,7 @@ date: 2026-12-24T12:00:00+08:00
 | `./geometry/*`(10 条) | `./geometry`(主 barrel 也导出其中大部分) |
 | `./blocks/progress` · `./blocks/pictogram` | `./blocks` |
 | `./icons/lucide` | `./icons/lucide`(语义不变) |
-| 新增 | `./patterns`(Phase 1 / 0.4.0 落地中) |
+| 新增 | `./patterns`(0.4.0 起公开) |
 | 不变 | `./package.json` |
 
 - **不在公共面里**: `src/` 内部文件(除经 6 入口导出者)、`templates/*`(仓内按路径引)、`examples/*`、`scripts/*`、

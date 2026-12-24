@@ -43,7 +43,7 @@ date: 2026-09-26T21:30:00+08:00
 
 ## 后续方向
 
-- **`package.json` `exports` 公共面瘦身：54 条 → 6 条（261224 审计，建议趁 `0.4.0` 一次性收口）** ——
+- **`package.json` `exports` 公共面瘦身：54 条 → 6 条（261224 已随 `0.4.0` 一次性收口落地）** ——
   实测扫描本仓（`website`/`examples`/`templates`/`scripts`/`test`）与全部下游仓，现有 54 条逐文件映射的子路径里 **47 条（87%）为 0 次代码 `import`**，95%+ 消费方只走主入口 `.`（且本包已声明 `sideEffects: false` + ESM-only，打包器原生按符号 tree-shake）。继续按 1:1 文件名暴露不但让 `package.json` 膨胀、违背 `public-api.md` 白名单防内部文件泄出的初衷，还把内部模块搬家全锁死成 L3 破坏。
   - **目标 6 条（按硬技术边界划分，不再按文件名）**：
     1. `.`（主 barrel，零 `node:fs`、浏览器安全，含 `isMainModule` 可并掉 `./runtime`）
@@ -177,7 +177,7 @@ date: 2026-09-26T21:30:00+08:00
 - **美学度量校准** —— 攒够 ≥3 张真实图的踩坑样本后才谈把警告升级为判据(现在启发式一律 warning)
 - **一维约束账本之上的列心求解 / 回吐重解、跳线(line jump)** —— 按证据排期
 - **整幅外来素材不进净空门禁** —— 图标 / 网格底纹 / `embedAsset` 同档, 边与标签压在图表上眼下无人管; 要收口得先按纪律 9 举证 + 纪律 11 给旋钮, 现在靠作者留位(见 `QUICKREF.md` 误用表)
-- **逻辑视觉模式与插画资产包(261224 规划, 详版见 `docs/visual-patterns-roadmap.md`)** —— 面向非数据驱动的战略 / 商业 / 架构视觉表达, **公共面锁死为同仓单聚合子路径 `./patterns`(不进 barrel、内部私有, 预留未来整块迁出伴生包)**, 统一吐 `BuiltDiagram = { scene, options, plan }` 契约消除胶水税, 拆两条互补路线: ① **3+1 纯几何模式 + 存量模板 Builder 收口**(箭形价值链 / 正反两用梯形叠层兼管漏斗·金字塔·神庙 / 极坐标同心圆与飞轮 / 阶梯, 及 `panels`/`quadrant`/老模板的统一收口, 不碰正交路由内核); ② **具象隐喻资产包(`illustration-kit`)**(冰山 / 天平 / 拼图 / 双翼等不进几何内核), 采用**纯净无字静态 SVG + `meta.json`(viewBox / 命名锚点 / 文字槽 / 可选色槽) + `guide.md`** 三件套, 复用 `embedAsset` + `xMidYMid meet` 坐标投影, 让底图归插画、文字与标注线照常归内核走 `audit` 门禁
+- **逻辑视觉模式与插画资产包(261224 规划, Phase 1 已随 0.4.0 经 `./patterns` 落地; 详版见 `docs/visual-patterns-roadmap.md`)** —— 面向非数据驱动的战略 / 商业 / 架构视觉表达, **公共面锁死为同仓单聚合子路径 `./patterns`(不进 barrel、内部私有, 预留未来整块迁出伴生包)**, 统一吐 `BuiltDiagram = { scene, options, plan }` 契约消除胶水税, 拆两条互补路线: ① **3+1 纯几何模式 + 存量模板 Builder 收口**(箭形价值链 / 正反两用梯形叠层兼管漏斗·金字塔·神庙 / 极坐标同心圆与飞轮 / 阶梯, 及 `panels`/`quadrant`/老模板的统一收口, 不碰正交路由内核); ② **具象隐喻资产包(`illustration-kit`)**(冰山 / 天平 / 拼图 / 双翼等不进几何内核), 采用**纯净无字静态 SVG + `meta.json`(viewBox / 命名锚点 / 文字槽 / 可选色槽) + `guide.md`** 三件套, 复用 `embedAsset` + `xMidYMid meet` 坐标投影, 让底图归插画、文字与标注线照常归内核走 `audit` 门禁
 - **几何谓词层的坏中间量没有出口(260926 对账记下, 不立项)** —— `guard` 守的是**传入**的坏值
   (shape 入参的 rect / points / 旋钮 / 词表), 守不到**推导出来的**: `orthogonalDeviation` 的偏差 /
   `measureText` 的估宽 / 凸包遇退化点列 / 半剖面 profile 遇自交。按"启发式一律 warning、攒够 ≥3 个

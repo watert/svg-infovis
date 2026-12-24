@@ -1,6 +1,6 @@
 {
   "name": "@watert/svg-infovis",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "diagramming 几何内核: 圆角路径解算 / 几何谓词 / shapes descriptor / 字节确定的 SVG 序列化. barrel 零第三方依赖, ESM-only.",
   "keywords": [
     "svg",
@@ -33,6 +33,11 @@
       "types": "./dist/src/index.d.ts",
       "import": "./dist/src/index.js",
       "default": "./dist/src/index.js"
+    },
+    "./patterns": {
+      "types": "./dist/src/patterns/index.d.ts",
+      "import": "./dist/src/patterns/index.js",
+      "default": "./dist/src/patterns/index.js"
     },
     "./blocks": {
       "types": "./dist/blocks/index.d.ts",

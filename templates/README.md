@@ -43,7 +43,7 @@
 | `sequence.ts` | 序列 / 泳道(带 lifeline 的有序消息) | `buildSequence(spec)` → scene / `emitSequence(spec)` → 产物 | `SEQ_DEFAULTS` |
 | `layered.ts` | 分层带(带框图: 每层的层距由一维账本解出来) | `buildLayered(spec)` → scene / `emitLayered(spec)` → 产物 | `LAYERED_DEFAULTS` |
 | `lifecycle.ts` | 状态机 / 阶段带(共享列空间: 段带跨度 + 带间走廊 + 回边) | `buildLifecycle(spec)` → scene / `emitLifecycle(spec)` → 产物 | `LIFECYCLE_DEFAULTS` |
-| `panels.ts` | 多栏卡片墙(双栏 / 多栏面板 × 栏 × 行卡片; 布局核心在 core `layoutPanels`, 多边跨栏路由在 core `routeCorridor`; 声明式页眉 / 页脚走 `spec.chrome`) | `layoutPanels(spec)` → `{ ok, plan }` / `routeCorridor({ corridor, cards, edges })` → `{ ok, plan }`(core 刀)/ 示例直跑 `bun run templates/panels.ts` | `PANELS_DEFAULTS`(`src/knives/panels.ts`) |
+| `panels.ts` | 多栏卡片墙(双栏 / 多栏面板 × 栏 × 行卡片; 本模板走 `./patterns` 的 `buildPanelsScene` 声明式封装, 底层 core `layoutPanels` + `routeCorridor` + `chrome`) | `buildPanelsScene(spec)` → `{ scene, options, plan }`(./patterns; 底层 `layoutPanels` / `routeCorridor` 也可从根入口直接用)/ 示例直跑 `bun run templates/panels.ts` | `PANELS_DEFAULTS`(`src/knives/panels.ts`) |
 
 ### `sequence.ts` · 契约
 

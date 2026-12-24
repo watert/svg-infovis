@@ -86,7 +86,7 @@ barrel **不要**再 `export *` 这两个文件。route / audit 的 `export *` �
 - barrel(`src/index.ts`) —— 默认进 barrel; 两类刻意**不进**: `icons/lucide`(有 `node:fs`, 挂上 barrel
   就炸浏览器消费方)与 `blocks/*`(数值语义关在这一层, 走独立入口 `./blocks`)。barrel 的**书写顺序只是阅读导航**,
   不构成纪律(见下"机器判决")。
-- 公共面只有 6 个硬边界入口(`package.json#exports`): `.` · `./patterns`(Phase 1 / 0.4.0 落地中) ·
+- 公共面只有 6 个硬边界入口(`package.json#exports`): `.` · `./patterns` ·
   `./blocks` · `./icons/lucide` · `./geometry` · `./package.json`; 内部文件不再逐条暴露。
 - `templates/` —— **不在 `exports` 里**, 仓内按路径引。它是骨架不是库件, 出公共面要付版本债。
 - 一个文件**一个主出口**。别开 `xShape` / `xFit` / `xBlock` 五件套 —— 读数盒可以多吐, 主出口只许一个。

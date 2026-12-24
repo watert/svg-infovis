@@ -272,10 +272,13 @@ describe('patterns/panels · buildPanelsScene', () => {
       innerEdges: [{ id: 'dup', from: 'a0', to: 'a1', fromPort: 'bottom', toPort: 'top' }],
       crossEdges: [{ corridor: { scope: 'panel', from: 'left', to: 'right' }, edges: [{ id: 'dup', from: 'a0', to: 'b0' }] }],
     }))).toThrow(ShapeInputError);
-    // 私有面: barrel 不含 Builder, package.json exports 不含 ./patterns
+    // 0.4.0 公共面: ./patterns 是独立聚合入口(在 exports), 但不进主 barrel
     const barrel = readFileSync(join(import.meta.dir, '../../src/index.ts'), 'utf8');
     expect(barrel).not.toContain('patterns');
     const pkg = JSON.parse(readFileSync(join(import.meta.dir, '../../package.json'), 'utf8')) as { exports: Record<string, unknown> };
-    expect(Object.keys(pkg.exports)).not.toContain('./patterns');
+    expect(Object.keys(pkg.exports)).toContain('./patterns');
+    // 底层拆分文件不单独暴露为子路径(公开面只有单聚合入口)
+    expect(Object.keys(pkg.exports)).not.toContain('./patterns/panels');
+    expect(Object.keys(pkg.exports)).not.toContain('./patterns/value-chain');
   });
 });

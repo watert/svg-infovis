@@ -17,7 +17,7 @@ CLI 是**双运行时**: shebang `#!/usr/bin/env node`, `svginfo` 优先用 PATH
 
 ## 铁律: 改完源码必须构建, 否则消费者看到的还是上一版
 
-- `package.json` 的 `exports` 指向 **`dist/`**(三条件映射 `types` / `import` / `default`, 逐入口显式列举, **不用通配** —— 通配会让内部文件自动变成公共面, 违反白名单纪律)。公共面收口为 **6 个硬边界入口**: `.` · `./patterns`(Phase 1 / 0.4.0 落地中) · `./blocks` · `./icons/lucide`(唯一含 `node:fs`) · `./geometry` · `./package.json`; 原 53 条业务子路径不再逐个承诺, 归属映射与变更分级见 `docs/internals/public-api.md`。`dist/` 是**派生产物**: gitignored、不进版本库、**一个字都不许手改**; 源码仍是唯一事实
+- `package.json` 的 `exports` 指向 **`dist/`**(三条件映射 `types` / `import` / `default`, 逐入口显式列举, **不用通配** —— 通配会让内部文件自动变成公共面, 违反白名单纪律)。公共面收口为 **6 个硬边界入口**(0.4.0 起): `.` · `./patterns` · `./blocks` · `./icons/lucide`(唯一含 `node:fs`) · `./geometry` · `./package.json`; 原 53 条业务子路径不再逐个承诺, 归属映射与变更分级见 `docs/internals/public-api.md`。`dist/` 是**派生产物**: gitignored、不进版本库、**一个字都不许手改**; 源码仍是唯一事实
 - 「源码一存盘就立刻对所有消费者生效」这条老优势**作废**: 下游(link 过来的项目 / npm 装的用户)拿到的是构建产物 —— 改了源码不构建, 他们跑的还是上一版
 - 所以「改完是否已同步」== 是否**全绿**: 每次改完源码必须跑 `bun run verify`(=`bun run build` + `bun test` + `tsc --noEmit`), 绿了才算完成。**只跑 `bun test` 不算** —— 它不看产物, 而产物才是别人吃的那份
 - `prepare` 脚本让 `bun link` / 从 git URL 安装时自动跑一遍 `tsc -p tsconfig.build.json`: 消费者拿到的是刚构建的产物; 仓内改完源码则自己跑 `bun run verify`

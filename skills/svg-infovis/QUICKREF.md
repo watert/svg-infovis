@@ -98,6 +98,8 @@ svginfo inspect my-scene.ts --showcase --metrics  # 读数板(不出图); --fit 
 | **现成图表与结构的关系**(指标面板 / 看板: 把 echarts 那种整幅图当底板) | **图表底板(整幅外来 SVG 进 `scene.embeds`)** —— 骨架见 `refs/recipes.md` §12, 活体 `examples/gallery/embed-panel.ts` | **边 = 结构关系; 图表是底板(z 序在底, 边与标签压在它上面)** |
 | **要投稿味的克制观感**(学术图) | **不是图型, 是风格族**: `THEMES.paper` + `tint`/`struck`/`weight` 四个槽 —— 图型仍从上面选, 清单见 `refs/recipes.md` §13 | **—(风格不动拓扑)** |
 
+**高层声明式 Builder / 插画资产(`./patterns`, 独立聚合入口 · 不进 barrel)**: 卡片墙整图组装走 `buildPanelsScene`(`templates/panels.ts` 即其声明式示例); 箭形价值链走 `buildValueChainScene` / `chevronRowGeometry`(`examples/gallery/value-chain.ts`); 具象隐喻(冰山 / 天平)走 `embedIllustration` + `buildIllustrationScene`(无字静态 SVG + `meta.json` 锚点/槽位 + `guide.md`, 种子资产 `assets/illustrations/{iceberg,balance-scale}/`, 示例 `examples/gallery/illustration-kit.ts`)。
+
 **别一路只用分组框** —— "并排几栏 + 矩形节点"能表达的东西最少(只有归属), 而读者常问的是**关系**(谁连谁 / 谁碰谁)与**边界**(哪一段跨了进程)。四个以上分区就说明该换图型了。
 
 **布局 / 门禁看不动时**(先读数, 别写 debug 脚本):

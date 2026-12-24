@@ -45,7 +45,7 @@ import { THEMES, nodeFit, tryExport } from '@watert/svg-infovis';   // 主 barre
 | 入口 | 放什么 | 何时用 |
 |---|---|---|
 | `.` | **主 barrel**: 浏览器安全、零 `node:fs`; 含几何原语 / 描述符与序列化 / 主题 / 守卫 / 形状与排版件 / 路由·布局·审计等刀刃 / `scene` 与 `export` / `isMainModule`(原 `./runtime` 已并掉) | 绝大多数消费方 `import { ... } from '@watert/svg-infovis'` 即可 |
-| `./patterns` | **高层声明式场景 Builder / 插画组装**; **Phase 1 / 0.4.0 落地中**; 不进 barrel, 预留未来整块迁出伴生包(路线见 [`docs/visual-patterns-roadmap.md`](./docs/visual-patterns-roadmap.md)) | 要用声明式 Builder 组装整图时(落地进度以源码与 `package.json` 为准) |
+| `./patterns` | **高层声明式场景 Builder / 插画组装**: `buildPanelsScene` · `buildValueChainScene` / `chevronRowGeometry` · `embedIllustration` / `buildIllustrationScene` + `BuiltDiagram` / `DiagramChrome`(0.4.0 起公开; 不进 barrel, 预留未来整块迁出伴生包, 路线见 [`docs/visual-patterns-roadmap.md`](./docs/visual-patterns-roadmap.md)) | 要用声明式 Builder 组装整图 / 拼具象隐喻插画资产时(种子资产见 `assets/illustrations/`) |
 | `./blocks` | **带数值语义的组合块**: 单值进度条 / 100% 堆叠条 / 图标阵列(合并原 `blocks/progress` 与 `blocks/pictogram`); 契约 `{ shape, bounds }`, 不进 barrel | 需要按作者声明的比例 / 计数出块时 |
 | `./icons/lucide` | **唯一含 `node:fs` 的入口**: 图标素材读盘(optional 依赖 `lucide-static`), 与浏览器入口隔离 | 需要图标素材 `iconAsset` / 图标名查询时 |
 | `./geometry` | **纯几何原语**聚合(合并原 10 条 `geometry/*`: 向量 · 圆角路径 · 几何谓词 · 行块 / 行内标记 · 端口与盒 · 均匀格子 · 行列摆放 · 锚点摆放) | 只想拿纯几何、不要形状 / 审计侧时 |

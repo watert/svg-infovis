@@ -22,7 +22,7 @@
 
 ```ts
 import { readFileSync } from 'node:fs';
-import { buildIllustrationScene } from './src/embed/illustration';
+import { buildIllustrationScene } from '@watert/svg-infovis/patterns';
 import { runScene } from './scripts/runner';
 const svg = readFileSync('assets/illustrations/iceberg/iceberg.svg', 'utf8');
 const meta = JSON.parse(readFileSync('assets/illustrations/iceberg/iceberg.meta.json', 'utf8'));
