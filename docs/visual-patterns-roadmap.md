@@ -77,6 +77,32 @@ date: 2026-12-24T10:50:00+08:00
 
 > **数值语义红线（对齐 `docs/infograph-roadmap.md`）**：M1–M4 全部属于**无比例尺逻辑结构**（层宽 / 弧角均分或由作者显式指定档位）；若未来出现“按真实百分比编码面积/宽度的漏斗或环形图”，一律划入 `blocks/` 或走 echarts `embedAsset`，不混层。
 
+### 3.3 Phase 1 契约草稿（私有原型，公开名待 0.4.0 拍板）
+
+> 坐标 261224 · `#7` 落盘形态；只作仓内验收依据，**不是公共面文档**（`./patterns` 0.4.0 才进 `exports`）。
+
+```ts
+// src/patterns/contract.ts —— 所有 Builder 共享
+type DiagramChrome = { title?: string; sub?: string; footer?: string | readonly string[]; theme?: Theme; maxWidth?: number; level?: AuditLevel };
+type BuiltDiagram<TPlan> = { scene: Scene; options: ExportOptions; plan: TPlan };
+
+// src/patterns/panels.ts —— layoutPanels 的声明式薄封装（只映射, 不猜拓扑）
+buildPanelsScene(spec: PanelsSceneSpec): BuiltDiagram<PanelsPlan>;
+// spec = DiagramChrome & { panels, margin?/panelPad?/panelGap?/colGap?/rowGap?/minCardW?/minCardH?,
+//   innerEdges?: { id, from, to, fromPort: Side | PortRef, toPort: Side | PortRef, via?, label?, tone?, dash? }[],
+//   crossEdges?: { corridor: { scope: 'panel' | 'column', from, to, panel? }, edges: CorridorEdgeSpec[] }[],
+//   nodeStyles?/groupStyles?/edgeStyles?, fit? }
+
+// src/patterns/chevron.ts · src/patterns/value-chain.ts —— M1 箭形价值链
+chevronRowGeometry(stages, opts?): { cells: { id, index, rect, points[6], labelBox, label, sub? }[], row, width, height, gap, tip };
+buildValueChainScene(spec: ValueChainSceneSpec): BuiltDiagram<ValueChainPlan>;
+// spec = DiagramChrome & { stages: { id, label, sub?, tone?, variant? }[], cardsByStage?: Record<stageId, { id, label, sub?, tone?, variant?, minW?, minH? }[]>, ...版式旋钮, nodeStyles?/groupStyles?/edgeStyles?, fit? }
+```
+
+- 映射边界：`plan.cards / frames / panels[].members / labelRect / chrome.texts` 直接进 Scene；内边走 `routeOrthogonal`（显式端口 / `via`），跨栏边走 `routeCorridor`（显式走廊分组）；`plan` 原样返回供二次叠加。
+- 箭形几何：六边形 polygon 由纯几何解算，宽度走 `nodeFit` 反算，文字槽仍矩形；阶段多边形经既有 `embedAsset` / `Scene.embeds` 上屏（不改内核 shape 词表、不新增门禁码），阶段 / 页眉 / 页脚文字走 `SceneText`，子卡片走 `SceneNode`。
+- 未决：公开函数名 / 是否保留 `chevronRowGeometry` 独立出口 / `DiagramChrome` 是否再挂 `kicker` 等槽，留 0.4.0 收口时拍板。
+
 ---
 
 ## 四、腿二：静态 SVG 插画资产包协议（`illustration-kit`）
@@ -143,5 +169,6 @@ date: 2026-12-24T10:50:00+08:00
 
 1. **Phase 0（收尾现有）**：#6 落地（`routeCorridor` 内侧列校验 / 跨行标签防撞 / `solid` 副标题对比度）
 2. **Phase 1 · `./patterns` 私有原型期（不动 exports / barrel）**：两条独立线并行，先拿 examples/templates 验收、验证契约再定公开函数名 —— `#7`（`BuiltDiagram` 契约 + `buildPanelsScene` + `M1` `buildValueChainScene`）与 `#8`（`embedIllustration` / `buildIllustrationScene` + `iceberg` / `balance-scale` 种子资产与 `meta.json` / `guide.md` 协议）；
+   - [x] **261224 · #7 私有原型已落盘（不进 exports / barrel）**：`src/patterns/`（`contract.ts` / `panels.ts` / `chevron.ts` / `value-chain.ts` / 索引 `index.ts`）收口 `BuiltDiagram<TPlan>` / `DiagramChrome`、`buildPanelsScene`、`chevronRowGeometry` + `buildValueChainScene`；`templates/panels.ts` 的 plan→Scene 胶水已迁到 Builder（等价图仍 showcase 0 error + 同族 3 条 `mixed_cluster_row` 白名单）；新增示例 `examples/gallery/value-chain.ts`（showcase 0 error）；契约草稿见下「3.3 Phase 1 契约草稿」；
 3. **Phase 2 · 0.4.0 公共面一次性收口（与 `./patterns` 首发同车，避免两次破坏性版本 / 两次文档迁移）**：`exports` 54 → 6（`.` 合并 `./runtime` / `./patterns` 承接 Phase 1 原型 / `./blocks` 合并 / `./icons/lucide` / 建议保留 `./geometry` 合并 10 条为 1 条 / `./package.json`）；按 `public-api.md` L3 四步一次性拆净、迁完仓内与 vault 下游（含 `mini-diagram` skill 陈旧路径/计数）；此后内部契约搬家/模板收口全部降为 L0；
 4. **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径）**：`M2` 梯形叠层（漏斗 / 金字塔 / 神庙）→ `M3` 同心圆与闭环飞轮 → `M4` 阶梯 → 存量 `buildQuadrantScene`；`templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）；插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入。
