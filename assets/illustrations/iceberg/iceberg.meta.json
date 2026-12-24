@@ -1,0 +1,21 @@
+{
+  "name": "iceberg",
+  "version": 1,
+  "viewBox": [0, 0, 520, 400],
+  "anchors": {
+    "tip": { "x": 245, "y": 44, "side": "top" },
+    "surface_right": { "x": 304, "y": 155, "side": "right" },
+    "waterline_right": { "x": 484, "y": 155, "side": "right" },
+    "submerged_right": { "x": 342, "y": 248, "side": "right" },
+    "deep": { "x": 206, "y": 362, "side": "bottom" }
+  },
+  "slots": {
+    "above_label": { "rect": [350, 62, 150, 70], "maxLines": 3, "align": "start" },
+    "below_label": { "rect": [350, 214, 150, 108], "maxLines": 4, "align": "start" }
+  },
+  "paletteSlots": {
+    "primary": "#3b82f6",
+    "accent": "#0ea5e9",
+    "muted": "#cbd5e1"
+  }
+}

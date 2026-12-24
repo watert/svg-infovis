@@ -1,0 +1,23 @@
+{
+  "name": "balance-scale",
+  "version": 1,
+  "viewBox": [0, 0, 560, 420],
+  "anchors": {
+    "beam_center": { "x": 280, "y": 124, "side": "top" },
+    "left_beam": { "x": 140, "y": 124, "side": "top" },
+    "right_beam": { "x": 420, "y": 124, "side": "top" },
+    "left_pan": { "x": 68, "y": 230, "side": "left" },
+    "right_pan": { "x": 492, "y": 230, "side": "right" },
+    "base": { "x": 280, "y": 386, "side": "bottom" }
+  },
+  "slots": {
+    "top_caption": { "rect": [190, 26, 180, 58], "maxLines": 2, "align": "middle" },
+    "left_caption": { "rect": [24, 270, 164, 82], "maxLines": 3, "align": "start" },
+    "right_caption": { "rect": [372, 270, 164, 82], "maxLines": 3, "align": "end" }
+  },
+  "paletteSlots": {
+    "primary": "#3b82f6",
+    "accent": "#0ea5e9",
+    "muted": "#cbd5e1"
+  }
+}

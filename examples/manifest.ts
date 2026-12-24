@@ -84,6 +84,8 @@ export const EXAMPLES: ExampleEntry[] = [
     what: '双栏信息图(office 风总览): 列宽/行高由内容 max 托管 + 端口一律用比例 t + 面板 `frame:declared` + fan-out/汇合共享端点 + 底部走廊虚线回流(虚构主题, 四条纪律逐条对应一次实测翻车)' },
   { key: 'embed-panel', group: 'gallery', file: 'examples/gallery/embed-panel.ts',
     what: '外部素材链: echarts 出的整幅 SVG 当底板嵌进面板(嵌套 <svg>, 素材 z 序在底)' },
+  { key: 'illustration-kit', group: 'gallery', file: 'examples/gallery/illustration-kit.ts',
+    what: '插画资产包协议(issue 8): 无字冰山 SVG + meta.json(anchors/slots/paletteSlots) 经 `embedIllustration` / `buildIllustrationScene` 投影到宿主坐标, 文案走 `textNote`/`textFit` 并过 showcase 门禁' },
   { key: 'decision-tree-effort', group: 'gallery', file: 'examples/gallery/decision-tree-effort.ts',
     what: '判定流紧凑单主干树: 主干 8 节点直下 + 三支路短探快收 + 贴中轴回边(坑表见文件头与配方 6)' },
   { key: 'swot', group: 'gallery', file: 'examples/gallery/swot.ts',

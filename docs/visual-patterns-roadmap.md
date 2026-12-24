@@ -137,6 +137,8 @@ date: 2026-12-24T10:50:00+08:00
 2. **随后再按需补资产**：`puzzle-2x2`（四块拼图）、`butterfly-compare`（对称双翼）等按真实使用频次追加，不提前囤素材；
 3. **发包体积红线**：核心 npm 包 `@watert/svg-infovis` 的 `files` 仅保留少量轻矢量示范资产（单张 ≤15KB）；若未来插画库扩充到数十张，独立为外部资产目录或单独包，保持主包精悍。
 
+> **261224 Phase 1 落地进度（issue #8，仓内私有，不进 barrel / exports）**：`src/embed/illustration.ts` 落 `embedIllustration` 与薄 helper `buildIllustrationScene`（吐 `{ scene, options, plan }`，`options.level` 缺省 `showcase`）。校验顺序：meta 结构 → `embedAsset` 全守卫 → 硬禁 `<text>` / `<tspan>` / `<textPath>` 与 CSS `var()` → `meta.viewBox` 与根 `<svg viewBox>` 对账（容差 `1e-3`，按 `x/y/w/h` 顺序）。投影公式：`scale = min(rect.w / vbW, rect.h / vbH)`、`ox = rect.x + (rect.w - vbW * scale) / 2`、`oy = rect.y + (rect.h - vbH * scale) / 2`；点 `(x, y) → (ox + (x - vbX) * scale, oy + (y - vbY) * scale)`，`inkRect = { ox, oy, vbW * scale, vbH * scale }`（输出一律 `round1`）。`palette` 只对 `meta.paletteSlots` 声明的占位色在颜色属性（`fill` / `stroke` / `stop-color` / `color` / `flood-color` / `lighting-color` / `style`）值里做精确 hex 字面替换并跳过 `url(#…)`；`palette` 未给时 `markup` 逐字节不变。种子资产 `assets/illustrations/{iceberg,balance-scale}/` 三件套 + 验收示例 `examples/gallery/illustration-kit.ts`；`buildIllustrationScene` 的 anchor 型标注引出线用 2 点 `SceneEdge`（`free: 'both'`，文字 `owner` 指回该边），文字块统一走 `textNote` / `textFit` / `wrapToWidth`。
+
 ---
 
 ## 五、实施顺序（261224 拍板：原型先私有 → 0.4.0 一次性收口 → 之后全走 L0 增量）
