@@ -120,7 +120,7 @@ date: 2026-12-01T18:40:00+08:00
 
 ## 多边跨栏走廊 `routeCorridor`(契约与读数)
 
-`routeCorridor` 在 `@watert/svg-infovis/knives/corridor`(barrel 同导出): **只下沉确定性几何样板, 不猜拓扑**。作者仍显式声明每条跨栏边与目标走廊(来自 `plan.corridors`), 函数不自动选走廊 / 不猜谁连谁 / 不自动避障。
+`routeCorridor` 在 `@watert/svg-infovis/knives/corridor`(barrel 同导出): **只下沉确定性几何样板, 不猜拓扑; ⚠ 只用于紧邻走廊的内侧列卡片互联** —— 外侧列卡片出线会穿透内侧列卡片, 按实际端口 y 做前置校验命中即返回 `corridor_edge_blocked`(点名 edge / card / blockers); 外侧列跨栏需显式走顶部 / 底部外绕(`routeOrthogonal` 的 `via`)或调整卡片列位。作者仍显式声明每条跨栏边与目标走廊(来自 `plan.corridors`), 函数不自动选走廊 / 不猜谁连谁 / 不自动避障。
 
 ```ts
 const gap = plan.corridors.find((c) => c.scope === 'panel' && c.from === 'left' && c.to === 'right')!;
@@ -155,12 +155,13 @@ labels.push(...r.plan.labels);         // 已按 edgeLabel / labelBoxSize 口径
 - **同行直连**: 两端端口 y 对齐 → 0 折弯直线, 不占 lane。
 - **跨行分 lane**: 按 `LANE_STEP_MIN`(15px, 从 `knives/lanes` 引用)在 `corridor.rect` 内分配独立竖向 lane; 按 `(from 端口 y, to 端口 y, id)` 升序从左到右排布, 减少交叉; 两侧留安全边距(≥ `LANE_STEP_MIN / 2`, 且 ≥ 标签遮罩半高)。
 - **共享端行错开 `t`**: 同一端行 y(含不同卡片)的端口按 edge id 码点序居中摊开, 相邻偏移差 `LANE_STEP_MIN`; 同一条边两端在同一行时共用偏移(保持直线)。横段不再共线 → 消除 `edge_overlap`。
-- **标签落位**: 复用 `edgeLabel` / `labelBoxSize` 同一份口径。竖线段上的标签**显式旋转 -90°**(`labelAngle` 对竖线的归一化口径), 遮罩横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压两侧面板竖框线; 直线边标签横排落走廊中轴。⚠ `edgeLabel` 缺省落位是折线中点 + 横排, 竖线段上直接用它会让遮罩横跨走廊、压断框线。
+- **标签落位**: 复用 `edgeLabel` / `labelBoxSize` 同一份口径。竖线段上的标签**显式旋转 -90°**(`labelAngle` 对竖线的归一化口径), 遮罩横向占位从"文案宽"缩成"遮罩高"(≈14.8px), 不压两侧面板竖框线; 直线边标签横排落走廊中轴。⚠ `edgeLabel` 缺省落位是折线中点 + 横排, 竖线段上直接用它会让遮罩横跨走廊、压断框线。竖段标签默认落中点; 与同走廊其它标签框(直线标签 / 其它竖段标签, 真实框 + `labelClearance` 净空)冲突时在竖段内避让到上/下空段中心(确定性, 不跑出竖段 / 不压框线), 整段放不下返回 `corridor_label_blocked`。
+- **内侧列前置校验**: 源 / 目标卡片不在紧邻走廊的内侧列(水平出线带被其它卡挡住) → `corridor_edge_blocked`(点名 edge / card / blockers), fail-closed 不吐 plan。
 - **空间不足 fail-closed**: 返回 `{ ok:false, plan:null, diagnostics }`, 不静默硬塞。
 
 返回 `CorridorRouteResult`:
 
-- 失败 → `{ ok:false, plan:null, diagnostics: CorridorDiagnostic[] }`: 诊断码 `corridor_lane_overflow`(走廊宽装不下 N 条 lane) / `corridor_label_overflow`(带标签后走廊宽 / 直线标签遮罩宽不够) / `corridor_port_overflow`(共享端行端口在卡片面上装不下) / `corridor_route_infeasible`(折点列不可行); 每条带 `corridor / edge? / card? / needed / available / suggestedGap? / supportedFixes`, 提示调大 `panelGap`(面板走廊)或 `colGap`(栏间走廊)。
+- 失败 → `{ ok:false, plan:null, diagnostics: CorridorDiagnostic[] }`: 诊断码 `corridor_lane_overflow`(走廊宽装不下 N 条 lane) / `corridor_label_overflow`(带标签后走廊宽 / 直线标签遮罩宽不够) / `corridor_port_overflow`(共享端行端口在卡片面上装不下) / `corridor_route_infeasible`(折点列不可行) / `corridor_edge_blocked`(源 / 目标卡片不在紧邻走廊的内侧列, 水平出线带会穿同侧别的卡; 带 `blockers`) / `corridor_label_blocked`(竖段标签避让后整段仍放不下); 每条带 `corridor / edge? / card? / blockers? / needed / available / suggestedGap? / supportedFixes`, 提示调大 `panelGap`(面板走廊)/ `rowGap` 或 `colGap`(栏间走廊)。
 - 成功 → `{ ok:true, plan: CorridorPlan, diagnostics: [] }`:
 
 | `plan` 字段 | 是什么 |
@@ -171,4 +172,4 @@ labels.push(...r.plan.labels);         // 已按 edgeLabel / labelBoxSize 口径
 | `lanes` | 分配到的竖向 lane x(升序; 只含跨行边) |
 | `inset` / `laneSpacing` / `laneStep` | 两侧安全边距 / 相邻 lane 实际最小间距 / 最小间距常量(`LANE_STEP_MIN`) |
 
-⚠ `routeCorridor` 只保证 lane 间距与标签不压框线; 它**不做自动避障** —— 若某条边从非贴走廊的卡片出(横段会穿过同排别的卡), 或标签与别的边横段相撞, 那是拓扑 / 版式决策, 由作者换边 / 换行 / 调 `panelGap` 解决。
+⚠ `routeCorridor` 只保证 lane 间距与标签不压框线; 它**不做自动避障** —— 非贴走廊的外侧列卡片出线会穿同排卡片, 由前置校验直接返回 `corridor_edge_blocked`; 竖段标签与同走廊其它标签相撞时在竖段内确定避让, 整段放不下返回 `corridor_label_blocked`; 其余版式冲突由作者换边 / 换行 / 调 `panelGap` 解决。

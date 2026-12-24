@@ -18,8 +18,8 @@
       "png": "skills/svg-infovis/examples/lifecycle-agent-run.png",
       "pngWidth": 1200,
       "pngHeight": 733,
-      "pngBytes": 23142,
-      "renderSha256": "80ccbcc74839cb9e0a129c47b4d5b2263c92eeb1d77554b2e8ca29ced50c6263"
+      "pngBytes": 22962,
+      "renderSha256": "373161bde4f1c0dc8d84386a5e14c02a88af9267399103f772cd7363d8442f22"
     },
     {
       "key": "academic-figure",
@@ -68,8 +68,8 @@
       "png": "skills/svg-infovis/examples/infographic-panels.png",
       "pngWidth": 1270,
       "pngHeight": 670,
-      "pngBytes": 30973,
-      "renderSha256": "0fe67e27876f716cc745850fca03dc1749e84a717bd326b97d8a67740dfb97b8"
+      "pngBytes": 31222,
+      "renderSha256": "4a31702bceddfbf5ae3ebab0953066b1309c1c16f52e7953d94cf7434811115f"
     },
     {
       "key": "default-light",
