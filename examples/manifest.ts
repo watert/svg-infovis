@@ -96,7 +96,7 @@ export const EXAMPLES: ExampleEntry[] = [
   { key: 'default-light', group: 'gallery', file: 'examples/gallery/default-light.ts',
     what: '纯缺省观感: THEMES.light 缺省 + showcase + fit, 3 节点 + 带组标题的派生组框 + 2 条边(一条中文标签)+ 一条旁注, 全图零样式覆盖' },
   { key: 'value-chain', group: 'gallery', file: 'examples/gallery/value-chain.ts',
-    what: '箭形价值链(M1 · ./patterns 私有原型): 纯几何箭形阶段带 + 下方自动挂齐列子卡片 —— 阶段格 / 卡片宽高均走 nodeFit 反算, 几何走 embed / 文字走 SceneText / 卡片走 SceneNode, showcase 0 error' },
+    what: '箭形价值链(M1 · ./patterns 的 buildValueChainScene): 纯几何箭形阶段带 + 下方自动挂齐列子卡片 —— 阶段格 / 卡片宽高均走 nodeFit 反算, 几何走 embed / 文字走 SceneText / 卡片走 SceneNode, showcase 0 error' },
   // v0.2 排版层(260925): 三件 shapes 排版件 + 两件 blocks —— 五张都是描述符层直出
   // (拼 `svg()` 出图, 不过门禁: 它们画的是压在版式上的墨迹, 没有可审计的拓扑)
   { key: 'stat', group: 'gallery', file: 'examples/infograph/stat.ts',

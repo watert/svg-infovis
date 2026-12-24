@@ -1,13 +1,13 @@
 // =====================================================================
-// patterns/contract · 视觉模式私有原型的共享契约(Phase 1, 不进 barrel / exports)
+// patterns/contract · 视觉模式 Builder 的共享契约(0.4.0 起经 `./patterns` 公开, 不进 barrel)
 //
 // 由来(issue 7, 路线见 docs/visual-patterns-roadmap.md): 常见非数据驱动的逻辑结构图反复手写
 // 同一段"声明式数据 → 几何 → Scene"胶水。本目录收口这类场景级 Builder, 统一吐
 // `{ scene, options, plan }` —— 产物仍是标准 Scene + ExportOptions + plan, 作者可覆写样式 /
 // 追加自定义边 / 用 plan 坐标二次叠加, **不是黑盒模板**。
 //
-// 边界(Phase 1 私有原型):
-//   · 仅内部相对 import; **不进 src/index.ts barrel、不进 package.json exports**(公开面等 0.4.0)
+// 边界(0.4.0 起经 `./patterns` 公开):
+//   · 仅内部相对 import; **不进 src/index.ts barrel**; 公开面只经单聚合入口 `./patterns`(实现文件不单独进 exports)
 //   · 不改 routeOrthogonal / audit 门禁 / 默认值, 不新增诊断码
 //   · 零运行时依赖, 字节确定(禁时间 / 随机源, 坐标统一 round1)
 // =====================================================================

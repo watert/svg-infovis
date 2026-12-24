@@ -24,7 +24,7 @@ README 回答"这是什么"; 本文件回答**你(coding agent)什么时候该�
 
 | 要画什么 | 只读这 1–2 份 |
 |---|---|
-| 卡片墙 / 双栏架构图(`layoutPanels`) | 仓内 `templates/panels.ts` + [`refs/layout.md`](./refs/layout.md) 的「多栏卡片墙 `layoutPanels`」节(**含 `PANELS_DEFAULTS` 缺省值与卡片墙交付自检, 2 份即可交付**); 通用底线另见 [`QUICKREF.md`](./QUICKREF.md) 的「缺省值表」`PANELS_DEFAULTS` 行与「交付前验收」 |
+| 卡片墙 / 双栏架构图(`layoutPanels` / `./patterns` 的 `buildPanelsScene`) | 仓内 `templates/panels.ts` + [`refs/layout.md`](./refs/layout.md) 的「多栏卡片墙 `layoutPanels`」节(**含 `PANELS_DEFAULTS` 缺省值、`buildPanelsScene` Spec 契约与卡片墙交付自检, 2 份即可交付**); 通用底线另见 [`QUICKREF.md`](./QUICKREF.md) 的「缺省值表」`PANELS_DEFAULTS` 行与「交付前验收」 |
 | 流程 / 时序 | 仓内 `templates/sequence.ts` + [`QUICKREF.md`](./QUICKREF.md)(缺省值表) |
 | 分层带 / 泳道 | 仓内 `templates/layered.ts` + [`QUICKREF.md`](./QUICKREF.md) |
 | 状态机 / 阶段带 | 仓内 `templates/lifecycle.ts` + [`QUICKREF.md`](./QUICKREF.md) |

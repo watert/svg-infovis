@@ -108,6 +108,25 @@ date: 2026-12-01T18:40:00+08:00
 - **`plan.panels[].labelRect` 是标题盒 `Rect | null`, 不是字符串**; `SceneGroup.label` 用 `PanelSpec.label` 文案, `labelRect` 直接喂 `SceneGroup.labelRect`, `members` 喂 `SceneGroup.contains`。
 - **`corridors` 只是坐标读数**: 布局器不自动路由边 / 不选端口; 跨栏边由作者用 `routeOrthogonal` 显式 `via` —— 单条取 `corridor.cx` / `cy`; 同一走廊多条边交给 `routeCorridor`(见下节)按 `corridor.rect` 自动分 lane, 配方见 `recipes.md` §15。
 
+### 高层声明式封装 `buildPanelsScene`（`@watert/svg-infovis/patterns`，0.4.0 起公开）
+
+想少写 plan→Scene 胶水时直接用它（Spec → `{ scene, options, plan }`）；`templates/panels.ts` 就是可跑示例。Spec 形状：
+
+```ts
+buildPanelsScene(spec: PanelsSceneSpec): BuiltDiagram<PanelsPlan>
+// DiagramChrome & {
+//   panels: { id; label?; frame?: 'declared'; columns: { id?; width? }[];
+//             rows: { id?; cards: { id; col; label; sub?; tone?; variant?; minW?; minH? }[] }[] }[];
+//   margin? / panelPad? / panelGap? / colGap? / rowGap? / minCardW? / minCardH?   // 缺省 PANELS_DEFAULTS
+//   innerEdges?: { id; from; to; fromPort: Side | PortRef; toPort: Side | PortRef; via?; label?; tone?; dash? }[];
+//   crossEdges?: { corridor: { scope: 'panel' | 'column'; panel?; from; to }; edges: CorridorEdgeSpec[] }[];
+//   nodeStyles? / groupStyles? / edgeStyles?; fit?
+// }
+```
+
+- 映射：cards→`SceneNode`、frames→`SceneGroup`（`label` 取面板声明文案、`labelRect`/`members` 取 plan）、chrome→`SceneText`、`innerEdges`→`routeOrthogonal`（显式端口 / `via`）、`crossEdges`→按目标 corridor 分组喂 `routeCorridor`；只映射**不猜拓扑**，样式覆盖表优先进 `options`，`built.plan` 原样返回供二次叠加（自定义边 / 旁注 / 覆写样式）。
+- 跨栏边仍受下节「只用于紧邻走廊的内侧列」约束；节点语义槽缺省 outline / slate，合法 `Tone` 见 `QUICKREF.md` 主题色速查（`slate` / `blue` / `emerald` / `amber` / `rose` / `violet` / `teal`）。
+
 ### 卡片墙交付自检(读本节 + `templates/panels.ts` 就够)
 
 `layoutPanels` 排完只是**几何**; 交付前过一遍这几条(与 `QUICKREF.md`「交付前验收」同一条底线, 这里只列卡片墙特有的是非):

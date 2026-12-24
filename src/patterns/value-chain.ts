@@ -1,5 +1,5 @@
 // =====================================================================
-// patterns/value-chain · buildValueChainScene(M1 私有原型): 箭形价值链场景级 Builder
+// patterns/value-chain · buildValueChainScene(M1, 0.4.0 起经 `./patterns` 公开): 箭形价值链场景级 Builder
 //
 // 形态: 顶部一行箭形阶段带(Chevron, 纯几何原语见 ./chevron.ts), 每个阶段下方可自动挂列子卡片
 // (`cardsByStage`) —— 列宽 = max(该列卡片 nodeFit 宽, 阶段 nodeFit 宽), 于是同列卡与箭形格

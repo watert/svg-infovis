@@ -2,7 +2,7 @@
 // embed/illustration · 插画资产包的薄协议层(issue 8 / illustration-kit)
 //
 // 由来: 冰山 / 天平 / 拼图这类具象隐喻不该塞进几何内核 —— 它们是"静态 SVG + meta.json
-// + guide.md"三件套, 文字与引出标注由宿主管。本文件是那层**极薄胶水**(不进 barrel / exports, 0.4.0 再经 `./patterns` 暴露):
+// + guide.md"三件套, 文字与引出标注由宿主管。本文件是那层**极薄胶水**(不进 barrel; 0.4.0 起经 `./patterns` 公开):
 //   ① 复用 `embedAsset` 的全部 fail-closed 守卫(脚本 / 位图 / 外链 / 事件属性 …), 再硬禁
 //      `<text>` / `<tspan>` / `<textPath>`(插画是纯净无字底图)与 CSS `var()` 上色;
 //   ② 校验 `meta.viewBox` 与 SVG 根 `<svg viewBox>` 解析值一致(数值容差 1e-3, 按 x/y/w/h 顺序比);

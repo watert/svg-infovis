@@ -2,7 +2,7 @@
 // gallery/value-chain · 箭形价值链(虚构题材: 山谷茶园的春茶出山链)
 //   bun run examples/gallery/value-chain.ts > /tmp/value-chain.svg
 //
-// 这张图证明什么: `./patterns` 私有原型的 M1 场景级 Builder(Phase 1, 不进公共面) ——
+// 这张图证明什么: `./patterns` 的 M1 场景级 Builder(`buildValueChainScene`, 0.4.0 起公开) ——
 // 一张图只写 ~30 行声明式 Spec:
 //   · 顶部箭形阶段带(Chevron)纯几何原语: 格宽 / 格高走 `nodeFit` 反算, 六边形多边形由
 //     几何点直接生成(走既有 embedAsset / Scene.embeds 通道, 不改内核 shape 词表)

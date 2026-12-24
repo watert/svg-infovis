@@ -48,7 +48,7 @@
 | `swot` | `gallery/swot.ts` | **四象限(2×2)**: 内容反算格位 → 密铺四格 + 带轴十字(四端箭头) + 逐行 / 逐列极标签, 全程一个手写坐标都没有(`quadrantShape` 的分区框架) |
 | `dnd-alignment` | `gallery/dnd-alignment.ts` | **九宫格(3×3)**: 同一件 `quadrantShape` 只换分区数 —— 井字 + 外框 + 逐格行列头; 箭头在这里打不开(3×3 没有中轴线, 开了当场抛), 方向感靠行列头说 |
 | `default-light` | `gallery/default-light.ts` | **纯缺省观感参考图**: `THEMES.light` 缺省 + showcase + `fit`, 3 节点 + 带组标题的派生组框 + 2 条边(一条中文边标签)+ 一条旁注 —— 全图零样式覆盖, 就是用户默认拿到的那张(也是 skill 参考图的基线) |
-| `value-chain` | `gallery/value-chain.ts` | **箭形价值链(M1 · `./patterns` 私有原型)**: 纯几何箭形阶段带 + 下方自动挂齐列子卡片 —— 阶段格 / 卡片宽高均走 `nodeFit` 反算, 几何走 embed / 文字走 `SceneText` / 卡片走 `SceneNode`, showcase 0 error |
+| `value-chain` | `gallery/value-chain.ts` | **箭形价值链(M1 · `./patterns` 的 `buildValueChainScene`)**: 纯几何箭形阶段带 + 下方自动挂齐列子卡片 —— 阶段格 / 卡片宽高均走 `nodeFit` 反算, 几何走 embed / 文字走 `SceneText` / 卡片走 `SceneNode`, showcase 0 error |
 | `stat` | `infograph/stat.ts` | **大数字块 4 块排成 2×2**: 块宽高走 `statFit` 反算 + 格位走 `grid`(统一格取最大那块), 生成图里一个手写坐标都没有; delta 标记是路径小三角(mono 字体栈下 `▲` 实测出 tofu) |
 | `badge-list` | `infograph/badge-list.ts` | **编号徽章 + 列表行 5 行**: `listRowFit` 的返回面**直接喂** `packCol` 堆成一列; 徽章一图摆出 tone × variant 三档(颜色是语义槽, 哪步算"走完"归作者) |
 | `heading` | `infograph/heading.ts` | **标题梯级 + 分隔线**: kicker / 标题 / 副标题三档字号只在 `HEADING_LAYOUT` 写一次(量宽与画字同一份), 每块位置从上一块底边加缝推(`below`), 一个 y 都不手拍 |

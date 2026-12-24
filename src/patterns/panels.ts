@@ -1,5 +1,5 @@
 // =====================================================================
-// patterns/panels · buildPanelsScene(私有原型): 声明式卡片墙 Spec → BuiltDiagram
+// patterns/panels · buildPanelsScene(0.4.0 起经 `./patterns` 公开): 声明式卡片墙 Spec → BuiltDiagram
 //
 // 由来(issue 7): `templates/panels.ts` 把 `layoutPanels` 的 plan 手写成 nodes / groups /
 // texts / 内边 routeOrthogonal / 跨栏边 routeCorridor, 胶水 100+ 行且几乎每个双栏图都长一样。
@@ -13,7 +13,7 @@
 // 作者可拿它追加自定义边 / 旁注或覆写 options 里的样式表。
 //
 // 边界: 不改 routeOrthogonal / routeCorridor / layoutPanels 行为, 不新增门禁码; 本文件不进
-// `src/index.ts` barrel 与 `package.json` exports(Phase 1 私有原型, 见 docs/visual-patterns-roadmap.md)。
+// `src/index.ts` barrel(公开面只有单聚合入口 `./patterns`, 见 docs/visual-patterns-roadmap.md)。
 // =====================================================================
 
 import { ShapeInputError, assertFiniteNumber, assertOneOf } from '../guard.js';

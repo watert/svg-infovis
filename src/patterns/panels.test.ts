@@ -8,7 +8,7 @@
 //   ④ 复刻 templates/panels 等价图: plan 与裸 `layoutPanels(DEMO_SPEC)` 逐字段同; 只剩 3 条白名单 warning
 //   ⑤ 边映射: 内边走 routeOrthogonal(端口 / via / 标签), 跨栏边走 routeCorridor(显式走廊分组);
 //      styles 覆盖表进 options, 作者可拿 plan 二次叠加
-//   ⑥ 坏输入当场抛 + 私有面不进 barrel / exports
+//   ⑥ 坏输入当场抛 + 公开面只走 ./patterns 聚合入口(不进 barrel)
 // =====================================================================
 
 import { describe, expect, it } from 'bun:test';
@@ -228,7 +228,7 @@ describe('patterns/panels · buildPanelsScene', () => {
     expect(built.scene.groups!.find((g) => g.id === 'left')!.tone).toBe('slate');
   });
 
-  it('⑥ 坏输入当场抛 ShapeInputError; 私有面不进 barrel / exports', () => {
+  it('⑥ 坏输入当场抛 ShapeInputError; 公开面只走 ./patterns 聚合入口(不进 barrel)', () => {
     expect(() => buildPanelsScene(null as unknown as PanelsSceneSpec)).toThrow(ShapeInputError);
     expect(() => buildPanelsScene(twoPanelSpec({ panels: [] }))).toThrow(ShapeInputError);
     // chrome 文案与布局器同一契约: sub / footer 无 title 当场抛
