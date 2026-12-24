@@ -11,7 +11,7 @@ ESM-only · 纯 TypeScript · 零运行时依赖(仅 `./icons/lucide` 读 option
 
 [在线画廊](https://watert.github.io/svg-infovis/) · [函数索引](https://github.com/watert/svg-infovis/blob/main/docs/api-index.md) · [QUICKREF](https://github.com/watert/svg-infovis/blob/main/skills/svg-infovis/QUICKREF.md)
 
-![svg-infovis 能力总览](https://raw.githubusercontent.com/watert/svg-infovis/main/assets/hero.svg)
+![svg-infovis 能力总览](https://raw.githubusercontent.com/watert/svg-infovis/main/assets/hero.svg?v=57d4ef5)
 
 > 上图是 `assets/hero.svg`, 由本仓脚本生成并受 `test/hero-svg.test.ts` 逐字节守卫 —— 内核导出变了而主图没重出, 测试当场红。
 
