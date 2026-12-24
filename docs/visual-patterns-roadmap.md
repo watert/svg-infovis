@@ -139,8 +139,9 @@ date: 2026-12-24T10:50:00+08:00
 
 ---
 
-## 五、实施顺序建议（证据驱动）
+## 五、实施顺序（261224 拍板：原型先私有 → 0.4.0 一次性收口 → 之后全走 L0 增量）
 
-1. **Phase 1（最快见效）**：搭起 `./patterns` 单聚合入口与 `BuiltDiagram` 契约 + 优先收口 `buildPanelsScene`、`M1` `buildValueChainScene` 与 `embedIllustration` / `buildIllustrationScene` + 2 张种子插画（`iceberg` / `balance-scale`）；
-2. **Phase 2（补齐战略、闭环与象限）**：`M2` 梯形叠层（漏斗 / 金字塔 / 神庙）+ `M3` 同心圆与闭环飞轮 + 存量 `buildQuadrantScene` 收口；
-3. **Phase 3（收尾与生态）**：`M4` 阶梯 + 评估 `sequence`/`layered`/`lifecycle` 模板收口 + 精选插画增补 + `SKILL.md` / `refs/recipes.md` 索引接入。
+1. **Phase 0（收尾现有）**：#6 落地（`routeCorridor` 内侧列校验 / 跨行标签防撞 / `solid` 副标题对比度）
+2. **Phase 1 · `./patterns` 私有原型期（不动 exports / barrel）**：两条独立线并行，先拿 examples/templates 验收、验证契约再定公开函数名 —— `#7`（`BuiltDiagram` 契约 + `buildPanelsScene` + `M1` `buildValueChainScene`）与 `#8`（`embedIllustration` / `buildIllustrationScene` + `iceberg` / `balance-scale` 种子资产与 `meta.json` / `guide.md` 协议）；
+3. **Phase 2 · 0.4.0 公共面一次性收口（与 `./patterns` 首发同车，避免两次破坏性版本 / 两次文档迁移）**：`exports` 54 → 6（`.` 合并 `./runtime` / `./patterns` 承接 Phase 1 原型 / `./blocks` 合并 / `./icons/lucide` / 建议保留 `./geometry` 合并 10 条为 1 条 / `./package.json`）；按 `public-api.md` L3 四步一次性拆净、迁完仓内与 vault 下游（含 `mini-diagram` skill 陈旧路径/计数）；此后内部契约搬家/模板收口全部降为 L0；
+4. **Phase 3 · 0.4.x 起的 L0 增量（全部塞进 `./patterns`，不再开新子路径）**：`M2` 梯形叠层（漏斗 / 金字塔 / 神庙）→ `M3` 同心圆与闭环飞轮 → `M4` 阶梯 → 存量 `buildQuadrantScene`；`templates/{sequence,layered,lifecycle}` 评估 Builder 收口（Phase 1 契约跑稳后再动）；插画按真实频次增补（`puzzle-2x2` / `butterfly-compare`）+ `SKILL.md` / `refs/recipes.md` 索引接入。
