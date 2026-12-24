@@ -43,6 +43,7 @@
 | `harness-arch` | `gallery/harness-arch.ts` | **真实规模**手排样本: 15 节点装配链路(立项实验的对照组 / 手排税测量载体, 依据见 `../ROADMAP.md`「立项依据」) |
 | `infographic-panels` | `gallery/infographic-panels.ts` | **双栏信息图**(office 风总览): 列宽/行高由内容 max 托管 + 端口一律用比例 `t` + 面板 `frame:'declared'` + fan-out/汇合共享端点 + 底部走廊虚线回流(虚构主题, 四条纪律逐条对应一次实测翻车) |
 | `embed-panel` | `gallery/embed-panel.ts` | **外部素材链**: echarts 出的整幅 SVG 当底板嵌进面板(嵌套 `<svg>`, 素材 z 序在底) |
+| `illustration-kit` | `gallery/illustration-kit.ts` | **插画资产包协议**: 无字冰山 SVG + `meta.json`(anchors / slots / paletteSlots) 经 `buildIllustrationScene` 投影到宿主坐标, 文案走 `textNote` / `textFit` 并过 showcase 门禁 |
 | `decision-tree-effort` | `gallery/decision-tree-effort.ts` | **判定流紧凑单主干树**: 主干 8 节点直下 + 三支路短探快收 + 贴中轴回边; 菱形挂边走 `fromShape` / `toShape: 'diamond'`(端点落到圆角后的可见尖端) |
 | `swot` | `gallery/swot.ts` | **四象限(2×2)**: 内容反算格位 → 密铺四格 + 带轴十字(四端箭头) + 逐行 / 逐列极标签, 全程一个手写坐标都没有(`quadrantShape` 的分区框架) |
 | `dnd-alignment` | `gallery/dnd-alignment.ts` | **九宫格(3×3)**: 同一件 `quadrantShape` 只换分区数 —— 井字 + 外框 + 逐格行列头; 箭头在这里打不开(3×3 没有中轴线, 开了当场抛), 方向感靠行列头说 |
