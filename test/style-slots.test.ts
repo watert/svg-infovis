@@ -26,7 +26,8 @@ describe('style slots (tint / paper / opacity / struck / text weight+color)', ()
     expect(toneStyle(THEMES.light, 'rose', 'tint')).toEqual({ fill: T.rose.tint, stroke: T.rose.solidBorder, text: T.rose.text, strokeWidth: 1.5 });
     expect(toneStyle(THEMES.light, 'blue', 'tint')!.fill).toBe('#dbeafe');
     // 老两档逐字段钉死 —— 加 tint 不许漂移它们
-    expect(toneStyle(THEMES.light, 'slate', 'outline')).toEqual({ fill: '#ffffff', stroke: '#cbd5e1', text: '#0f172a', strokeWidth: 1.5 });
+    // border 在 issue 4 P0-2 从 300 提到 400 档(#cbd5e1 → #94a3b8); fill/text 不动
+    expect(toneStyle(THEMES.light, 'slate', 'outline')).toEqual({ fill: '#ffffff', stroke: '#94a3b8', text: '#0f172a', strokeWidth: 1.5 });
     expect(toneStyle(THEMES.light, 'slate', 'solid')).toEqual({ fill: '#475569', stroke: '#334155', text: '#f8fafc', strokeWidth: 1.5 });
   });
 

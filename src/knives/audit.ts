@@ -327,11 +327,12 @@ export type SceneGroup = {
    * 这里缺的不是阈值, 是表达。
    */
   frame?: FrameSource;
-  /** 组框标签字号(缺省 12)。进 scene 才谈得上同源: 渲染与审计的标签盒都要用它 */
+  /** 组框标签字号(缺省 11, 见 `shapes/group` 的 `GROUP_DEFAULTS`)。进 scene 才谈得上同源: 渲染与审计的标签盒都要用它 */
   fontSize?: number;
   /**
    * 组框肤色(语义位, 与 `SceneNode.tone` 同一口径; `groupShape` 本就吃这个参数)。
-   * 组框的"哪一层/哪一类区域"同样是类型语义 —— 不写就是 slate 中性。
+   * 组框的"哪一层/哪一类区域"同样是类型语义 —— 不写就走主题中性组框槽(`groupStroke` / `groupText`),
+   * 显式给了才取 `tones[tone]`(issue 4 P0-1); **不再**默认落 slate 族。
    */
   tone?: Tone;
   /**

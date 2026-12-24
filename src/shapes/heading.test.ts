@@ -152,9 +152,9 @@ describe('shapes/heading · 标题层级 + 分隔线', () => {
     expect(flatten(dividerShape({ x: 0, y: 0, w: 300, label: 'L', labelBg: '#fff7ed' })).find((c) => c.kind === 'rect')?.attrs?.fill).toBe('#fff7ed');
   });
 
-  it('divider: tone 一处给全(线走描边槽 / 标签走文字槽)', () => {
+  it('divider: tone 一处给全(线走线专用槽 edge / 标签走文字槽)', () => {
     const g = dividerShape({ x: 0, y: 0, w: 200, tone: 'rose', label: 'R' });
-    expect(pathsOf(g)[0]?.attrs?.stroke).toBe(THEMES.light.tones.rose.border);
+    expect(pathsOf(g)[0]?.attrs?.stroke).toBe(THEMES.light.tones.rose.edge);
     expect(textsOf(g)[0]?.attrs?.fill).toBe(THEMES.light.tones.rose.text);
   });
 

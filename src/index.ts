@@ -27,6 +27,8 @@ export * from './geometry/text-rows.js';
 // 度量(knives/measure)与渲染(shapes/inline)同一份来源。排在最前的几何层 —— 它零运行期依赖
 export * from './geometry/inline-text.js';
 export * from './descriptor.js';
+// 主题系统(含 issue 4 P1-4 L0+ 可选槽 `TonePalette.edge`: 线专用 500 档, 旧主题对象缺它时
+// `edgeShape` / `dividerShape` / `quadrantShape` 回退 `border`; 内置三主题均已配齐)
 export * from './theme.js';
 export * from './serialize.js';
 export * from './guard.js';

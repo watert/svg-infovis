@@ -33,8 +33,11 @@ import { type Rect, fmt, round1 } from '../geometry/vec.js';
 import { mapPathData } from '../icons/path-data.js';
 import type { IconPaint, ParsedIcon } from '../icons/svg-parse.js';
 
-/** 图标缺省尺寸 / 与盒顶的间距(px)。改这两个数会改所有不显式给值的图标 —— 别随手动 */
-export const ICON_DEFAULTS = { size: 64, gap: 12 } as const;
+/**
+ * 图标缺省尺寸 / 与盒顶的间距(px)。改这两个数会改所有不显式给值的图标 —— 别随手动。
+ * 260924 issue 4 P2-7: size 64 → 32(图标是卡片正文的替身, 64 时大过多数卡片; 参考示例都显式给 size)。
+ */
+export const ICON_DEFAULTS = { size: 32, gap: 12 } as const;
 
 /**
  * 节点上的图标槽(**语义槽**, 与 `tone` / `shape` 同族: "这一格是什么东西"是图在说什么)。

@@ -227,7 +227,7 @@ export type QuadrantRules = {
   width?: number;
   /** 虚线(如 `'6 5'`); 不给 = 实线 */
   dash?: string;
-  /** 线色(语义槽): 线走 `tones[tone].border` —— 与 `dividerShape` 的 tone 分工同源 */
+  /** 线色(语义槽): 线走 `tones[tone].edge ?? border`(线专用槽) —— 与 `dividerShape` 的 tone 分工同源 */
   tone?: Tone;
   /** 线色单点例外(覆盖 `tone`) */
   color?: string;
@@ -312,7 +312,7 @@ export function quadrantShape(p: QuadrantProps): DGroup {
   }
   const children: Descriptor[] = [];
   if (rules) {
-    const stroke = rules.color ?? (rules.tone ? theme.tones[rules.tone].border : theme.groupStroke);
+    const stroke = rules.color ?? (rules.tone ? (theme.tones[rules.tone].edge ?? theme.tones[rules.tone].border) : theme.groupStroke);
     const width = rules.width ?? QUADRANT_LAYOUT.ruleWidth;
     // 有箭头时线端要伸出去让箭头有地方站(箭头尖端 = 线端; 作者显式给的 overshoot 优先)
     const overshoot = rules.overshoot ?? (rules.arrows ? QUADRANT_LAYOUT.arrowLen : 0);

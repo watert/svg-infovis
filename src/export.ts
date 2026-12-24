@@ -75,7 +75,7 @@ export type ExportOptions = {
    * **不校验内容是否出界** —— 内容超出就被裁; ② 描边是**居中描边**(1.5 → 外扩 0.75),
    * viewBox 算到 `x + w` 正好裁掉外侧那半条, 看着就像"border 被切了"。
    *
-   * `true` = 用缺省参数(bleed 1 / padding 16); 也可传 `{ bleed, padding }`。
+   * `true` = 用缺省参数(bleed 1 / padding 24); 也可传 `{ bleed, padding }`。
    * 开了 fit 就**不看 scene.width/height**, 且审计吃的是 fit 之后的 scene —— 不然 audit 会
    * 先以"内容越界"把出口拦死, auto-fit 就成了马后炮。
    */
@@ -150,7 +150,7 @@ export type ExportOptions = {
 };
 
 export type FitOptions = {
-  /** 内容四周留白(px), 缺省 16 */
+  /** 内容四周留白(px), 缺省 24(issue 4 P2-6: 16 → 24, 不超 24+; 别吃光"自然宽 ≤900"预算) */
   padding?: number;
   /** 居中描边的外扩补偿(px), 缺省 1(= strokeWidth 1.5 的一半再富余一丝) */
   bleed?: number;
@@ -230,7 +230,7 @@ export function contentBounds(scene: Scene, opts: { bleed?: number } = {}): Rect
 
 /** 按内容重定画布: 平移使内容贴住左上 padding, 并按内容算宽高。不改入参(纯函数) */
 export function fitScene(scene: Scene, opts: FitOptions = {}): Scene {
-  const pad = opts.padding ?? 16;
+  const pad = opts.padding ?? 24;
   const b = contentBounds(scene, { bleed: opts.bleed ?? 1 });
   if (!b) return { ...scene, width: round1(pad * 2), height: round1(pad * 2) };
   return translateScene(scene, round1(pad - b.x), round1(pad - b.y), {

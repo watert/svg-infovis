@@ -2,6 +2,12 @@
 // shapes/group · 分组虚线框
 // 框体本身是圆角矩形(复用 node 的几何解算), 标签默认贴框内左上 —— 与 Archify 一致的观感。
 // 注意: group 只画框, 不含任何"框住谁"的判断 —— 归属是决策, 活在 HTML 里(设计稿 §4.1)。
+//
+// 取色口径(issue 4 P0-1): **未显式给 `tone`** 读 `theme.groupStroke` / `theme.groupText`
+// (主题中性组框槽, 容器退到 kicker 层); **显式给了 `tone`** 仍走 `groupToneStyle(theme, tone)`
+// = `tones[tone].border` / `.text`(保住语义色)。默认样式的缺省集中在本文件 `GROUP_DEFAULTS`
+// (dash '2 4' / 线宽 1 / 字号 11 / 字重 600): `labelAnchor`、`groupLabelRect`、`groupShape`
+// 与 `layoutPanels` 的顶距推导同读这一份, 不许留第二个字面量。
 // =====================================================================
 
 import { type Descriptor, baselineY, group, path, text } from '../descriptor.js';
@@ -18,7 +24,7 @@ export type GroupProps = {
   h: number;
   label?: string;
   radius?: number;
-  /** 色调(默认 slate) */
+  /** 色调(语义槽)。未给时读主题中性组框槽 `theme.groupStroke` / `theme.groupText`; 给了走 `tones[tone]` */
   tone?: Tone;
   theme?: Theme;
   stroke?: string;
@@ -28,7 +34,7 @@ export type GroupProps = {
   fontSize?: number;
   /** 标签字重(缺省 600 粗体)。调它会同步影响 `groupLabelRect` 的宽度估算 */
   labelWeight?: number;
-  /** 标签色(缺省走 group 的 tone 文字色) */
+  /** 标签色(缺省: 有 tone 走 `tones[tone].text`, 无 tone 走 `theme.groupText`) */
   labelFill?: string;
   /**
    * 标签位置:
@@ -47,6 +53,19 @@ export type GroupProps = {
 /** 标签位置: 框内左上 / 框上方外侧 */
 export type GroupLabelPlacement = 'inner' | 'outer';
 
+/**
+ * 组框缺省(issue 4 P0-1 —— **一处事实**): 框体圆角 14 / 标题 11 号 600 / 细虚线 `2 4` / 线宽 1。
+ * `labelAnchor`(字号) / `groupLabelRect`(字号 + 字重) / `groupShape`(全部) 与 `layoutPanels`
+ * (经 `groupLabelRect` 的顶距) 都从这里读; 想改默认只动这一张表。
+ */
+export const GROUP_DEFAULTS = {
+  radius: 14,
+  fontSize: 11,
+  labelWeight: 600,
+  strokeWidth: 1,
+  dash: '2 4',
+} as const;
+
 /** 两种 placement 的缺省位移(相对框左上角)。outer 取 -12: 字底距框顶 ~2.4px, 不压框线 */
 const DEFAULT_LABEL_INSET: Record<GroupLabelPlacement, [number, number]> = {
   inner: [14, 18],
@@ -59,7 +78,7 @@ const DEFAULT_LABEL_INSET: Record<GroupLabelPlacement, [number, number]> = {
  */
 function labelAnchor(p: GroupProps): { x: number; baseline: number } | null {
   if (!p.label) return null;
-  const fs = p.fontSize ?? 12;
+  const fs = p.fontSize ?? GROUP_DEFAULTS.fontSize;
   const place = p.labelPlacement ?? 'inner';
   const [ix, iy] = p.labelInset ?? DEFAULT_LABEL_INSET[place];
   assertFiniteNumber('labelAnchor', 'labelInset[0]', ix);
@@ -77,9 +96,9 @@ export function groupLabelRect(p: GroupProps): Rect | null {
   if (p.fontSize !== undefined) assertFiniteNumber('groupLabelRect', 'fontSize', p.fontSize);
   const a = labelAnchor(p);
   if (!a || !p.label) return null;
-  const fs = p.fontSize ?? 12;
+  const fs = p.fontSize ?? GROUP_DEFAULTS.fontSize;
   // label 缺省 600 粗体 —— weight 不同宽度不同, 所以 measure 必须跟渲染用同一个值
-  const m = measureText(p.label, { fontSize: fs, weight: p.labelWeight ?? 600 });
+  const m = measureText(p.label, { fontSize: fs, weight: p.labelWeight ?? GROUP_DEFAULTS.labelWeight });
   return { x: a.x, y: a.baseline - fs * 0.8, w: m.width, h: fs * 1.25 };
 }
 
@@ -87,8 +106,11 @@ export function groupShape(p: GroupProps): Descriptor {
   assertFiniteRect('groupShape', p);
   if (p.fontSize !== undefined) assertFiniteNumber('groupShape', 'fontSize', p.fontSize);
   const theme = p.theme ?? DEFAULT_THEME;
-  const st = groupToneStyle(theme, p.tone);
-  const r = p.radius ?? 14;
+  // 无 tone = 主题中性组框槽(不再是 slate 族); 显式 tone = 语义色族(原 `groupToneStyle` 口径)
+  const st = p.tone === undefined
+    ? { stroke: theme.groupStroke, text: theme.groupText }
+    : groupToneStyle(theme, p.tone);
+  const r = p.radius ?? GROUP_DEFAULTS.radius;
   const pts: Pt[] = [
     { x: p.x, y: p.y }, { x: p.x + p.w, y: p.y },
     { x: p.x + p.w, y: p.y + p.h }, { x: p.x, y: p.y + p.h },
@@ -98,16 +120,16 @@ export function groupShape(p: GroupProps): Descriptor {
     path(d, {
       fill: p.fill ?? 'none',
       stroke: p.stroke ?? st.stroke,
-      'stroke-width': p.strokeWidth ?? 1.5,
-      'stroke-dasharray': p.dash ?? '6 5',
+      'stroke-width': p.strokeWidth ?? GROUP_DEFAULTS.strokeWidth,
+      'stroke-dasharray': p.dash ?? GROUP_DEFAULTS.dash,
     }),
   ];
   const a = labelAnchor(p);
   if (a && p.label) {
-    const fs = p.fontSize ?? 12;
+    const fs = p.fontSize ?? GROUP_DEFAULTS.fontSize;
     children.push(text(a.x, a.baseline, p.label, {
       'font-size': fs,
-      'font-weight': p.labelWeight ?? 600,
+      'font-weight': p.labelWeight ?? GROUP_DEFAULTS.labelWeight,
       fill: p.labelFill ?? st.text,
       'font-family': 'inherit',
     }));
