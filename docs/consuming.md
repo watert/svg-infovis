@@ -38,6 +38,11 @@ npx svginfo --help          # run / inspect / render / new / icons
 
 装了包就用 `npx svginfo`; 在 clone 的本仓里 `bun link` 后是全局 `svginfo`。
 
+## 嵌入 HTML / PDF / 文档(宿主管版式)
+
+- **图只负责画图**: 整页标题 / 副标题 / 来源脚注 / 画布底色 / 外圈留白不要烘焙进 SVG, 交给 HTML 标题、图注、CSS 边距管; 图内只留面板、图例、坐标与标注。透明底在浏览器正常; 若走 rsvg / PDF 管线, 记得确认目标渲染器不吃 CSS `background`。
+- **裁 `viewBox` 要留描边余量**: 描边以路径为中心向外伸出一半 `stroke-width`; 按内容 bbox 外扩 **≥ 2×最大描边 + 4–8px**(实测 8px 稳妥, 2px 仍切底边)。务必用当前 SVG 的实际 bbox(含 path 控制点)算, 不按旧坐标; 裁完重新栅格检查四边圆角 / 边框是否完整。
+
 ## 已知不支持
 
 - **浏览器侧算源指纹(`decisionDigest`)** —— 那一步要 sha256, 走 bun 或 node 内置, 浏览器里没有。
