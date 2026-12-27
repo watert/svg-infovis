@@ -137,7 +137,9 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 | `measureText` 常量 | `0.6em / 1.4 / 1.015 / 0.03` | `measure.ts` | 半角宽 / 行高 / 估宽安全系数 / 粗体增益 |
 | `SCENE_TEXT_DEFAULTS.fontSize` | **11** | `knives/audit.ts` | 旁注(`SceneText` / `textFit` / `textNote`)缺省字号 —— 与 `SceneText` 渲染上屏(`export.ts` 的 `t.fontSize ?? …`)同源, 没给 `fontSize` 时两边吃同一个数 |
 | `SCENE_OWNER_KINDS` | **`node` / `edge` / `group`** | `knives/audit.ts` | `SceneText.owner.kind` 的词表(引用本 scene 里的节点 / 边 / 组)。词表外的 `kind` 由 `owner_ref` 当场报, **不静默当"没写归属"**; 三个 kind 里只有 `edge` 拿得到豁免(见 [`refs/pitfalls.md`](./refs/pitfalls.md) 的 `owner` 行) |
-| `ICON_DEFAULTS` | 边长 **32** / 到盒顶间隙 **12** | `shapes/icon.ts` | 图标缺省尺寸与"图标 → 卡片"的间距。图标**画在盒正上方**(水平居中)且**不进任何净空门禁** —— 想让图标与别的格子保持距离, 靠 `cardFit` 的 `block` 留位(作者决策), 别指望门禁喊 |
+| `ICON_DEFAULTS` | 边长 **32** / 到盒顶间隙 **12** | `shapes/icon.ts` | `above`(盒外正上方)模式的缺省尺寸与间距。只有 `above` 脱离净空门禁(靠 `cardFit` 的 `block` 留位); 盒内模式见下 `NODE_ICON_DEFAULTS` |
+| `NODE_ICON_DEFAULTS` | `above` **32** / **12** · `inline-left` **16** / **8** · `inside-top` **20** / **6** | `shapes/icon.ts` | 节点图标三种 `placement` 的缺省尺寸与间距。`inline-left` / `inside-top` 落在 `rect` 内(仅支持 `rect` 形态), 颜色缺省继承节点文字色, 自动纳入 `nodeFit` / `label_fit` / `iconInkRect = rect` 门禁保护 |
+| `GROUP_ICON_DEFAULTS` | 边长 **14** / 间隙 **6** | `shapes/icon.ts` | 组框标题左端图标(`SceneGroup.icon` / `GroupProps.icon`)的缺省尺寸与标题间距。颜色缺省继承组标题色, 并纳入 `groupLabelRect` 与 `text_clearance` / `text_overlap` / `layoutPanels` 顶距 |
 | `CARD_WEIGHT` | **400** | `knives/fit.ts` | `cardFit` 算盒时的基底字重。**渲染必须写同一个数**(`SceneNode.weight`) —— 节点缺省 600, 400/600 的估宽差 **3%**, 不同源就是"盒按一个字重量、字按另一个字重画" |
 | `LABEL_BOX_DEFAULTS` | 字号 **11** / padX **3** / padY **1** · 行高口径 `MASK_ROW_INK_EM` **1.15**(墨迹) | `shapes/edge.ts` | 标签遮罩片**尺寸公式的唯一一份系数**(上屏那块与 audit 的 `labelRect` 同吃它)。要"这块标签多宽"只走 `labelBoxSize(content)`。**宽 = 最宽一行 + 2×padX · 高 = 行块并集 + 2×padY**, 行高取**墨迹**(`fontSize × 1.15 × 安全系数` = 11 号 12.8), 不取 `measureText` 那个 1.4em 行盒(11 号 = 15.6) —— 后者是**行距口径**服务多行 pitch, 含上下各 ~0.2em 空白, 给遮罩就是"盒按排版行盒给、字按墨迹画"。单行 11 号 = 12.8 + 2 = **14.8**; 多行 = `(n−1)×gap + 12.8 + 2`, gap 仍 `lineGapEm × 字号`。⚠ 三轮换代改过字节(19 → 23.6 → 19.6 → 14.8), 下游照新字节重出产物(SVG 文本 diff 即可对); **节点外盒 / `textFit` 不受影响**(它们仍吃 `measureText` 的行盒) |
 | `PAIR_GAP` | **22** | `knives/route-pair.ts` | 成对双线的**中心距**(线到线) —— 够放一个 11px 标签 + 两侧各一点呼吸位 |
@@ -153,10 +155,18 @@ bun run scripts/inspect.ts /path/to/my-scene.ts --metrics --rows=80 --showcase
 
 ## 素材库(图标 / 图表底板)
 
-两处素材都**不进净空门禁**, 也不是库本体的依赖 —— 它们是"作者脚本跑一次、把结果写进 scene 的纯数据"(产物里不含任何外部素材):
-
 - **图标**: 来自 optional 依赖 `lucide-static`(ISC; kebab-case 名, lazy 单图标读盘, 不 vendoring 进仓; **只有 `./icons/lucide` 入口与 CLI 的 `icons` 档读它, 不装也能用库本体**)。取素材走 `iconAsset('plane')`(⚠ 从 `@watert/svg-infovis/icons/lucide` 引, 它不在 barrel); 按概念找名 `findIcon('airplane')`(读包内 `tags.json`)。
-- **图表底板**: `assets/embeds/echarts-{bar,line,pie,scatter}.svg` 四张现成素材, 喂 `embedAsset` 进 `scene.embeds`(版式与坑见 `refs/recipes.md` §12; 来源与许可见 `assets/embeds/LICENSE-APACHE-2`)。
+  - 三种节点图标位置(`placement`): `above`(缺省, 盒外正上方 `32/12`, 仅它脱离净空门禁) · `inline-left`(盒内左侧与文字垂直居中 `16/8`, 仅 `rect`) · `inside-top`(盒内置顶水平居中 `20/6`, 仅 `rect`); 组标题左端图标 `GroupIcon`(`14/6`)。盒内与组图标全受既有 `nodeFit` / `label_fit` / `groupLabelRect` / `layoutPanels` 保护:
+
+```ts
+import { iconAsset } from '@watert/svg-infovis/icons/lucide';
+const icon = { asset: iconAsset('server'), placement: 'inline-left' as const }; // 缺省 16px, gap 8
+const fit = nodeFit({ label: 'API Gateway', icon, level: 'showcase' });            // 自动计入图标占位
+const node = { id: 'gw', rect: { x: 40, y: 40, w: fit.w, h: fit.h }, label: 'API Gateway', icon };
+// 组标题图标: groups: [{ id: 'g', rect, frame: 'declared', label: '接入层', labelPlacement: 'inner', icon: { asset: iconAsset('layers') } }]
+```
+
+- **图表底板**: `assets/embeds/echarts-{bar,line,pie,scatter}.svg` 四张现成素材, 喂 `embedAsset` 进 `scene.embeds`(版式与坑见 `refs/recipes.md` §12; 来源与许可见 `assets/embeds/LICENSE-APACHE-2`; 不进净空门禁)。
 
 ## 坐标纪律(`fit` 会平移, 不会缩放)
 
@@ -366,7 +376,7 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 4. **density 警示逐条过** —— 设计期声明过的跳过; 没声明的问一句"是漏写还是没想到"。⚠ 它**警示不拦出口**, 不是命令(见 `refs/diagnostics.md` 第三节)。
 5. **栅格化看一眼** —— `svg2png <in.svg> [out.png]`: 门禁只管几何, **字会不会被缩到读不动它不看**。外来 SVG 整张靠 CSS 变量上色时先 `svg-varflatten`(否则渲成黑底黑块且 exit 0)。
 6. **交付尺寸** —— 根 `<svg>` 的 `width` 就是读者看到的大小, 经验档 ≤900(细则见上文「交付尺寸」)。
-7. **门禁审不到的自己扫一遍** —— 图标 / 网格底纹 / `embedAsset` 素材**不进任何净空门禁**; 忘记重测 HTML 走 `sceneStatus`; 出图后顺手 `grep NaN 产物`。
+7. **门禁审不到的自己扫一遍** —— 盒外图标(`above`) / 网格底纹 / `embedAsset` 素材**不进净空门禁**(盒内 `inline-left` / `inside-top` 与组标题 `GroupIcon` 已纳入 `nodeFit` / `label_fit` / `groupLabelRect` 保护); 忘记重测 HTML 走 `sceneStatus`; 出图后顺手 `grep NaN 产物`。
 
 **三种"完成"互不蕴含, 别互相顶替**(这一节真正的骨架):
 
@@ -379,7 +389,7 @@ UPDATE_BASELINE=1 bun test test/route-pick-equivalence.test.ts
 ## 边界(别越界)
 
 - **core 不猜意图** —— 层序 / 端口 / 折点 / 分组全是作者决策; `via` 是**声明**不是避障
-- **有些墨迹天生不进门禁** —— 图标 / 网格底纹 / `struck` 叉线都不进净空审计(它们是压在版式上的墨迹, 不是参与排版的对象)。要是图说"这两块别贴太近"就自己用 `cardFit` 的 `block` / 列距留位 —— **别指望门禁替你喊**
+- **有些墨迹天生不进门禁** —— 盒外图标(`above`) / 网格底纹 / `struck` 叉线都不进净空审计(它们是压在版式上的墨迹, 不是参与排版的对象)。要是图说"这两块别贴太近"就自己用 `cardFit` 的 `block` / 列距留位 —— **别指望门禁替你喊**。反之, 紧凑架构/卡片图请优先用 `placement: 'inline-left' | 'inside-top'` 与 `GroupIcon`, 它们落在盒内/组标题盒内, 全程受门禁保护
 - **门禁审不到的东西别指望它** —— 忘记重测 HTML 走 `sceneStatus`; 出图后顺手 `grep NaN 产物`
 - **择优不是门禁, 门禁也不是择优** —— 前者回答"哪个更好"(不拦出口), 后者回答"能不能出"(不排先后); 别拿代价向量当第二道门禁, 也别指望门禁告诉你"这条边画得丑"
 - **只有改内核时才读源码** —— 出图遇到问题时先查本页; 图型看 `refs/recipes.md`, 函数看 `README.md`。三处都没有才是内核缺口, 记进 `ROADMAP.md`, 不要硬猜

@@ -125,7 +125,7 @@ exportScene(scene, { level: 'showcase', theme: THEMES.light, fit: true });   // 
 | `shape` | | `rect`(缺省) / `diamond`(判定) / `cylinder`(存储) —— 几何 bbox 三者相同, "我是菱形"推不出来, 只能作者点 |
 | `opacity` / `struck` | | "这格被废除"的两个槽(淡化 + 红 X) |
 | `align` | | `center`(缺省) / `start`(逐行说明块必须左对齐) |
-| `icon` | | `iconAsset(name)` 的产物(解析好的原语, **渲染期不读盘**) |
+| `icon` | | `iconAsset(name)` 的产物(解析好的原语, **渲染期不读盘**)。`placement`: `'above'`(缺省, 盒外正上方 `32/12`, 不进净空门禁) / `'inline-left'`(`16/8`) / `'inside-top'`(`20/6`, 盒内模式仅 `rect`, 颜色继承节点文字色, 自动进 `nodeFit` / `label_fit` / `iconInkRect = rect` 门禁保护) |
 | `bounds_source` | | 数据来源档(`layout` / `manual` / `estimate`)—— 声明制那半, 出草稿图时要清零 |
 
 ### `SceneEdge`
@@ -135,7 +135,8 @@ exportScene(scene, { level: 'showcase', theme: THEMES.light, fit: true });   // 
 ### `SceneGroup`
 
 `id` `rect` ✅ · `label` + `labelRect` / `labelPlacement` / `labelInset`(声明了后半组, `labelRect` 由 core 派生)
-· `frame: 'declared'`(框由作者定; 不给 = 按成员并集派生) · `contains`(成员声明) · `tone` · `fontSize`(缺省 12)
+· `icon`(`GroupIcon`, 标题左端图标, 缺省 `size 14, gap 6`, 颜色继承组标题色, 自动计入 `groupLabelRect` 与 `layoutPanels` 顶距)
+· `frame: 'declared'`(框由作者定; 不给 = 按成员并集派生) · `contains`(成员声明) · `tone` · `fontSize`(缺省 11)
 · `noCheck`(纯视觉分区: band / region)。
 
 ⚠ **别两套都走**: `bounds()` 算框再交给 `fitGroupFrames` = pad 吃两次; 只交 `fitGroupFrames` 而不写 `contains` = 框与成员脱钩。

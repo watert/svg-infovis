@@ -28,16 +28,32 @@
 
 import { type Attrs, type DGroup, type Descriptor, group, path, circle as dCircle, rect as dRect } from '../descriptor.js';
 import { DEFAULT_THEME, type Theme } from '../theme.js';
-import { ShapeInputError, assertFiniteNumber, assertFiniteRect } from '../guard.js';
+import { ShapeInputError, assertFiniteNumber, assertFiniteRect, assertOneOf } from '../guard.js';
 import { type Rect, fmt, round1 } from '../geometry/vec.js';
 import { mapPathData } from '../icons/path-data.js';
 import type { IconPaint, ParsedIcon } from '../icons/svg-parse.js';
+import { type NodeTextBlock, measureNodeTextBlock } from './node-text.js';
+
+/** 节点图标摆放位置词表(缺省 `'above'`, 100% 向后兼容) */
+export const NODE_ICON_PLACEMENTS = ['above', 'inline-left', 'inside-top'] as const;
+/** 节点图标摆放位置: `above`(盒外正上方) / `inline-left`(盒内左侧内联) / `inside-top`(盒内置顶居中) */
+export type NodeIconPlacement = (typeof NODE_ICON_PLACEMENTS)[number];
 
 /**
- * 图标缺省尺寸 / 与盒顶的间距(px)。改这两个数会改所有不显式给值的图标 —— 别随手动。
+ * 图标缺省尺寸 / 与盒顶的间距(px)(`'above'` 模式)。改这两个数会改所有不显式给值的图标 —— 别随手动。
  * 260924 issue 4 P2-7: size 64 → 32(图标是卡片正文的替身, 64 时大过多数卡片; 参考示例都显式给 size)。
  */
 export const ICON_DEFAULTS = { size: 32, gap: 12 } as const;
+
+/** 三种摆放位置的缺省边长与间距(单一真相: `iconRect` / `nodeShape` / `nodeFit` / `audit` 同读它) */
+export const NODE_ICON_DEFAULTS: Record<NodeIconPlacement, { readonly size: number; readonly gap: number }> = {
+  above: ICON_DEFAULTS,
+  'inline-left': { size: 16, gap: 8 },
+  'inside-top': { size: 20, gap: 6 },
+} as const;
+
+/** 组框标题图标缺省边长与间距(px) */
+export const GROUP_ICON_DEFAULTS = { size: 14, gap: 6 } as const;
 
 /**
  * 节点上的图标槽(**语义槽**, 与 `tone` / `shape` 同族: "这一格是什么东西"是图在说什么)。
@@ -46,13 +62,29 @@ export const ICON_DEFAULTS = { size: 32, gap: 12 } as const;
 export type NodeIcon = {
   /** 素材(由 `iconAsset` / `iconFromSvg` / `iconFromFile` 产出) */
   asset: ParsedIcon;
-  /** 边长(px, 正方形)。缺省 `ICON_DEFAULTS.size` */
+  /** 摆放位置(缺省 `'above'`); `'inline-left'` / `'inside-top'` 落在盒内, 仅支持 `rect` 形态 */
+  placement?: NodeIconPlacement;
+  /** 边长(px, 正方形)。缺省按 `placement` 取 `NODE_ICON_DEFAULTS[placement].size` */
   size?: number;
-  /** 图标底边到盒顶的距离(px)。缺省 `ICON_DEFAULTS.gap` */
+  /** 与盒顶(`above`)或文字块(`inline-left` / `inside-top`)的间距(px)。缺省取 `NODE_ICON_DEFAULTS[placement].gap` */
   gap?: number;
-  /** 描边色。缺省 `theme.edge`(与边同色, 于是"图标是图的墨"这件事在配色上也成立) */
+  /** 描边色。`'above'` 缺省 `theme.edge`; 盒内模式缺省继承节点文字色(`st.text`) */
   color?: string;
   /** 描边宽度(**素材坐标系单位**, 见文件头 ③)。缺省用素材自己声明的那个 */
+  strokeWidth?: number;
+};
+
+/** 组框标题左端的图标槽 */
+export type GroupIcon = {
+  /** 素材(由 `iconAsset` / `iconFromSvg` / `iconFromFile` 产出) */
+  asset: ParsedIcon;
+  /** 边长(px, 正方形)。缺省 `GROUP_ICON_DEFAULTS.size`(14) */
+  size?: number;
+  /** 图标右边到标题文本左端的间距(px)。缺省 `GROUP_ICON_DEFAULTS.gap`(6) */
+  gap?: number;
+  /** 描边色。缺省继承组标题色(`labelFill` / 组文字槽) */
+  color?: string;
+  /** 描边宽度(**素材坐标系单位**)。缺省用素材自己声明的那个 */
   strokeWidth?: number;
 };
 
@@ -69,27 +101,201 @@ export type IconProps = {
   theme?: Theme;
 };
 
-/**
- * 图标矩形 = 盒的**正上方**(水平居中, 底边离盒顶 `gap`)。
- * 单独导出是为了让 `contentBounds` / 读数板 / 作者三方读的是**同一个矩形**(渲染面与测量面同源)。
- */
-export function iconRect(rect: Rect, icon: { size?: number; gap?: number } = {}): Rect {
-  const size = icon.size ?? ICON_DEFAULTS.size;
-  const gap = icon.gap ?? ICON_DEFAULTS.gap;
+/** `placement` 词表守卫 */
+export const assertNodeIconPlacement = (owner: string, v: unknown): void =>
+  assertOneOf(owner, 'placement', v, NODE_ICON_PLACEMENTS, "'above' 是缺省位置");
+
+/** 节点图标在盒内的占位度量(`nodeFit` 与 `audit` 的 `checkLabelFit` 共用的唯一一份公式) */
+export type NodeIconFootprint = {
+  placement: NodeIconPlacement;
+  size: number;
+  gap: number;
+  /** 盒内水平额外占位(`inline-left` = `size + gap`; 其余 = 0) */
+  inlineW: number;
+  /** 盒内垂直额外占位(`inside-top` = `size + gap`; 其余 = 0) */
+  stackH: number;
+  /** 盒内最小内容宽(`inside-top` = `size`; 其余 = 0) */
+  minW: number;
+  /** 盒内最小内容高(`inline-left` = `size`; 其余 = 0) */
+  minH: number;
+};
+
+/** 解析并守卫节点图标尺寸/间距/位置, 并给出盒内占位度量(单一来源) */
+export function nodeIconFootprint(
+  icon: Partial<Pick<NodeIcon, 'placement' | 'size' | 'gap'>> | undefined,
+  owner = 'nodeIconFootprint',
+): NodeIconFootprint | null {
+  if (!icon) return null;
+  assertNodeIconPlacement(owner, icon.placement);
+  const placement: NodeIconPlacement = icon.placement ?? 'above';
+  const def = NODE_ICON_DEFAULTS[placement];
+  const size = icon.size ?? def.size;
+  const gap = icon.gap ?? def.gap;
+  assertFiniteNumber(owner, 'size', size);
   if (!(size > 0)) {
-    throw new ShapeInputError('iconRect', 'size', `必须为正(拿到 ${size})`, '图标边长是尺寸不是增量');
+    throw new ShapeInputError(owner, 'size', `必须为正(拿到 ${size})`, '图标边长是尺寸不是增量');
   }
+  assertFiniteNumber(owner, 'gap', gap);
   if (gap < 0) {
-    throw new ShapeInputError('iconRect', 'gap', `为负(${gap})`, '间隙是尺寸不是增量; 想贴住盒顶就给 0');
+    throw new ShapeInputError(owner, 'gap', `为负(${gap})`, '间隙是尺寸不是增量; 想贴住就给 0');
   }
-  return { x: round1(rect.x + (rect.w - size) / 2), y: round1(rect.y - gap - size), w: size, h: size };
+  if (placement === 'inline-left') {
+    return { placement, size, gap, inlineW: size + gap, stackH: 0, minW: 0, minH: size };
+  }
+  if (placement === 'inside-top') {
+    return { placement, size, gap, inlineW: 0, stackH: size + gap, minW: size, minH: 0 };
+  }
+  return { placement, size, gap, inlineW: 0, stackH: 0, minW: 0, minH: 0 };
+}
+
+/** 解析并守卫组框标题图标尺寸与间距 */
+export function resolveGroupIcon(
+  icon: Pick<GroupIcon, 'size' | 'gap'> | undefined,
+  owner = 'groupIcon',
+): { size: number; gap: number } | null {
+  if (!icon) return null;
+  const size = icon.size ?? GROUP_ICON_DEFAULTS.size;
+  const gap = icon.gap ?? GROUP_ICON_DEFAULTS.gap;
+  assertFiniteNumber(owner, 'size', size);
+  if (!(size > 0)) {
+    throw new ShapeInputError(owner, 'size', `必须为正(拿到 ${size})`, '图标边长是尺寸不是增量');
+  }
+  assertFiniteNumber(owner, 'gap', gap);
+  if (gap < 0) {
+    throw new ShapeInputError(owner, 'gap', `为负(${gap})`, '间隙是尺寸不是增量; 想贴住标题就给 0');
+  }
+  return { size, gap };
+}
+
+/** 盒内图标定位所需的节点排版上下文(与 `nodeShape` 同字段) */
+export type NodeIconContext = {
+  label?: string;
+  sub?: string;
+  fontSize?: number;
+  weight?: number;
+  align?: 'center' | 'start';
+  padX?: number;
+};
+
+/** 节点图标 + 文字块的同源几何解(`nodeShape` 与 `iconRect` 共用这唯一一份算式) */
+export type NodeIconLayout = {
+  placement: NodeIconPlacement;
+  size: number;
+  gap: number;
+  iconRect: Rect;
+  textAnchor: 'start' | 'middle';
+  textX: number;
+  textCy: number;
+  textBlock: NodeTextBlock;
+};
+
+export function nodeIconLayout(
+  rect: Rect,
+  icon: Partial<Pick<NodeIcon, 'placement' | 'size' | 'gap'>> = {},
+  ctx: NodeIconContext = {},
+  owner = 'nodeIconLayout',
+): NodeIconLayout {
+  const fp = nodeIconFootprint(icon, owner)!;
+  const { placement, size, gap } = fp;
+  const textBlock = measureNodeTextBlock(ctx);
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  const isStart = ctx.align === 'start';
+  const left = round1(rect.x + (ctx.padX ?? 0));
+
+  if (placement === 'inline-left') {
+    const iconY = round1(rect.y + (rect.h - size) / 2);
+    if (isStart) {
+      return {
+        placement, size, gap,
+        iconRect: { x: left, y: iconY, w: size, h: size },
+        textAnchor: 'start',
+        textX: round1(left + size + gap),
+        textCy: cy,
+        textBlock,
+      };
+    }
+    if (textBlock.rows.length > 0) {
+      const groupLeft = rect.x + (rect.w - (size + gap + textBlock.textW)) / 2;
+      return {
+        placement, size, gap,
+        iconRect: { x: round1(groupLeft), y: iconY, w: size, h: size },
+        textAnchor: 'middle',
+        textX: round1(groupLeft + size + gap + textBlock.textW / 2),
+        textCy: cy,
+        textBlock,
+      };
+    }
+    return {
+      placement, size, gap,
+      iconRect: { x: round1(rect.x + (rect.w - size) / 2), y: iconY, w: size, h: size },
+      textAnchor: 'middle',
+      textX: cx,
+      textCy: cy,
+      textBlock,
+    };
+  }
+
+  if (placement === 'inside-top') {
+    const iconX = round1(rect.x + (rect.w - size) / 2);
+    const textAnchor = isStart ? 'start' : 'middle';
+    const textX = isStart ? left : cx;
+    if (textBlock.rows.length > 0) {
+      const totalH = size + gap + textBlock.textH;
+      const groupTop = rect.y + (rect.h - totalH) / 2;
+      return {
+        placement, size, gap,
+        iconRect: { x: iconX, y: round1(groupTop), w: size, h: size },
+        textAnchor,
+        textX,
+        textCy: groupTop + size + gap - textBlock.firstTopOffset,
+        textBlock,
+      };
+    }
+    return {
+      placement, size, gap,
+      iconRect: { x: iconX, y: round1(rect.y + (rect.h - size) / 2), w: size, h: size },
+      textAnchor,
+      textX,
+      textCy: cy,
+      textBlock,
+    };
+  }
+
+  return {
+    placement, size, gap,
+    iconRect: { x: round1(rect.x + (rect.w - size) / 2), y: round1(rect.y - gap - size), w: size, h: size },
+    textAnchor: isStart ? 'start' : 'middle',
+    textX: isStart ? left : cx,
+    textCy: cy,
+    textBlock,
+  };
+}
+
+/**
+ * 图标矩形:
+ *  - `'above'`(缺省): 盒的**正上方**(水平居中, 底边离盒顶 `gap`)
+ *  - `'inline-left'` / `'inside-top'`: 落在 `rect` 内部, 与 `nodeShape` 同源计算
+ */
+export function iconRect(
+  rect: Rect,
+  icon: Partial<Pick<NodeIcon, 'placement' | 'size' | 'gap'>> = {},
+  ctx?: NodeIconContext,
+): Rect {
+  return nodeIconLayout(rect, icon, ctx, 'iconRect').iconRect;
 }
 
 /**
  * 图标 + 盒的**并集矩形** —— `contentBounds` 吃它(auto-fit / 出界门禁才不会把图标裁掉)。
- * ⚠ 它只是"墨迹范围", **不是**任何净空判据的检测对象(见文件头"门禁边界")。
+ * 盒内模式(`inline-left` / `inside-top`)恒返回 `rect` 本身, 确保 `contentBounds` / `describeScene` 不多扩白边。
+ * ⚠ `'above'` 只是"墨迹范围", **不是**任何净空判据的检测对象(见文件头"门禁边界")。
  */
-export function iconInkRect(rect: Rect, icon: { size?: number; gap?: number } = {}): Rect {
+export function iconInkRect(
+  rect: Rect,
+  icon: Partial<Pick<NodeIcon, 'placement' | 'size' | 'gap'>> = {},
+): Rect {
+  const fp = nodeIconFootprint(icon, 'iconInkRect')!;
+  if (fp.placement !== 'above') return { x: rect.x, y: rect.y, w: rect.w, h: rect.h };
   const r = iconRect(rect, icon);
   return {
     x: Math.min(rect.x, r.x), y: Math.min(rect.y, r.y),

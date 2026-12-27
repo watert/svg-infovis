@@ -373,11 +373,11 @@ export function sceneChildren(scene: Scene, opts: ExportOptions = {}): Descripto
         ? {}
         : { labelPlacement: g.labelPlacement, labelInset: g.labelInset };
       // 组色与 renderNode 同一口径: scene 的 `tone` 打底, 覆盖表**显式给了值**才顶掉(undefined 不算表态)
-      const { tone, ...over } = opts.groupStyles?.[g.id] ?? {};
+      const { tone, icon, ...over } = opts.groupStyles?.[g.id] ?? {};
       const tone_ = tone ?? g.tone;
       return withHooks(groupShape({
         ...g.rect, label: g.label, fontSize: g.fontSize, theme: opts.theme,
-        ...over, tone: tone_, ...placed,
+        ...over, tone: tone_, icon: icon ?? g.icon, ...placed,
       }), hookAttrs(opts, 'group', { id: g.id, tone: tone_ }));
     }),
     ...scene.nodes.map((n) => renderNode(n, opts)),

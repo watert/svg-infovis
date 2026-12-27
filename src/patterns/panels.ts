@@ -28,6 +28,7 @@ import { routeCorridor, type CorridorEdgeSpec } from '../knives/corridor.js';
 import { routeOrthogonal } from '../knives/route.js';
 import type { PanelCorridor } from '../knives/panels.js';
 import { edgeLabel } from '../shapes/edge.js';
+import type { GroupIcon } from '../shapes/icon.js';
 import { type Side, type PortRef } from '../geometry/port.js';
 import type { Pt } from '../geometry/vec.js';
 import {
@@ -49,6 +50,8 @@ export type PatternPanelSpec = {
   label?: string;
   frame?: 'declared';
   tone?: Tone;
+  /** 面板标题左端图标(参与 `layoutPanels` 顶距计算并透传进 `SceneGroup.icon`) */
+  icon?: GroupIcon;
   columns: readonly PanelColumnSpec[];
   rows: readonly PatternPanelRowSpec[];
 };
@@ -210,7 +213,10 @@ export function buildPanelsScene(spec: PanelsSceneSpec): BuiltDiagram<PanelsPlan
         }
         if (c.tone !== undefined) assertOneOf('buildPanelsScene', `card.${c.id}.tone`, c.tone, TONES);
         if (c.variant !== undefined) assertOneOf('buildPanelsScene', `card.${c.id}.variant`, c.variant, VARIANTS);
-        nodes.push({ id: c.id, rect, label: c.label, sub: c.sub, tone: c.tone, variant: c.variant });
+        nodes.push({
+          id: c.id, rect, label: c.label, sub: c.sub, tone: c.tone, variant: c.variant,
+          ...(c.icon !== undefined ? { icon: c.icon } : {}),
+        });
       }
     }
   }
@@ -226,6 +232,7 @@ export function buildPanelsScene(spec: PanelsSceneSpec): BuiltDiagram<PanelsPlan
       ...(p.frame === 'declared' ? { frame: 'declared' as const } : {}),
       ...(ps?.label !== undefined ? { label: ps.label } : {}),
       ...(p.labelRect ? { labelRect: p.labelRect } : {}),
+      ...(ps?.icon !== undefined ? { icon: ps.icon } : {}),
       contains: p.members,
       tone: ps?.tone ?? ('slate' as const),
     };

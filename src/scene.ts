@@ -42,7 +42,7 @@ import { GROUP_FIT_PAD, type ClusterTier, declaredMemberIds, isDeclaredFrame, me
 // Scene 协议字段引用的语义/素材/形状词表全部走纯 `import type`: 不为类型契约新增任何运行时模块边
 import type { Tone, Variant } from './theme.js';
 import type { NodeAlign, NodeShapeKind } from './shapes/node.js';
-import type { NodeIcon } from './shapes/icon.js';
+import type { GroupIcon, NodeIcon } from './shapes/icon.js';
 import type { SceneEmbed } from './shapes/embed.js';
 import type { GroupLabelPlacement } from './shapes/group.js';
 
@@ -287,6 +287,8 @@ export type SceneGroup = {
   frame?: FrameSource;
   /** 组框标签字号(缺省 11, 见 `shapes/group` 的 `GROUP_DEFAULTS`)。进 scene 才谈得上同源: 渲染与审计的标签盒都要用它 */
   fontSize?: number;
+  /** 组框标题左端图标(纯数据 `ParsedIcon`; 由 `groupShape` / `groupLabelRect` 消费) */
+  icon?: GroupIcon;
   /**
    * 组框肤色(语义位, 与 `SceneNode.tone` 同一口径; `groupShape` 本就吃这个参数)。
    * 组框的"哪一层/哪一类区域"同样是类型语义 —— 不写就走主题中性组框槽(`groupStroke` / `groupText`),

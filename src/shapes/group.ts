@@ -14,8 +14,9 @@ import { type Descriptor, baselineY, group, path, text } from '../descriptor.js'
 import { DEFAULT_THEME, type Theme, type Tone, groupToneStyle } from '../theme.js';
 import { assertFiniteNumber, assertFiniteRect } from '../guard.js';
 import { radiusPolygonPath } from '../geometry/rounded-path.js';
-import type { Pt, Rect } from '../geometry/vec.js';
+import { type Pt, type Rect, round1 } from '../geometry/vec.js';
 import { measureText } from '../knives/measure.js';
+import { type GroupIcon, iconShape, resolveGroupIcon } from './icon.js';
 
 export type GroupProps = {
   x: number;
@@ -36,6 +37,8 @@ export type GroupProps = {
   labelWeight?: number;
   /** 标签色(缺省: 有 tone 走 `tones[tone].text`, 无 tone 走 `theme.groupText`) */
   labelFill?: string;
+  /** 组标题左端图标(缺省 14px, 间距 6px, 颜色继承组标题色; 与 `label` 同在时渲染并计入 `groupLabelRect`) */
+  icon?: GroupIcon;
   /**
    * 标签位置:
    *  - `inner`(缺省): 框内左上 —— Archify 的观感
@@ -76,35 +79,44 @@ const DEFAULT_LABEL_INSET: Record<GroupLabelPlacement, [number, number]> = {
  * 标签锚点(文本基线左端)。`groupShape` 与 `groupLabelRect` **共用**这一个函数 ——
  * 摆放与审计必须同一套坐标, 各写一份默认值迟早会静静漂开。
  */
-function labelAnchor(p: GroupProps): { x: number; baseline: number } | null {
+function labelAnchor(p: GroupProps): { x: number; cy: number; baseline: number } | null {
   if (!p.label) return null;
   const fs = p.fontSize ?? GROUP_DEFAULTS.fontSize;
   const place = p.labelPlacement ?? 'inner';
   const [ix, iy] = p.labelInset ?? DEFAULT_LABEL_INSET[place];
   assertFiniteNumber('labelAnchor', 'labelInset[0]', ix);
   assertFiniteNumber('labelAnchor', 'labelInset[1]', iy);
-  return { x: p.x + ix, baseline: baselineY(p.y + iy, fs, 'central') };
+  const cy = p.y + iy;
+  return { x: p.x + ix, cy, baseline: baselineY(cy, fs, 'central') };
 }
 
 /**
  * 分组框标签的包围盒 —— 与 `groupShape` 同源(同一个 labelAnchor)。
  * 存在的理由: 组框标题在 scene 里原本只是个字符串(null 位置), 于是 audit 看不见它 ——
  * 260917 实测: 折线从组框标题身上穿过去, 全部门禁照样 pass。
+ * 存在 `icon`（且有 `label`）时, 宽度纳入 `size + gap`, 高度取 `max(fs * 1.25, size)`。
  */
 export function groupLabelRect(p: GroupProps): Rect | null {
   assertFiniteRect('groupLabelRect', p);
   if (p.fontSize !== undefined) assertFiniteNumber('groupLabelRect', 'fontSize', p.fontSize);
+  const gi = resolveGroupIcon(p.icon, 'groupLabelRect');
   const a = labelAnchor(p);
   if (!a || !p.label) return null;
   const fs = p.fontSize ?? GROUP_DEFAULTS.fontSize;
   // label 缺省 600 粗体 —— weight 不同宽度不同, 所以 measure 必须跟渲染用同一个值
   const m = measureText(p.label, { fontSize: fs, weight: p.labelWeight ?? GROUP_DEFAULTS.labelWeight });
-  return { x: a.x, y: a.baseline - fs * 0.8, w: m.width, h: fs * 1.25 };
+  const textH = fs * 1.25;
+  const textTop = a.baseline - fs * 0.8;
+  if (!gi) return { x: a.x, y: textTop, w: m.width, h: textH };
+  const h = Math.max(textH, gi.size);
+  const y = textTop - Math.max(0, (gi.size - textH) / 2);
+  return { x: a.x, y, w: round1(gi.size + gi.gap + m.width), h };
 }
 
 export function groupShape(p: GroupProps): Descriptor {
   assertFiniteRect('groupShape', p);
   if (p.fontSize !== undefined) assertFiniteNumber('groupShape', 'fontSize', p.fontSize);
+  const gi = resolveGroupIcon(p.icon, 'groupShape');
   const theme = p.theme ?? DEFAULT_THEME;
   // 无 tone = 主题中性组框槽(不再是 slate 族); 显式 tone = 语义色族(原 `groupToneStyle` 口径)
   const st = p.tone === undefined
@@ -127,10 +139,23 @@ export function groupShape(p: GroupProps): Descriptor {
   const a = labelAnchor(p);
   if (a && p.label) {
     const fs = p.fontSize ?? GROUP_DEFAULTS.fontSize;
-    children.push(text(a.x, a.baseline, p.label, {
+    const labelColor = p.labelFill ?? st.text;
+    if (gi && p.icon) {
+      children.push(iconShape({
+        x: round1(a.x),
+        y: round1(a.cy - gi.size / 2),
+        w: gi.size,
+        h: gi.size,
+        asset: p.icon.asset,
+        color: p.icon.color ?? labelColor,
+        strokeWidth: p.icon.strokeWidth,
+        theme,
+      }));
+    }
+    children.push(text(gi ? round1(a.x + gi.size + gi.gap) : a.x, a.baseline, p.label, {
       'font-size': fs,
       'font-weight': p.labelWeight ?? GROUP_DEFAULTS.labelWeight,
-      fill: p.labelFill ?? st.text,
+      fill: labelColor,
       'font-family': 'inherit',
     }));
   }

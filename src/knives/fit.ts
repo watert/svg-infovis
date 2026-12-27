@@ -61,7 +61,7 @@ import { isEscapeStart, parseTextRuns } from '../geometry/inline-text.js';
 import { TEXT_ANCHORS, type TextAnchor } from '../descriptor.js';
 import { NODE_TEXT_LAYOUT, type NodeShapeKind, assertCapRadius, assertNodeShape, nodeOuterSize } from '../shapes/node.js';
 // 卡片可以带图标, 而"图标离卡片多远"只有一个缺省 —— 读它, 不在本文件重写一个 12
-import { ICON_DEFAULTS } from '../shapes/icon.js';
+import { ICON_DEFAULTS, type NodeIcon, nodeIconFootprint } from '../shapes/icon.js';
 // `SCENE_TEXT_DEFAULTS` 跟 `SceneText` 住在 audit; 呼吸位跟别的尺子住在 thresholds。两边都读, 都别抄
 import { type SceneOwner, type SceneText, SCENE_TEXT_DEFAULTS } from './audit.js';
 import { type AuditLevel, THRESHOLDS } from './thresholds.js';
@@ -118,6 +118,13 @@ export type NodeFitOptions = {
   shape?: NodeShapeKind;
   /** 圆柱盖高(px)。缺省与 `nodeShape` 同一处(盒高 × `CYLINDER_CAP_RATIO`); 给了就按 4×它加高 */
   capRadius?: number;
+  /**
+   * 节点图标(纯配置 `{ placement?, size?, gap? }`):
+   *  - `'above'`(缺省): 不改节点盒尺寸(保持既有口径)
+   *  - `'inline-left'`: 盒宽计入 `size + gap`, 盒高取 `max(textH, size) + 2 * padY`
+   *  - `'inside-top'`: 盒宽取 `max(textW, size) + 2 * padX`, 盒高计入 `size + gap`
+   */
+  icon?: Pick<NodeIcon, 'placement' | 'size' | 'gap'>;
 };
 
 export type NodeFitResult = {
@@ -215,6 +222,16 @@ export function nodeFit(opts: NodeFitOptions): NodeFitResult {
   assertNodeShape('nodeFit', opts.shape);
   assertCapRadius('nodeFit', opts.capRadius);
   const shape: NodeShapeKind = opts.shape ?? 'rect';
+  const iconFp = nodeIconFootprint(opts.icon, 'nodeFit');
+  if (iconFp && iconFp.placement !== 'above' && shape !== 'rect') {
+    throw new ShapeInputError(
+      'nodeFit',
+      'icon.placement',
+      `盒内图标("${iconFp.placement}")只支持 rect 形状(当前 shape="${shape}")`,
+      'diamond / cylinder 仅支持 placement: "above", 或改用 rect 形状',
+      '词表参数',
+    );
+  }
   const [padX, padY] = resolvePadding(opts.padding, THRESHOLDS[opts.level ?? 'standard'].labelInset);
 
   // 真值口径与 `nodeShape` 的 `if (p.label && p.sub)` 一致: 空串 = 没有这一行
@@ -236,8 +253,16 @@ export function nodeFit(opts: NodeFitOptions): NodeFitResult {
   ];
   const contentH = rowBlock(rowHeights.length, size * NODE_TEXT_LAYOUT.lineGapEm, rowHeights).height;
 
+  const hasText = rowHeights.length > 0;
+  const innerW = iconFp && iconFp.placement !== 'above'
+    ? (hasText ? Math.max(iconFp.minW, contentW + iconFp.inlineW) : iconFp.size)
+    : contentW;
+  const innerH = iconFp && iconFp.placement !== 'above'
+    ? (hasText ? Math.max(iconFp.minH, contentH + iconFp.stackH) : iconFp.size)
+    : contentH;
+
   // 形状外壳: rect 恒等(既有输出逐字不变), 菱形 / 圆柱按 nodeTextArea 的反解放大
-  const outer = nodeOuterSize(shape, contentW + 2 * padX, contentH + 2 * padY, { capRadius: opts.capRadius });
+  const outer = nodeOuterSize(shape, innerW + 2 * padX, innerH + 2 * padY, { capRadius: opts.capRadius });
 
   return {
     w: Math.ceil(outer.w),

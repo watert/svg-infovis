@@ -38,6 +38,7 @@ import { ShapeInputError, assertFiniteNumber, assertOneOf, resolveKnobs } from '
 import { bounds } from '../geometry/box.js';
 import { type Rect, round1 } from '../geometry/vec.js';
 import { groupLabelRect } from '../shapes/group.js';
+import { type GroupIcon, type NodeIcon, resolveGroupIcon } from '../shapes/icon.js';
 import { HEADING_LAYOUT } from '../shapes/heading.js';
 import type { SceneText } from './audit.js';
 import { BORDER_CLEARANCE } from './cluster.js';
@@ -59,6 +60,8 @@ export type PanelCardSpec = {
   minW?: number;
   /** 卡片版式下限高(px): 实际盒高 = max(minCardH, minH, nodeFit.h) */
   minH?: number;
+  /** 卡片图标(纯数据 `ParsedIcon`; 喂入 `nodeFit` 参与列宽 / 行高反算) */
+  icon?: NodeIcon;
 };
 
 /** 一栏(列): 宽度可声明为下限, 缺省 = 自适应到该栏最宽那张卡 */
@@ -81,6 +84,8 @@ export type PanelSpec = {
   id: string;
   /** 面板标题(进 `SceneGroup.label`; `frame: 'declared'` 时才预留标题带) */
   label?: string;
+  /** 面板标题左端图标(喂入 `groupLabelRect` 参与声明式面板顶距计算) */
+  icon?: GroupIcon;
   /**
    * 面板框形态。`'declared'` = 生成可直接塞进 `SceneGroup({ frame: 'declared' })` 的声明框:
    * 顶距 = `groupLabelRect` 底边 + `BORDER_CLEARANCE`(无 label 时取内距), 侧 / 底内距 ≥ `BORDER_CLEARANCE`。
@@ -461,6 +466,7 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
         "标题带只在 frame: 'declared' 时预留; 要么声明 frame: 'declared', 要么别给 label",
       );
     }
+    resolveGroupIcon(p.icon, 'layoutPanels');
 
     // 栏: 声明宽是**下限**, 实际 = max(声明宽, minCardW, 该栏最宽卡)
     const colIds = new Map<string, number>();
@@ -515,7 +521,7 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
         }
         usedCols.add(colIndex);
         cardIds.add(c.id);
-        const fit = nodeFit({ label: c.label, sub: c.sub, level });
+        const fit = nodeFit({ label: c.label, sub: c.sub, level, ...(c.icon !== undefined ? { icon: c.icon } : {}) });
         return {
           id: c.id, colIndex,
           w: Math.ceil(Math.max(minCardW, c.minW ?? 0, fit.w)),
@@ -536,7 +542,7 @@ export function layoutPanels(spec: PanelsSpec): PanelsLayoutResult {
     const sidePad = declared ? Math.max(panelPad, BORDER_CLEARANCE) : panelPad;
     // 探针框只为拿标签相对 frame 顶边的底边位置(与 groupShape 的 labelAnchor 同一份, 不抄 33)
     const labelRel = declared && p.label
-      ? groupLabelRect({ x: 0, y: 0, w: 1, h: 1, label: p.label })
+      ? groupLabelRect({ x: 0, y: 0, w: 1, h: 1, label: p.label, ...(p.icon !== undefined ? { icon: p.icon } : {}) })
       : null;
     const topPad = declared
       ? Math.ceil(Math.max(sidePad, labelRel ? labelRel.y + labelRel.h + BORDER_CLEARANCE : 0))

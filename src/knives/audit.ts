@@ -40,6 +40,7 @@ import {
 } from '../geometry/predicates.js';
 // 组框标签的归属位与渲染共用同一个 labelAnchor: 本文件只读它的产物(见 `groupLabelBox`)
 import { groupLabelRect } from '../shapes/group.js';
+import { nodeIconFootprint } from '../shapes/icon.js';
 import { AUDIT_CODES } from './codes.js';
 // 形状缺省与门禁字号同源; 协议类型本身已从 `../scene.js` 反读(见下 import type 与再导出)
 import { NODE_TEXT_LAYOUT } from '../shapes/node.js';
@@ -148,9 +149,13 @@ export function groupLabelBox(g: SceneGroup): Rect | undefined {
   if (!g.label || !isFiniteRect(g.rect)) return g.labelRect;
   if (g.fontSize !== undefined && !Number.isFinite(g.fontSize)) return g.labelRect;
   if (g.labelInset && !g.labelInset.every((n) => Number.isFinite(n))) return g.labelRect;
+  if (g.icon) {
+    if (g.icon.size !== undefined && (!Number.isFinite(g.icon.size) || g.icon.size <= 0)) return g.labelRect;
+    if (g.icon.gap !== undefined && (!Number.isFinite(g.icon.gap) || g.icon.gap < 0)) return g.labelRect;
+  }
   return groupLabelRect({
     ...g.rect, label: g.label, fontSize: g.fontSize,
-    labelPlacement: g.labelPlacement, labelInset: g.labelInset,
+    labelPlacement: g.labelPlacement, labelInset: g.labelInset, icon: g.icon,
   }) ?? undefined;
 }
 
@@ -233,9 +238,15 @@ const maybeFinitePair = (v: readonly number[] | undefined): boolean =>
 function checkFinite(s: Scene): Diagnostic[] {
   const bad: string[] = [];
   if (!Number.isFinite(s.width) || !Number.isFinite(s.height)) bad.push('scene:canvas');
-  for (const n of s.nodes) if (!isFiniteRect(n.rect) || !maybeFinite(n.fontSize) || !maybeFinite(n.radius)) bad.push(`node:${n.id}`);
+  for (const n of s.nodes) {
+    if (!isFiniteRect(n.rect) || !maybeFinite(n.fontSize) || !maybeFinite(n.radius)
+      || (n.icon && (!maybeFinite(n.icon.size) || !maybeFinite(n.icon.gap)))) bad.push(`node:${n.id}`);
+  }
   for (const e of s.edges) if (!e.points.every(isFinitePoint)) bad.push(`edge:${e.id}`);
-  for (const g of s.groups ?? []) if (!isFiniteRect(g.rect) || !maybeFinite(g.fontSize)) bad.push(`group:${g.id}`);
+  for (const g of s.groups ?? []) {
+    if (!isFiniteRect(g.rect) || !maybeFinite(g.fontSize)
+      || (g.icon && (!maybeFinite(g.icon.size) || !maybeFinite(g.icon.gap)))) bad.push(`group:${g.id}`);
+  }
   for (const l of s.labels ?? []) {
     if (!isFinitePoint(l.at) || !Number.isFinite(l.width) || !Number.isFinite(l.height) || !maybeFinite(l.fontSize)) bad.push(`label:${l.id}`);
   }
@@ -869,6 +880,13 @@ function checkLabelFit(s: Scene, level: AuditLevel): { diags: Diagnostic[]; maxO
   let max = -Infinity;
   for (const n of s.nodes) {
     const size = n.fontSize ?? NODE_FONT_SIZE;
+    // 盒内图标占位(与 nodeShape / nodeFit 同源: 调用同一份 `nodeIconFootprint`, 不复制公式)
+    let iconFp: ReturnType<typeof nodeIconFootprint> = null;
+    if (n.icon) {
+      try { iconFp = nodeIconFootprint(n.icon, 'audit'); } catch { iconFp = null; }
+    }
+    const inlineW = iconFp?.inlineW ?? 0;
+    const iconExtraH = iconFp ? { stackH: iconFp.stackH, minH: iconFp.minH } : { stackH: 0, minH: 0 };
     const fields: Array<{ kind: 'label' | 'sub'; text: string; fontSize: number; weight: number }> = [];
     if (n.label) fields.push({ kind: 'label', text: n.label, fontSize: size, weight: n.weight ?? NODE_TEXT_LAYOUT.weight });
     // 次标签用 size-2 与 400 字重 —— 与 nodeShape 的两行排布同源
@@ -876,22 +894,24 @@ function checkLabelFit(s: Scene, level: AuditLevel): { diags: Diagnostic[]; maxO
     for (const f of fields) {
       // 多行标签: 逐行量取最宽的一行(换行是调用方的活, core 不猜)
       const textWidth = Math.max(...f.text.split('\n').map((t) => measureText(t, { fontSize: f.fontSize, weight: f.weight }).width));
-      const available = round1(n.rect.w - 2 * inset);
+      const available = round1(n.rect.w - 2 * inset - inlineW);
       const overflow = round1(textWidth - available);
       max = Math.max(max, overflow);
       if (overflow <= LABEL_FIT_SLOP) continue;
+      const neededW = Math.ceil(textWidth + 2 * inset + inlineW);
       diags.push({
         code: AUDIT_CODES.label_fit,
         severity: 'error',
-        message: `节点 ${n.id} 的${f.kind === 'label' ? '主' : '次'}标签宽 ${textWidth}px, 超过可用宽 ${available}px(溢出 ${overflow}px; 两侧各留 ${inset}px)`,
+        message: `节点 ${n.id} 的${f.kind === 'label' ? '主' : '次'}标签宽 ${textWidth}px, 超过可用宽 ${available}px(溢出 ${overflow}px; 两侧各留 ${inset}px${inlineW > 0 ? `, 含左侧图标 ${inlineW}px` : ''})`,
         subject: { kind: 'node', id: n.id },
         evidence: {
           field: f.kind, content: f.text, textWidth, available, overflow, inset,
+          ...(inlineW > 0 ? { iconInlineW: inlineW } : {}),
           nodeRect: [n.rect.x, n.rect.y, n.rect.w, n.rect.h],
         },
         supportedFixes: [
-          { kind: 'widen-node', hint: `把盒宽加到至少 ${textWidth + 2 * inset}px`, patch: { nodeId: n.id, w: Math.ceil(textWidth + 2 * inset) } },
-          { kind: 'reflow-label', hint: reflowHint(f, available, inset), patch: reflowPatch(n.id, f, available, inset) },
+          { kind: 'widen-node', hint: `把盒宽加到至少 ${textWidth + 2 * inset + inlineW}px`, patch: { nodeId: n.id, w: neededW } },
+          { kind: 'reflow-label', hint: reflowHint(f, available, inset, iconExtraH), patch: reflowPatch(n.id, f, available, inset, iconExtraH) },
           { kind: 'shorten-label', hint: '缩短文案, 或把细节移到旁的旁注文本(texts)上' },
           { kind: 'lower-font', hint: `字号降到 ${Math.max(9, f.fontSize - 1)}px(牺牲可读性, 次于改字/改盒)`, patch: { nodeId: n.id, fontSize: Math.max(9, f.fontSize - 1) } },
         ],
@@ -915,23 +935,40 @@ function reflowLines(f: { text: string; fontSize: number; weight: number }, avai
 }
 
 /** `reflow-label` 的修法文案: 行数下限 + **换行后盒高要加到多少**(行数一变盒高就变, 说"不动版式"是错的) */
-function reflowHint(f: { text: string; fontSize: number; weight: number }, available: number, inset: number): string {
+function reflowHint(
+  f: { text: string; fontSize: number; weight: number },
+  available: number,
+  inset: number,
+  iconExtra = { stackH: 0, minH: 0 },
+): string {
   const lines = reflowLines(f, available);
-  return `换行写(标签里插入 \\n): 折成 ${lines} 行(下限)就够宽 —— 但**盒高要跟着加到 ≥${reflowBoxH(f, lines, inset)}px**, 行数一变盒高就变`;
+  return `换行写(标签里插入 \\n): 折成 ${lines} 行(下限)就够宽 —— 但**盒高要跟着加到 ≥${reflowBoxH(f, lines, inset, iconExtra)}px**, 行数一变盒高就变`;
 }
 
 /** `reflow-label` 的数值补丁: 折成 N 行后盒高至少要多少(宽由作者折, 高按同一份行块几何算) */
-function reflowPatch(nodeId: string, f: { text: string; fontSize: number; weight: number }, available: number, inset: number): Record<string, unknown> {
+function reflowPatch(
+  nodeId: string,
+  f: { text: string; fontSize: number; weight: number },
+  available: number,
+  inset: number,
+  iconExtra = { stackH: 0, minH: 0 },
+): Record<string, unknown> {
   const lines = reflowLines(f, available);
-  return { nodeId, lines, h: reflowBoxH(f, lines, inset) };
+  return { nodeId, lines, h: reflowBoxH(f, lines, inset, iconExtra) };
 }
 
-/** 折成 `lines` 行后, 盒高至少要多高 = 行块并集高 + 上下呼吸位(与 `nodeFit` 同一份公式) */
-function reflowBoxH(f: { fontSize: number }, lines: number, inset: number): number {
+/** 折成 `lines` 行后, 盒高至少要多高 = 行块并集高 + 图标纵向占位 + 上下呼吸位(与 `nodeFit` 同一份公式) */
+function reflowBoxH(
+  f: { fontSize: number },
+  lines: number,
+  inset: number,
+  iconExtra = { stackH: 0, minH: 0 },
+): number {
   const lineH = measureText('x', { fontSize: f.fontSize }).height;
   const gap = f.fontSize * NODE_TEXT_LAYOUT.lineGapEm;
   const rows = Array.from({ length: lines }, () => lineH);
-  return Math.ceil(rowBlock(lines, gap, rows).height + 2 * inset);
+  const contentH = rowBlock(lines, gap, rows).height;
+  return Math.ceil(Math.max(iconExtra.minH, contentH + iconExtra.stackH) + 2 * inset);
 }
 
 // --- 门禁 ⑧ edge_node_clearance: 边不许穿过节点盒 ---------------------

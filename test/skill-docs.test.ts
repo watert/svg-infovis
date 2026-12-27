@@ -28,7 +28,7 @@ import { BASELINE_FACTORS } from '../src/descriptor';
 import { LABEL_BOX_DEFAULTS, MASK_ROW_INK_EM } from '../src/shapes/edge';
 import { GRID_ID } from '../src/shapes/grid-pattern';
 import { GROUP_DEFAULTS } from '../src/shapes/group';
-import { ICON_DEFAULTS } from '../src/shapes/icon';
+import { GROUP_ICON_DEFAULTS, ICON_DEFAULTS, NODE_ICON_DEFAULTS } from '../src/shapes/icon';
 import { CYLINDER_CAP_RATIO, NODE_TEXT_LAYOUT } from '../src/shapes/node';
 import { QUADRANT_LAYOUT } from '../src/shapes/quadrant';
 import { SEQ_DEFAULTS } from '../templates/sequence';
@@ -114,6 +114,8 @@ describe('skill 正文 · 与源码对账', () => {
     { label: '`SCENE_TEXT_DEFAULTS.fontSize`', read: () => SCENE_TEXT_DEFAULTS.fontSize },
     { label: '`SCENE_OWNER_KINDS`', read: () => [...SCENE_OWNER_KINDS] },
     { label: '`ICON_DEFAULTS`', read: () => Object.values(ICON_DEFAULTS) },
+    { label: '`NODE_ICON_DEFAULTS`', read: () => Object.values(NODE_ICON_DEFAULTS).flatMap(Object.values) },
+    { label: '`GROUP_ICON_DEFAULTS`', read: () => Object.values(GROUP_ICON_DEFAULTS) },
     // 这一行的值列有四个数, 第 4 个(1.15)不在 LABEL_BOX_DEFAULTS 里 —— 是同文件的兄弟常量
     { label: '`LABEL_BOX_DEFAULTS`', read: () => [...Object.values(LABEL_BOX_DEFAULTS), MASK_ROW_INK_EM] },
     { label: '`PAIR_GAP`', read: () => PAIR_GAP },

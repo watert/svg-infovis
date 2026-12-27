@@ -28,10 +28,12 @@ import { DEFAULT_THEME, type Theme, type Tone, type Variant, toneStyle } from '.
 import { ShapeInputError, assertFiniteNumber, assertFiniteRect, assertOneOf } from '../guard.js';
 import { type Tangent, radiusPolygonPath } from '../geometry/rounded-path.js';
 import { type Side, portPoint, sideDir } from '../geometry/port.js';
-import { rowBlock } from '../geometry/text-rows.js';
 import { type Pt, type Rect, fmt, round1 } from '../geometry/vec.js';
-import { type NodeIcon, iconRect, iconShape } from './icon.js';
+import { type NodeIcon, iconShape, nodeIconFootprint, nodeIconLayout } from './icon.js';
+import { NODE_TEXT_LAYOUT, measureNodeTextBlock } from './node-text.js';
 import { inlineTextRow } from './inline.js';
+
+export { NODE_TEXT_LAYOUT };
 
 /** 形状词表。**运行时值与类型同源**(`NodeShapeKind` 由它推出) —— 加一种形状只改这里一处 */
 export const NODE_SHAPE_KINDS = ['rect', 'diamond', 'cylinder'] as const;
@@ -303,7 +305,9 @@ export function nodePortPoint(shape: NodeShapeKind, rect: Rect, side: Side, opts
   return { x: v.x - d.x * inset, y: v.y - d.y * inset };
 }
 
-/** 节点的 SVG 属性(供 descriptor 与 React 薄壳共用) */
+/**
+ * 节点的 SVG 属性(供 descriptor 与 React 薄壳共用)
+ */
 export function nodeAttrs(p: NodeProps): Attrs {
   const st = toneStyle(p.theme ?? DEFAULT_THEME, p.tone, p.variant);
   return {
@@ -313,27 +317,6 @@ export function nodeAttrs(p: NodeProps): Attrs {
     'stroke-dasharray': p.dash,
   };
 }
-
-/**
- * 节点内标签的**排布参数** —— 渲染(`nodeShape`)与几何 helper(`knives/fit.ts` 的 `nodeFit`)
- * 共用的唯一一份数字。为什么值得单拎出来: `nodeFit` 要按内容反算"多大的盒子装得下这两行",
- * 算的时候用的字号 / 行距 / 次标签缩量必须与真画上去的一模一样 —— 各写一份, 迟早变成
- * 盒按 13px 算、字按 12px 画, 于是 `label_fit` 量的是另一个盒子。
- */
-export const NODE_TEXT_LAYOUT = {
-  /** 主标签缺省字号(px) */
-  fontSize: 13,
-  /** 次标签字号 = 主标签字号 − 本值(px) */
-  subSizeDelta: 2,
-  /** 两行**行中心**的间距 = 字号 × 本值(em); 字号大时不至于两行挤在一起 */
-  lineGapEm: 1.25,
-  /**
-   * 主标签缺省字重(600 = 标题档)。260920 起这一位可被 `NodeProps.weight` 覆盖(卡片正文用 400),
-   * 于是它必须有一份**声明**: `nodeShape` / `nodeFit` / audit 的 `label_fit` 三方都从这儿取,
-   * 谁都不许再写字面量 600(三者量的必须是同一段字)。
-   */
-  weight: 600,
-} as const;
 
 /**
  * 节点 descriptor: 形状(缺省圆角矩形) + 可选的主/次标签(垂直居中排布)。
@@ -362,57 +345,57 @@ export function nodeShape(p: NodeProps): DGroup {
   const ink = p.textColor ?? st.text;
   const g = nodeGeometry(p);
   const attrs = nodeAttrs(p);
-  const cx = p.x + p.w / 2;
-  const cy = p.y + p.h / 2;
-  const size = p.fontSize ?? NODE_TEXT_LAYOUT.fontSize;
-  const subSize = size - NODE_TEXT_LAYOUT.subSizeDelta;
+
+  const iconFp = p.icon ? nodeIconFootprint(p.icon, 'nodeShape') : null;
+  if (iconFp && iconFp.placement !== 'above' && g.shape !== 'rect') {
+    throw new ShapeInputError(
+      'nodeShape',
+      'icon.placement',
+      `盒内图标("${iconFp.placement}")只支持 rect 形状(当前 shape="${g.shape}")`,
+      'diamond / cylinder 仅支持 placement: "above", 或改用 rect 形状',
+      '词表参数',
+    );
+  }
+
   const children: Descriptor[] = [path(g.d, attrs)];
   // 附加线(圆柱前缘弧)只描不填 —— 实底变体下填了会把前缘糊掉
   for (const d of g.details) children.push(path(d, { ...attrs, fill: 'none' }));
-  // 图标: 盒**正上方**, 位置由 `iconRect` 算(与 `cardFit` / `contentBounds` 同一份换算)。
-  // 排在文字之前 —— 它不压盒, 顺序只影响"谁压在谁身上"这种没人关心的细节
-  if (p.icon) children.push(iconShape({ ...iconRect(p, p.icon), asset: p.icon.asset, color: p.icon.color, strokeWidth: p.icon.strokeWidth, theme }));
 
-  // 文本行装配: **label 与 sub 都按 `\n` 拆行**。行块对盒中心对称, 行距 = 主字号 × lineGapEm;
-  // sub 各行固定跟在 label 行块之后(同一行距、同一 subSize)。sub 不随 label 消失(老语义: 无 label 不渲染 sub)。
-  //
-  // 多行是**还账**, 而且是同一病灶的两半: ① label(260920)—— label_fit 早已按 \n 逐行量宽,
-  // 渲染面却整个 text 不拆; ② sub(260920 之后补)—— `nodeFit` / `label_fit` 都按 `\n` 逐行量,
-  // 这里却把整串塞进一个 <text> ⇒ 裸换行被 SVG 折成空格, 盒按最长行给、字按一整行画,
-  // **门禁全绿而文字溢出盒外**。三处口径必须同源, 否则"量的是这串、画的是另一串"必然复发。
-  // 不含 `\n` 的路径输出逐字节相同(`split` 单行恒返回 1 行)。
-  //
-  // 行心偏移走 `geometry/text-rows` 的**那一份**(与 export.ts 的旁注 / knives/fit.ts 的反算同源):
-  // 260920 事故的病灶就是这套"中心对称堆叠"的公式被写了三份, 而 `nodeFit` 那份漂掉之后
-  // 没有任何东西会响 —— 盒按一行给、字按 N 行画, 门禁只判宽, 全绿出厂。
+  const layout = p.icon
+    ? nodeIconLayout(p, p.icon, p, 'nodeShape')
+    : null;
+  const textBlock = layout ? layout.textBlock : measureNodeTextBlock(p);
+
+  // 图标: `'above'` 走 theme.edge(既有行为逐字节不变); 盒内模式缺省继承节点文字色(st.text / p.textColor)
+  if (p.icon && layout) {
+    const iconColor = layout.placement === 'above' ? p.icon.color : (p.icon.color ?? ink);
+    children.push(iconShape({
+      ...layout.iconRect,
+      asset: p.icon.asset,
+      color: iconColor,
+      strokeWidth: p.icon.strokeWidth,
+      theme,
+    }));
+  }
+
   if (p.label) {
-    const gap = size * NODE_TEXT_LAYOUT.lineGapEm;
     // solid 档的次标签不降透明度(issue 6): solidText 是深底白字 / amber 浅底深字, 再叠 0.72 会把对比度压低
     // (light/dark 下 blue → 3.44:1, emerald → 2.67:1); 层级改由字号 −2 与字重 400 守住。
     // outline / tint 仍保持 0.72 淡化口径(老产物字节不变)。
     const dimSub = p.variant !== 'solid';
-    const rows: Array<{ content: string; rowSize: number; dim?: boolean }> = [
-      ...p.label.split('\n').map((content) => ({ content, rowSize: size })),
-      ...(p.sub ? p.sub.split('\n').map((content) => ({ content, rowSize: subSize, dim: true as const })) : []),
-    ];
-    const block = rowBlock(rows.length, gap);
-    const left = round1(p.x + (p.padX ?? 0));
-    const anchor = p.align === 'start' ? 'start' : 'middle';
-    const anchorX = p.align === 'start' ? left : cx;
-    const baseWeight = p.weight ?? NODE_TEXT_LAYOUT.weight;
-    rows.forEach((row, i) => {
-      const lineCy = cy + block.offsets[i];
-      // 副标签恒 400(它是注释, 不跟主标签的字重走); 主标签行走 `p.weight`(缺省 600 = 老行为)
-      const rowWeight = row.rowSize === size ? baseWeight : 400;
+    const isStart = p.align === 'start';
+    const anchor = layout ? layout.textAnchor : (isStart ? 'start' : 'middle');
+    const anchorX = layout ? layout.textX : (isStart ? round1(p.x + (p.padX ?? 0)) : p.x + p.w / 2);
+    const baseCy = layout ? layout.textCy : p.y + p.h / 2;
+
+    textBlock.rows.forEach((row, i) => {
+      const lineCy = baseCy + textBlock.block.offsets[i];
       const y = baselineY(lineCy, row.rowSize, 'central');
-      // 字重是 CSS 数值, 不是有限数就当场抛(不许写进产物里变成 `<tspan font-weight="NaN">`)
-      if (!Number.isFinite(rowWeight)) {
-        throw new ShapeInputError('nodeShape', 'weight', `不是有限数(${rowWeight})`, '字重是 CSS 数值, 缺省 600');
+      if (!Number.isFinite(row.rowWeight)) {
+        throw new ShapeInputError('nodeShape', 'weight', `不是有限数(${row.rowWeight})`, '字重是 CSS 数值, 缺省 600');
       }
-      // 行内标记(加粗 / 斜体 / 删除线 / 着色)的上屏走 `shapes/inline` 那**唯一一份** ——
-      // 边标签与旁注吃的是同一个函数, 于是三处不可能再"量的认、画的不认"
       children.push(inlineTextRow({
-        x: anchorX, y, content: row.content, weight: rowWeight, theme,
+        x: anchorX, y, content: row.content, weight: row.rowWeight, theme,
         attrs: {
           ...anchorAttrs(anchor), 'font-size': row.rowSize, fill: ink,
           ...(row.dim && dimSub ? { opacity: 0.72 } : {}), 'font-family': 'inherit',

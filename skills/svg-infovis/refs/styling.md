@@ -25,7 +25,7 @@ date: 2026-12-01T18:40:00+08:00
 | `weight` | **600** | **卡片正文要给 400**, 且必须与 `cardFit().weight` 同源(400 / 600 的估宽差 **3%**) |
 | `align` · `padX` | `center` · **0** | 左对齐时 x = `rect.x + padX`;几何层**不预扣呼吸位**(那是门禁的事) |
 | `fontSize` | **13** | 与 `nodeFit` / `nodeShape` 共用 `NODE_TEXT_LAYOUT.fontSize` |
-| `icon` | — | 画在盒**正上方**, **不进任何净空门禁**(要让开距离靠 `cardFit` 的 `block` 留位); 缺省边长 `ICON_DEFAULTS.size` **32** / 间隙 **12** |
+| `icon` | — | 三种 `placement`: `'above'`(缺省, 盒外正上方 `32/12`, 色值缺省 `theme.edge`, 不进净空门禁) / `'inline-left'`(盒内左侧垂直居中 `16/8`, 仅 `rect`, 缺省继承节点文字色 `st.text`) / `'inside-top'`(盒内置顶水平居中 `20/6`, 仅 `rect`, 缺省继承 `st.text`); 盒内模式已纳入 `nodeFit` / `label_fit` / `iconInkRect = node.rect` 保护 |
 | `tone` | `slate` | 7 档语义槽 |
 | `variant` | `outline` | `outline` 描边 / `tint` 浅色强调底 / `solid` 实色底 |
 | `fill` · `stroke` · `textColor` · `strokeWidth` · `dash` | 走 tone + variant | 单点例外 |
@@ -61,6 +61,7 @@ date: 2026-12-01T18:40:00+08:00
 | `fontSize` | **11** | 组框标题字号(退成 kicker 档, 比节点主标签小) |
 | `labelWeight` | **600** | 改它会**同步影响** `groupLabelRect` 的宽度估算 |
 | `labelFill` | 有 `tone` 走 `tones[tone].text` · 无 `tone` 走 `theme.groupText` | 单点例外 |
+| `icon` | — | `GroupIcon`: 标题左端图标(`size` 缺省 **14**, `gap` 缺省 **6**, 描边色缺省继承 `labelFill` / 组文字槽); 与 `label` 同在时渲染并自动纳入 `groupLabelRect` |
 | `tone` | —(不给) | **未给** `tone` → 读 `theme.groupStroke` / `theme.groupText`(主题中性组框槽); **显式给** `tone` → 走 `tones[tone].border` / `.text`(保住语义色族)。组框**只取描边与文字**, 不填实底(免得盖住里面的节点) |
 | `dash` | **`'2 4'`** | 细虚线(实线给 `'none'`) |
 | `strokeWidth` | **1** | 细线宽 |
@@ -68,7 +69,7 @@ date: 2026-12-01T18:40:00+08:00
 | `stroke` | 无 `tone` 走 `theme.groupStroke` · 有 `tone` 走 `tones[tone].border` | 单点例外 |
 | `theme` | `THEMES.light` | |
 
-**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从根入口 `@watert/svg-infovis` 导出, 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 11 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
+**组框标题盒别手估** —— `groupLabelRect(p: GroupProps): Rect | null`(没有 `label` 返回 `null`)从根入口 `@watert/svg-infovis` 导出, 与 `groupShape` 共用同一个 `labelAnchor`: `x = 框.x + inset[0]`, `y = baselineY(框.y + inset[1], fontSize, 'central') - fontSize * 0.8`, `w = measureText(label, { fontSize, weight: labelWeight ?? 600 }).width`, `h = fontSize * 1.25`; 缺省 `fontSize` 11 / `labelWeight` 600 / inset 同上表(`inner [14, 18]` · `outer [0, -12]`, 相对框左上角)。若传了 `icon`(`GroupIcon`, 缺省 `size 14, gap 6`), `groupShape` 在标题左端绘制垂直居中图标并把标题右移 `size + gap`, `groupLabelRect` 同步返回 `w = size + gap + textW`、`h = max(fontSize * 1.25, size)`。产出就是 `SceneGroup.labelRect` 该填的那份矩形。
 
 **进 scene 才被审计看见**: 要么把 `groupLabelRect()` 的结果填进 `SceneGroup.labelRect`, 要么直接声明 `labelPlacement` / `labelInset` —— audit 的 `groupLabelBox` 会用同一个 `groupLabelRect` **派生**审计矩形(声明后手写的 `labelRect` 不占优), 渲染与审计逐像素同源。组标题进 `textBlocks` 后: `text_clearance` 拿它跟**每条边**比净空(`labelClearance`: standard 2 / showcase 4; standard warning → showcase error; 组标题没有 `owner` 豁免), `text_overlap` 再查它压节点 / 别的文本 / 非 `noCheck` 组框线(在框内正常, 骑框线才算)。压线修法首选改那条边的腰线(`lane-shift`), 次选改 `labelPlacement`(inner ↔ outer)或 `labelInset` —— 派生标题手改 `labelRect` 不上屏。
 
@@ -80,7 +81,7 @@ date: 2026-12-01T18:40:00+08:00
 - **嵌进 HTML / PDF / 文档(宿主管版式)**: 整页标题、副标题、来源脚注、画布底色和外圈留白都不该烘焙进图里 —— 这些归宿主(HTML 标题 / md 图注 / CSS margin)管; SVG 只留图表主体(面板 / 图例 / 坐标 / 标注), 背景透明。裁紧 `viewBox` 时按**实际内容 bbox + 描边外扩**留安全边距: 描边以路径为中心向外伸出一半 `stroke-width`, 贴边裁会把卡片圆角 / 汇总条边框切掉一半; 实测外留 **8px** 稳妥(2px 仍会切底边), 改完重新栅格看四边。
 - **想松的卡片**: 显式传 `nodeFit({ padding })`, 别改 `THRESHOLDS`(门禁阈值是判决尺子, 不是版式旋钮)。
 - **强调配额**: `solid` 超过一个就该考虑 `tint`; 全图零 `solid` 但有组框时, 写明主角是哪个(组框本身不是主角)。
-- **图标卡片**: 图标建议 24–32(`ICON_DEFAULTS.size` = 32); 图标仍**不进净空门禁**, 与别的格子留距离靠 `cardFit` 的 `block`。
+- **图标卡片**: 独立大图卡走 `placement: 'above'`(24–32px, `ICON_DEFAULTS.size` = 32, 不进净空门禁, 靠 `cardFit` 的 `block` 留位); 紧凑架构 / 信息图卡片优先用 `placement: 'inline-left'`(`16/8`) 或 `'inside-top'`(`20/6`), 图标落在盒内并受 `nodeFit` / `label_fit` 门禁保护。
 - **paper 中文**: mono 字体栈缺 CJK, 中文走 fallback(字体栈已知取舍); 要整图统一就换 light / dark 或显式 `fontFamily`。
 - **边标签遮罩**: 缺省与 `theme.canvas` 同色(隐形); 落在非画布底(tint 节点 / 深色面板 / 分隔线)上会露一块补丁 —— 这些位置必须显式给 `bg`。
 - **组框**: 缺省读 `theme.groupStroke` / `theme.groupText`(中性细虚线 `2 4` / 1px / 11 号 600); 要族色才显式给 `tone`。
